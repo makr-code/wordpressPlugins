@@ -90,10 +90,23 @@ final class TDEB_Subscribers {
 		$formats = array( '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s' );
 
 		$result = $existing
-			? $wpdb->update( $table, $data, array( 'id' => (int) $existing->id ), $formats, array( '%d' ) )
+			? $wpdb->update(
+				$table,
+				$data,
+				array(
+					'id'                      => (int) $existing->id,
+					'status'                  => $existing->status,
+					'confirmation_token_hash' => $existing->confirmation_token_hash,
+				),
+				$formats,
+				array( '%d', '%s', '%s' )
+			)
 			: $wpdb->insert( $table, $data, $formats );
 		if ( false === $result ) {
 			return new WP_Error( 'subscription_store_failed', __( 'Eintrag konnte nicht gespeichert werden.', 'themisdb-email-briefings' ) );
+		}
+		if ( $existing && 1 !== (int) $result ) {
+			return new WP_Error( 'subscription_changed', __( 'Die Anmeldung wurde zwischenzeitlich verändert. Bitte erneut anfordern.', 'themisdb-email-briefings' ) );
 		}
 
 		$id                = $existing ? (int) $existing->id : (int) $wpdb->insert_id;
@@ -116,12 +129,13 @@ final class TDEB_Subscribers {
 	public static function confirm( $token ) {
 		global $wpdb;
 
-		$table = TDEB_Database::table_subscribers();
+		$table      = TDEB_Database::table_subscribers();
+		$token_hash = self::hash_token( $token );
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name is fixed by the plugin prefix.
 		$record = $wpdb->get_row(
 			$wpdb->prepare(
 				"SELECT id FROM {$table} WHERE confirmation_token_hash = %s AND status = %s",
-				self::hash_token( $token ),
+				$token_hash,
 				self::STATUS_PENDING
 			)
 		);
@@ -130,7 +144,7 @@ final class TDEB_Subscribers {
 			return false;
 		}
 
-		return false !== $wpdb->update(
+		$result = $wpdb->update(
 			$table,
 			array(
 				'status'                  => self::STATUS_CONFIRMED,
@@ -138,10 +152,15 @@ final class TDEB_Subscribers {
 				'confirmation_token_hash' => '',
 				'updated_at'              => current_time( 'mysql' ),
 			),
-			array( 'id' => (int) $record->id ),
+			array(
+				'id'                      => (int) $record->id,
+				'status'                  => self::STATUS_PENDING,
+				'confirmation_token_hash' => $token_hash,
+			),
 			array( '%s', '%s', '%s', '%s' ),
-			array( '%d' )
+			array( '%d', '%s', '%s' )
 		);
+		return 1 === (int) $result;
 	}
 
 	public static function unsubscribe( $token ) {

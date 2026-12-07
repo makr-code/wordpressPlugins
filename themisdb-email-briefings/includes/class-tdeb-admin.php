@@ -131,13 +131,32 @@ final class TDEB_Admin {
 
 	private static function render_subscribers() {
 		global $wpdb;
-		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared -- Table name is fixed by the plugin prefix.
-		$subscribers = $wpdb->get_results(
-			'SELECT id,email,status,categories,confirmed_at,created_at FROM ' . TDEB_Database::table_subscribers() . ' ORDER BY created_at DESC LIMIT 100'
-		);
+		$search   = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
+		$paged    = isset( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1;
+		$per_page = 25;
+		$table    = TDEB_Database::table_subscribers();
+		$where    = '';
+		$args     = array();
+		if ( '' !== $search ) {
+			$where  = ' WHERE email LIKE %s';
+			$args[] = '%' . $wpdb->esc_like( $search ) . '%';
+		}
+		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared -- Table name and column clause are fixed by the plugin.
+		$count_query = 'SELECT COUNT(*) FROM ' . $table . $where;
+		$total       = (int) $wpdb->get_var( '' !== $search ? $wpdb->prepare( $count_query, $args ) : $count_query );
+		$query_args  = array_merge( $args, array( $per_page, ( $paged - 1 ) * $per_page ) );
+		$query       = 'SELECT id,email,status,categories,confirmed_at,created_at FROM ' . $table . $where . ' ORDER BY created_at DESC LIMIT %d OFFSET %d';
+		$subscribers = $wpdb->get_results( $wpdb->prepare( $query, $query_args ) );
 		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared
 		?>
 		<h2><?php esc_html_e( 'Abonnent:innen', 'themisdb-email-briefings' ); ?></h2>
+		<form method="get" class="search-box">
+			<input type="hidden" name="page" value="themisdb-email-briefings">
+			<input type="hidden" name="tab" value="subscribers">
+			<label class="screen-reader-text" for="tdeb-subscriber-search"><?php esc_html_e( 'E-Mail suchen', 'themisdb-email-briefings' ); ?></label>
+			<input id="tdeb-subscriber-search" type="search" name="s" value="<?php echo esc_attr( $search ); ?>">
+			<?php submit_button( __( 'Suchen', 'themisdb-email-briefings' ), 'secondary', '', false ); ?>
+		</form>
 		<table class="widefat striped"><thead><tr>
 			<th><?php esc_html_e( 'E-Mail', 'themisdb-email-briefings' ); ?></th><th><?php esc_html_e( 'Status', 'themisdb-email-briefings' ); ?></th><th><?php esc_html_e( 'Kategorien', 'themisdb-email-briefings' ); ?></th><th><?php esc_html_e( 'Bestätigt', 'themisdb-email-briefings' ); ?></th><th><?php esc_html_e( 'Aktion', 'themisdb-email-briefings' ); ?></th>
 		</tr></thead><tbody>
@@ -151,8 +170,29 @@ final class TDEB_Admin {
 				</form>
 			</td></tr>
 		<?php endforeach; ?>
+		<?php if ( empty( $subscribers ) ) : ?>
+			<tr><td colspan="5"><?php esc_html_e( 'Keine Abonnent:innen gefunden.', 'themisdb-email-briefings' ); ?></td></tr>
+		<?php endif; ?>
 		</tbody></table>
 		<?php
+		echo wp_kses_post(
+			paginate_links(
+				array(
+					'base'      => add_query_arg(
+						array(
+							'paged' => '%#%',
+							's'     => $search,
+						),
+						admin_url( 'admin.php?page=themisdb-email-briefings&tab=subscribers' )
+					),
+					'current'   => $paged,
+					'total'     => max( 1, (int) ceil( $total / $per_page ) ),
+					'prev_text' => '&laquo;',
+					'next_text' => '&raquo;',
+				)
+			)
+		);
+		?>
 	}
 
 	private static function render_settings() {

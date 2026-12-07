@@ -9,7 +9,7 @@
  * Author URI: https://github.com/makr-code/wordpressPlugins
  * License: MIT
  * Text Domain: themisdb-email-briefings
- * Requires at least: 5.0
+ * Requires at least: 5.8
  * Requires PHP: 7.4
  */
 

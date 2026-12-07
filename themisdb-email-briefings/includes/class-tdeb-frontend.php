@@ -86,7 +86,7 @@ final class TDEB_Frontend {
 				</fieldset>
 				<label class="themisdb-briefings__consent">
 					<input type="checkbox" name="consent" value="1" required>
-					<?php esc_html_e( 'Ich willige in den Versand ein und kann mich jederzeit über jeden Briefing-Link abmelden.', 'themisdb-email-briefings' ); ?>
+					<?php echo esc_html( self::consent_text() ); ?>
 				</label>
 				<button type="submit" class="themisdb-briefings__submit"><?php esc_html_e( 'Anmeldung anfordern', 'themisdb-email-briefings' ); ?></button>
 			</form>
@@ -106,15 +106,14 @@ final class TDEB_Frontend {
 			exit;
 		}
 
-		$email        = isset( $_POST['email'] ) ? sanitize_email( wp_unslash( $_POST['email'] ) ) : '';
-		$categories   = isset( $_POST['categories'] ) ? array_map( 'sanitize_key', (array) wp_unslash( $_POST['categories'] ) ) : array();
-		$consent_text = __( 'Double-Opt-in für ausgewählte ThemisDB E-Mail-Briefings; Abmeldung über jeden Versand.', 'themisdb-email-briefings' );
-		$result       = TDEB_Subscribers::subscribe(
+		$email      = isset( $_POST['email'] ) ? sanitize_email( wp_unslash( $_POST['email'] ) ) : '';
+		$categories = isset( $_POST['categories'] ) ? array_map( 'sanitize_key', (array) wp_unslash( $_POST['categories'] ) ) : array();
+		$result     = TDEB_Subscribers::subscribe(
 			$email,
 			$categories,
 			'shortcode',
 			self::client_ip(),
-			$consent_text
+			self::consent_text()
 		);
 
 		$status = 'check-email';
@@ -148,12 +147,17 @@ final class TDEB_Frontend {
 		exit;
 	}
 
+	public static function consent_text() {
+		return __( 'Ich willige in den Versand ein und kann mich jederzeit über jeden Briefing-Link abmelden.', 'themisdb-email-briefings' );
+	}
+
 	private static function check_rate_limit() {
 		$key   = 'tdeb_rate_' . TDEB_Subscribers::hash_ip( self::client_ip() );
 		$count = (int) get_transient( $key );
 		if ( $count >= 5 ) {
 			return false;
 		}
+
 		set_transient( $key, $count + 1, HOUR_IN_SECONDS );
 		return true;
 	}

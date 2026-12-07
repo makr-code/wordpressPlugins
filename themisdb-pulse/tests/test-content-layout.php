@@ -91,7 +91,7 @@ pulse_layout_check( count( pulse_find_blocks( $header, 'core/post-featured-image
 pulse_layout_check( count( pulse_find_blocks( $header, 'core/post-excerpt' ) ) === 1, 'Shared hero includes a native excerpt' );
 pulse_layout_check( false !== has_filter( 'the_content', 'themisdb_v3_integrate_contact_briefings' ), 'Contact page integrates the optional briefing shortcode' );
 $embedded_markup = themisdb_v3_normalize_page_content_markup(
-	'<header class="site-header">Duplicate brand</header><main class="site-main"><h1>Embedded title</h1><footer>Footer</footer></main>',
+	'<header class="site-header">Duplicate brand</header><main class="site-main"><header class="article-header">Hero introduction</header><h1>Embedded title</h1><footer class="article-footer">Article footer</footer></main>',
 	true,
 	'Embedded page'
 );
@@ -101,8 +101,11 @@ pulse_layout_check(
 	'Embedded page layouts do not introduce duplicate landmarks'
 );
 pulse_layout_check( false === strpos( $embedded_markup, 'Duplicate brand' ), 'Embedded page layouts discard duplicate site chrome' );
+pulse_layout_check( false !== strpos( $embedded_markup, 'Hero introduction' ) && false !== strpos( $embedded_markup, 'Article footer' ), 'Embedded semantic article content remains intact' );
 $fallback_markup = themisdb_v3_normalize_page_content_markup( '<main></main>', true, 'Fallback title' );
 pulse_layout_check( false !== strpos( $fallback_markup, '<h1 class="screen-reader-text">Fallback title</h1>' ), 'Embedded layouts receive an H1 fallback' );
+$template_markup = themisdb_v3_normalize_page_content_markup( '<main><h1>Embedded title</h1></main>', true, 'Template title', true );
+pulse_layout_check( 0 === substr_count( $template_markup, '<h1' ) && false !== strpos( $template_markup, '<h2>' ), 'Template-owned page titles demote embedded H1s' );
 $standard_markup = themisdb_v3_normalize_page_content_markup( '<h1>Inline title</h1>', false, 'Standard page' );
 pulse_layout_check( '<h2>Inline title</h2>' === $standard_markup, 'Standard page content cannot duplicate the template H1' );
 

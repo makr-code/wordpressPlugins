@@ -19,12 +19,17 @@ $check  = static function ( $condition, $message ) use ( &$checks ) {
 
 $check( class_exists( 'TDEB_Frontend' ), 'Briefings plugin bootstrap is active' );
 $check( shortcode_exists( 'themisdb_email_briefings' ), 'Public briefing shortcode is registered' );
+$admin_source  = file_get_contents( TDEB_DIR . 'includes/class-tdeb-admin.php' );
+$plugin_source = file_get_contents( TDEB_FILE );
+$check( false !== strpos( $admin_source, 'paginate_links(' ) && false === strpos( $admin_source, 'LIMIT 100' ), 'Subscriber administration paginates all retained records' );
+$check( false !== strpos( $plugin_source, 'Requires at least: 5.8' ), 'Declared WordPress minimum matches runtime APIs' );
 $check( has_action( 'admin_post_nopriv_themisdb_email_briefings_subscribe' ) !== false, 'Guest subscription uses a protected admin-post handler' );
 $check( has_action( TDEB_Mailer::CRON_HOOK ) !== false, 'Briefing queue has a cron dispatcher' );
 $check( TDEB_Subscribers::normalize_categories( array( 'security', 'invalid', 'newsletter', 'security' ) ) === array( 'newsletter', 'security' ), 'Unknown subscription categories are rejected and duplicates removed' );
 $check( 64 === strlen( TDEB_Subscribers::hash_token( 'audit-token' ) ), 'Consent tokens use fixed-length HMAC hashes' );
 $html = TDEB_Frontend::render_shortcode( array() );
 $check( false !== strpos( $html, 'name="consent"' ) && false !== strpos( $html, 'name="_wpnonce"' ), 'Signup requires explicit consent and carries a WordPress nonce' );
+$check( false !== strpos( $html, esc_html( TDEB_Frontend::consent_text() ) ), 'Displayed consent wording comes from the audit-text provider' );
 $check( false !== strpos( $html, 'name="categories[]"' ) && false !== strpos( $html, 'name="company"' ), 'Signup offers categories and a honeypot' );
 $token = TDEB_Subscribers::unsubscribe_token_for( 42 );
 $check( 42 === absint( strstr( $token, '.', true ) ) && strlen( $token ) > 64, 'Unsubscribe tokens are stable and encode a verifiable subscriber identity' );
@@ -35,12 +40,13 @@ $subscription = TDEB_Subscribers::subscribe(
 	array( 'newsletter', 'security' ),
 	'integration-test',
 	'127.0.0.1',
-	'Integration test consent'
+	TDEB_Frontend::consent_text()
 );
 $check( ! is_wp_error( $subscription ), 'A consented subscription is persisted' );
 if ( ! is_wp_error( $subscription ) ) {
 	$subscriber = TDEB_Subscribers::get_subscriber( $subscription['id'] );
 	$check( TDEB_Subscribers::STATUS_PENDING === $subscriber->status, 'New subscriptions remain pending until confirmation' );
+	$check( TDEB_Frontend::consent_text() === $subscriber->consent_text, 'Stored consent text exactly matches the displayed wording' );
 	$check( TDEB_Subscribers::confirm( $subscription['token'] ), 'Confirmation activates a pending subscription' );
 	$repeat                  = TDEB_Subscribers::subscribe(
 		$audit_email,
@@ -77,6 +83,25 @@ if ( ! is_wp_error( $subscription ) ) {
 	};
 	add_filter( 'pre_wp_mail', $mail_filter );
 	$check( TDEB_Mailer::queue_campaign( $campaign_id ), 'Draft campaigns can be queued once' );
+	$wpdb->insert(
+		TDEB_Database::table_deliveries(),
+		array(
+			'campaign_id'   => $campaign_id,
+			'subscriber_id' => (int) $subscription['id'],
+			'status'        => 'pending',
+			'created_at'    => current_time( 'mysql' ),
+		),
+		array( '%d', '%d', '%s', '%s' )
+	);
+	$pending_claim = (int) $wpdb->insert_id;
+	$check( 0 === TDEB_Mailer::dispatch_queued( 50 ), 'Active pending claims are not sent by another dispatcher' );
+	// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared -- Table name is fixed by the plugin prefix.
+	$pending_campaign = $wpdb->get_var(
+		$wpdb->prepare( 'SELECT status FROM ' . TDEB_Database::table_campaigns() . ' WHERE id = %d', $campaign_id )
+	);
+	// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared
+	$check( 'queued' === $pending_campaign, 'Pending deliveries keep campaigns queued' );
+	$wpdb->delete( TDEB_Database::table_deliveries(), array( 'id' => $pending_claim ), array( '%d' ) );
 	$check( 1 === TDEB_Mailer::dispatch_queued( 50 ), 'Queued campaign sends to one confirmed subscriber' );
 	$check( 0 === TDEB_Mailer::dispatch_queued( 50 ), 'Delivery rows prevent duplicate sends' );
 	remove_filter( 'pre_wp_mail', $mail_filter );

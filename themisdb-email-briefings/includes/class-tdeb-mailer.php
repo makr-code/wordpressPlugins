@@ -136,6 +136,19 @@ final class TDEB_Mailer {
 		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared
 		if ( 0 === $remaining ) {
 			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared -- Table name is fixed by the plugin prefix.
+			$pending = (int) $wpdb->get_var(
+				$wpdb->prepare(
+					'SELECT COUNT(*) FROM ' . TDEB_Database::table_deliveries() . ' WHERE campaign_id = %d AND status = %s',
+					(int) $campaign->id,
+					'pending'
+				)
+			);
+			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared
+			if ( $pending > 0 ) {
+				return $sent;
+			}
+
+			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared -- Table name is fixed by the plugin prefix.
 			$failures = (int) $wpdb->get_var(
 				$wpdb->prepare(
 					'SELECT COUNT(*) FROM ' . TDEB_Database::table_deliveries() . ' WHERE campaign_id = %d AND status = %s',

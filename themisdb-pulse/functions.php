@@ -4353,7 +4353,7 @@ function themisdb_v3_page_has_embedded_layout( $post_id = 0 ) {
 	$raw     = (string) get_post_field( 'post_content', $post_id, 'raw' );
 
 	return (bool) preg_match(
-		'/(?:wp:template-part[^>]+slug="(?:header|footer)"|<main\b[^>]*(?:site-main|tv3-page)|tv3-docs-page-shell)/i',
+		'/(?:wp:template-part[^\r\n]*(?:"slug"\s*:\s*"(?:header|footer)"|slug="(?:header|footer)")|<main\b[^>]*(?:site-main|tv3-page)|tv3-docs-page-shell)/i',
 		$raw
 	);
 }
@@ -4406,15 +4406,28 @@ add_filter( 'pre_render_block', 'themisdb_v3_skip_duplicate_page_header', 10, 2 
  * @param string $content Rendered content.
  * @param bool   $embedded_layout Whether the content owns a complete page layout.
  * @param string $page_title Current page title.
+ * @param bool   $template_supplies_title Whether the active template renders the page H1.
  * @return string
  */
-function themisdb_v3_normalize_page_content_markup( $content, $embedded_layout, $page_title ) {
+function themisdb_v3_normalize_page_content_markup( $content, $embedded_layout, $page_title, $template_supplies_title = false ) {
 	$content = (string) $content;
 
 	if ( $embedded_layout ) {
-		$content = (string) preg_replace(
-			'/<(header|footer)\b[^>]*>.*?<\/\1>/is',
-			'',
+		$content = (string) preg_replace_callback(
+			'/<(header|footer)\b([^>]*)>.*?<\/\1>/is',
+			static function ( $matches ) {
+				$tag        = strtolower( (string) $matches[1] );
+				$attributes = (string) $matches[2];
+				$is_site_chrome = (
+					'header' === $tag
+					&& preg_match( '/class=["\'][^"\']*(?:site-header|tv3-header-shell)[^"\']*["\']/i', $attributes )
+				) || (
+					'footer' === $tag
+					&& preg_match( '/class=["\'][^"\']*(?:site-footer|wp-block-template-part)[^"\']*["\']/i', $attributes )
+				);
+
+				return $is_site_chrome ? '' : $matches[0];
+			},
 			$content
 		);
 		$content = (string) preg_replace_callback(
@@ -4425,7 +4438,10 @@ function themisdb_v3_normalize_page_content_markup( $content, $embedded_layout, 
 			$content
 		);
 
-		if ( ! preg_match( '/<h1\b/i', $content ) && '' !== trim( $page_title ) ) {
+		if ( $template_supplies_title ) {
+			$content = (string) preg_replace( '/<h1\b([^>]*)>/i', '<h2$1>', $content );
+			$content = (string) preg_replace( '/<\/h1\s*>/i', '</h2>', $content );
+		} elseif ( ! preg_match( '/<h1\b/i', $content ) && '' !== trim( $page_title ) ) {
 			$content = '<h1 class="screen-reader-text">' . esc_html( $page_title ) . '</h1>' . $content;
 		}
 
@@ -4450,7 +4466,8 @@ function themisdb_v3_normalize_page_content( $content ) {
 	return themisdb_v3_normalize_page_content_markup(
 		$content,
 		themisdb_v3_page_has_embedded_layout(),
-		themisdb_v3_page_uses_slug_template() ? '' : wp_strip_all_tags( (string) get_the_title() )
+		wp_strip_all_tags( (string) get_the_title() ),
+		themisdb_v3_page_uses_slug_template()
 	);
 }
 
