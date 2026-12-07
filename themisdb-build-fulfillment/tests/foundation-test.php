@@ -168,7 +168,7 @@ update_option( 'tdbf_github_workflow', 'licensed-build.yml' );
 update_option( 'tdbf_github_ref', 'main' );
 update_option( 'themisdb_github_bridge_token', 'test-bridge-token' );
 add_filter( 'pre_http_request', $dispatch_filter, 10, 3 );
-$check( 1 === TDBF_Dispatcher::dispatch_pending( 1 ), 'Pending build is dispatched once' );
+$check( true === TDBF_Dispatcher::dispatch_job_id( (int) $job->id ), 'Pending build is dispatched once' );
 remove_filter( 'pre_http_request', $dispatch_filter, 10 );
 // phpcs:disable WordPress.DB.PreparedSQL.NotPrepared -- Table name is fixed by the plugin prefix.
 $running_job = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . TDBF_Database::table_jobs() . ' WHERE id = %d', (int) $job->id ) );
@@ -180,6 +180,29 @@ $check(
 	&& false === strpos( wp_json_encode( $dispatch_body ), $license_key )
 	&& false === strpos( wp_json_encode( $dispatch_body ), 'build-audit@example.invalid' ),
 	'Dispatch contract targets the right repository without raw license or PII'
+);
+$wpdb->update(
+	TDBF_Database::table_jobs(),
+	array( 'lease_expires_at' => wp_date( 'Y-m-d H:i:s', time() - MINUTE_IN_SECONDS ) ),
+	array( 'id' => (int) $job->id ),
+	array( '%s' ),
+	array( '%d' )
+);
+TDBF_Dispatcher::dispatch_pending();
+// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared -- Table name is fixed by the plugin prefix.
+$stale_job = $wpdb->get_row( $wpdb->prepare( 'SELECT status FROM ' . TDBF_Database::table_jobs() . ' WHERE id = %d', (int) $job->id ) );
+// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared
+$check( 'failed' === $stale_job->status, 'Expired running jobs become safely retryable' );
+$wpdb->update(
+	TDBF_Database::table_jobs(),
+	array(
+		'status'           => 'running',
+		'lease_expires_at' => wp_date( 'Y-m-d H:i:s', time() + HOUR_IN_SECONDS ),
+		'last_error'       => '',
+	),
+	array( 'id' => (int) $job->id ),
+	array( '%s', '%s', '%s' ),
+	array( '%d' )
 );
 $manifest_token   = get_transient( 'tdbf_dispatch_token_' . (int) $job->id );
 $manifest_request = new WP_REST_Request( 'GET' );
@@ -247,6 +270,15 @@ $callback_request->set_header(
 $invalid_callback = clone $callback_request;
 $invalid_callback->set_header( 'X-ThemisDB-Signature', 'sha256=invalid' );
 $check( is_wp_error( TDBF_Ingestor::handle_callback( $invalid_callback ) ), 'Callback signature is required before artifact ingestion' );
+$wrong_attempt_payload               = json_decode( $callback_payload, true );
+$wrong_attempt_payload['attempt_id'] = wp_generate_uuid4();
+$wrong_attempt_body                  = wp_json_encode( $wrong_attempt_payload );
+$wrong_attempt_callback              = new WP_REST_Request( 'POST', '/themisdb-build/v1/callback/' . $request['build_id'] );
+$wrong_attempt_callback->set_param( 'build_id', $request['build_id'] );
+$wrong_attempt_callback->set_body( $wrong_attempt_body );
+$wrong_attempt_callback->set_header( 'X-ThemisDB-Timestamp', (string) $callback_timestamp );
+$wrong_attempt_callback->set_header( 'X-ThemisDB-Signature', 'sha256=' . hash_hmac( 'sha256', $callback_timestamp . '.' . $wrong_attempt_body, THEMISDB_BUILD_CALLBACK_SECRET ) );
+$check( is_wp_error( TDBF_Ingestor::handle_callback( $wrong_attempt_callback ) ), 'Callbacks from a different dispatch attempt are rejected' );
 $callback_response = TDBF_Ingestor::handle_callback( $callback_request );
 remove_filter( 'pre_http_request', $artifact_filter, 10 );
 // phpcs:disable WordPress.DB.PreparedSQL.NotPrepared -- Table name is fixed by the plugin prefix.

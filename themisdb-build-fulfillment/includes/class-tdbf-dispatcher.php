@@ -63,24 +63,30 @@ final class TDBF_Dispatcher {
 
 		$dispatched = 0;
 		foreach ( $jobs as $job ) {
-			if ( ! self::claim_job( (int) $job->id ) ) {
-				continue;
+			$result = self::dispatch_job_id( (int) $job->id );
+			if ( true === $result ) {
+				++$dispatched;
 			}
-
-			$job = self::get_job( (int) $job->id );
-			if ( ! $job ) {
-				continue;
-			}
-			$result = self::dispatch_job( $job );
-			if ( is_wp_error( $result ) ) {
-				self::fail_dispatch( (int) $job->id, $result->get_error_message() );
-				continue;
-			}
-
-			++$dispatched;
 		}
 
 		return $dispatched;
+	}
+
+	public static function dispatch_job_id( $job_id ) {
+		$job_id = absint( $job_id );
+		if ( ! self::claim_job( $job_id ) ) {
+			return new WP_Error( 'dispatch_claim_failed', 'Build-Job konnte nicht geclaimed werden.' );
+		}
+
+		$job = self::get_job( $job_id );
+		if ( ! $job ) {
+			return new WP_Error( 'build_not_found', 'Build-Job nicht gefunden.' );
+		}
+		$result = self::dispatch_job( $job );
+		if ( is_wp_error( $result ) ) {
+			self::fail_dispatch( $job_id, $result->get_error_message() );
+		}
+		return $result;
 	}
 
 	public static function get_manifest( WP_REST_Request $request ) {

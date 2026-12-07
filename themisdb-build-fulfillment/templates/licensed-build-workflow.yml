@@ -30,6 +30,11 @@ jobs:
       CALLBACK_SECRET: ${{ secrets.THEMISDB_BUILD_CALLBACK_SECRET }}
     steps:
       - uses: actions/checkout@v4
+      - name: Require private build repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY" --jq '.private')" = "true"
       - name: Fetch single-use license manifest
         run: |
           curl --fail --silent --show-error "$MANIFEST_URL" > build-manifest.json
