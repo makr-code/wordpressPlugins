@@ -45,6 +45,8 @@ final class TDBF_Database {
 				artifact_path varchar(2000) NOT NULL DEFAULT '',
 				artifact_sha256 char(64) NOT NULL DEFAULT '',
 				artifact_size bigint(20) unsigned NOT NULL DEFAULT 0,
+				download_count int(10) unsigned NOT NULL DEFAULT 0,
+				last_downloaded_at datetime DEFAULT NULL,
 				attempts int(10) unsigned NOT NULL DEFAULT 0,
 				last_error varchar(1000) NOT NULL DEFAULT '',
 				created_at datetime NOT NULL,

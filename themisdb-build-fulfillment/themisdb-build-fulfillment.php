@@ -24,12 +24,33 @@ define( 'TDBF_URL', plugin_dir_url( __FILE__ ) );
 
 require_once TDBF_DIR . 'includes/class-tdbf-database.php';
 require_once TDBF_DIR . 'includes/class-tdbf-jobs.php';
+require_once TDBF_DIR . 'includes/class-tdbf-dispatcher.php';
+require_once TDBF_DIR . 'includes/class-tdbf-ingestor.php';
+require_once TDBF_DIR . 'includes/class-tdbf-downloads.php';
+require_once TDBF_DIR . 'includes/class-tdbf-admin.php';
 
-register_activation_hook( TDBF_FILE, array( 'TDBF_Database', 'activate' ) );
+register_activation_hook(
+	TDBF_FILE,
+	static function () {
+		TDBF_Database::activate();
+		TDBF_Dispatcher::activate();
+	}
+);
 
 add_action(
 	'plugins_loaded',
 	static function () {
 		TDBF_Jobs::init();
+		TDBF_Dispatcher::init();
+		TDBF_Ingestor::init();
+		TDBF_Downloads::init();
+		TDBF_Admin::init();
+	}
+);
+
+register_deactivation_hook(
+	TDBF_FILE,
+	static function () {
+		wp_clear_scheduled_hook( TDBF_Dispatcher::CRON_HOOK );
 	}
 );

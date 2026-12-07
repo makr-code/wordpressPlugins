@@ -36,15 +36,15 @@ The raw license key and customer PII are never workflow-dispatch inputs. A workf
 1. **Foundation — started**
    - Order fires one explicit `themisdb_license_activated` lifecycle hook.
    - Build Fulfillment owns its table and idempotent job creation.
-2. **Dispatch and manifest**
+2. **Dispatch and manifest — implemented**
    - Settings for GitHub repository/workflow/ref.
    - Authenticated one-time build manifest endpoint.
    - `workflow_dispatch` through GitHub Bridge client plus run correlation.
-3. **Callback and artifact ingestion**
+3. **Callback and artifact ingestion — implemented**
    - Timestamped HMAC signature.
    - GitHub host allowlist, redirect limit, size limit and SHA-256.
    - Protected storage and atomic ready transition.
-4. **Customer delivery**
+4. **Customer delivery — implemented**
    - License Portal lists ready artifacts.
    - Ownership/session/capability check and streaming route.
    - Download audit/expiry.

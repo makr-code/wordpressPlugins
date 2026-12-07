@@ -5,6 +5,10 @@ if ( PHP_SAPI !== 'cli' || empty( $argv[1] ) || ! is_readable( $argv[1] ) ) {
 	exit( 1 );
 }
 
+if ( ! defined( 'THEMISDB_BUILD_CALLBACK_SECRET' ) ) {
+	define( 'THEMISDB_BUILD_CALLBACK_SECRET', 'test-build-callback-secret' );
+}
+
 require $argv[1];
 
 $checks = 0;
@@ -84,9 +88,138 @@ $count = (int) $wpdb->get_var(
 // phpcs:enable WordPress.DB.PreparedSQL.NotPrepared
 $check( (int) $second_id === (int) $job->id && 1 === $count, 'Build job creation is idempotent per license' );
 
+$captured_dispatch = null;
+$dispatch_filter   = static function ( $preempt, $args, $url ) use ( &$captured_dispatch ) {
+	$captured_dispatch = array(
+		'url'  => $url,
+		'args' => $args,
+	);
+	return array(
+		'headers'  => array(),
+		'body'     => '',
+		'response' => array(
+			'code'    => 204,
+			'message' => 'No Content',
+		),
+		'cookies'  => array(),
+	);
+};
+$original_options  = array(
+	'tdbf_github_repository'       => get_option( 'tdbf_github_repository', null ),
+	'tdbf_github_workflow'         => get_option( 'tdbf_github_workflow', null ),
+	'tdbf_github_ref'              => get_option( 'tdbf_github_ref', null ),
+	'themisdb_github_bridge_token' => get_option( 'themisdb_github_bridge_token', null ),
+);
+update_option( 'tdbf_github_repository', 'makr-code/themisdb-builds' );
+update_option( 'tdbf_github_workflow', 'licensed-build.yml' );
+update_option( 'tdbf_github_ref', 'main' );
+update_option( 'themisdb_github_bridge_token', 'test-bridge-token' );
+add_filter( 'pre_http_request', $dispatch_filter, 10, 3 );
+$check( 1 === TDBF_Dispatcher::dispatch_pending( 1 ), 'Pending build is dispatched once' );
+remove_filter( 'pre_http_request', $dispatch_filter, 10 );
+// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared -- Table name is fixed by the plugin prefix.
+$running_job = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . TDBF_Database::table_jobs() . ' WHERE id = %d', (int) $job->id ) );
+// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared
+$dispatch_body = json_decode( $captured_dispatch['args']['body'], true );
+$check( 'running' === $running_job->status, 'Successful workflow dispatch transitions job to running' );
+$check(
+	false !== strpos( $captured_dispatch['url'], '/repos/makr-code/themisdb-builds/actions/workflows/licensed-build.yml/dispatches' )
+	&& false === strpos( wp_json_encode( $dispatch_body ), $license_key )
+	&& false === strpos( wp_json_encode( $dispatch_body ), 'build-audit@example.invalid' ),
+	'Dispatch contract targets the right repository without raw license or PII'
+);
+$manifest_token   = get_transient( 'tdbf_dispatch_token_' . (int) $job->id );
+$manifest_request = new WP_REST_Request( 'GET' );
+$manifest_request->set_param( 'job_id', (int) $job->id );
+$manifest_request->set_param( 'token', $manifest_token );
+$manifest_response = TDBF_Dispatcher::get_manifest( $manifest_request );
+$manifest_data     = is_wp_error( $manifest_response ) ? array() : $manifest_response->get_data();
+$check( ! is_wp_error( $manifest_response ) && isset( $manifest_data['license_file'] ), 'One-time manifest exposes the active license to the authenticated build' );
+$check( is_wp_error( TDBF_Dispatcher::get_manifest( $manifest_request ) ), 'Build manifest token is single-use' );
+
+$artifact_body   = 'licensed-build-archive';
+$artifact_hash   = hash( 'sha256', $artifact_body );
+$artifact_filter = static function ( $preempt, $args, $url ) use ( $artifact_body ) {
+	if ( isset( $args['filename'] ) ) {
+		file_put_contents( $args['filename'], $artifact_body );
+	}
+	return array(
+		'headers'  => array(),
+		'body'     => '',
+		'response' => array(
+			'code'    => 200,
+			'message' => 'OK',
+		),
+		'cookies'  => array(),
+	);
+};
+add_filter( 'pre_http_request', $artifact_filter, 10, 3 );
+$callback_payload   = wp_json_encode(
+	array(
+		'build_id'          => $request['build_id'],
+		'status'            => 'success',
+		'run_id'            => 123456,
+		'run_url'           => 'https://github.com/makr-code/themisdb-builds/actions/runs/123456',
+		'artifact_url'      => 'https://github.com/makr-code/themisdb-builds/releases/download/v1/test.zip',
+		'artifact_sha256'   => $artifact_hash,
+		'artifact_filename' => 'themisdb-enterprise-test.zip',
+	)
+);
+$callback_timestamp = time();
+$callback_request   = new WP_REST_Request( 'POST', '/themisdb-build/v1/callback/' . $request['build_id'] );
+$callback_request->set_param( 'build_id', $request['build_id'] );
+$callback_request->set_body( $callback_payload );
+$callback_request->set_header( 'X-ThemisDB-Timestamp', (string) $callback_timestamp );
+$callback_request->set_header(
+	'X-ThemisDB-Signature',
+	'sha256=' . hash_hmac( 'sha256', $callback_timestamp . '.' . $callback_payload, THEMISDB_BUILD_CALLBACK_SECRET )
+);
+$invalid_callback = clone $callback_request;
+$invalid_callback->set_header( 'X-ThemisDB-Signature', 'sha256=invalid' );
+$check( is_wp_error( TDBF_Ingestor::handle_callback( $invalid_callback ) ), 'Callback signature is required before artifact ingestion' );
+$callback_response = TDBF_Ingestor::handle_callback( $callback_request );
+remove_filter( 'pre_http_request', $artifact_filter, 10 );
+// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared -- Table name is fixed by the plugin prefix.
+$ready_job = $wpdb->get_row(
+	$wpdb->prepare( 'SELECT * FROM ' . TDBF_Database::table_jobs() . ' WHERE id = %d', (int) $job->id )
+);
+// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared
+$check( ! is_wp_error( $callback_response ) && 'artifact_ready' === $ready_job->status, 'Signed callback ingests and marks the artifact ready' );
+$private_mode = 'Windows' === PHP_OS_FAMILY || 0600 === ( fileperms( $ready_job->artifact_path ) & 0777 );
+$check( $artifact_hash === $ready_job->artifact_sha256 && is_file( $ready_job->artifact_path ) && $private_mode, 'Artifact is checksum-verified and stored non-publicly with private permissions' );
+$check( is_wp_error( TDBF_Ingestor::handle_callback( $callback_request ) ) === false, 'Repeated artifact callbacks are idempotent' );
+$authorized = TDBF_Downloads::authorized_job( $license_id, 1 );
+$check( $authorized && (int) $authorized->id === (int) $job->id, 'Owning active-license customer can access the artifact job' );
+$check( null === TDBF_Downloads::authorized_job( $license_id, 999 ), 'Foreign customer cannot access the artifact job' );
+wp_set_current_user( 1 );
+$check(
+	false !== strpos( TDBF_Downloads::render_action( '', ThemisDB_License_Manager::get_license( $license_id ) ), 'tdbf_download_artifact' ),
+	'License portal receives a protected artifact download action'
+);
+wp_set_current_user( 0 );
+$check( '' !== TDBF_Downloads::validated_artifact_path( $ready_job->artifact_path ), 'Artifact path is constrained to protected fulfillment storage' );
+
+$artifact_path = $ready_job->artifact_path;
+$artifact_dir  = dirname( $artifact_path );
 $wpdb->delete( TDBF_Database::table_jobs(), array( 'id' => (int) $job->id ), array( '%d' ) );
 $wpdb->delete( $wpdb->prefix . 'themisdb_licenses', array( 'id' => $license_id ), array( '%d' ) );
 $wpdb->delete( $wpdb->prefix . 'themisdb_orders', array( 'id' => $order_id ), array( '%d' ) );
 delete_transient( 'tdbf_dispatch_token_' . (int) $job->id );
+if ( is_file( $artifact_path ) ) {
+	wp_delete_file( $artifact_path );
+}
+if ( is_dir( $artifact_dir ) ) {
+	@unlink( trailingslashit( $artifact_dir ) . '.htaccess' );
+	@unlink( trailingslashit( $artifact_dir ) . 'index.html' );
+	@rmdir( $artifact_dir );
+	@rmdir( dirname( $artifact_dir ) );
+}
+foreach ( $original_options as $option_name => $option_value ) {
+	if ( null === $option_value ) {
+		delete_option( $option_name );
+	} else {
+		update_option( $option_name, $option_value );
+	}
+}
 
 echo $checks . ' build fulfillment foundation checks passed.' . PHP_EOL;

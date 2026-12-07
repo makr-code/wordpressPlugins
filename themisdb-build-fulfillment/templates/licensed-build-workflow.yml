@@ -1,0 +1,74 @@
+name: Licensed ThemisDB build
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_id:
+        description: Opaque WordPress build correlation ID
+        required: true
+        type: string
+      manifest_url:
+        description: Single-use HTTPS manifest URL
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      BUILD_ID: ${{ inputs.build_id }}
+      MANIFEST_URL: ${{ inputs.manifest_url }}
+      CALLBACK_URL: ${{ secrets.THEMISDB_BUILD_CALLBACK_URL }}
+      CALLBACK_SECRET: ${{ secrets.THEMISDB_BUILD_CALLBACK_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch single-use license manifest
+        run: |
+          curl --fail --silent --show-error "$MANIFEST_URL" > build-manifest.json
+      - name: Build licensed release
+        run: |
+          # Replace with the real project build command.
+          ./scripts/build-licensed-release.sh --manifest build-manifest.json --output dist/themisdb-license-build.zip
+      - name: Calculate artifact
+        id: artifact
+        run: |
+          echo "sha256=$(sha256sum dist/themisdb-license-build.zip | awk '{print $1}')" >> "$GITHUB_OUTPUT"
+      - name: Publish release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "licensed-$BUILD_ID" dist/themisdb-license-build.zip --generate-notes
+      - name: Notify WordPress
+        if: always()
+        env:
+          STATUS: ${{ job.status }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          CHECKSUM: ${{ steps.artifact.outputs.sha256 }}
+        run: |
+          if [ "$STATUS" = "success" ]; then
+            status=success
+            artifact_url="$(gh release view "licensed-$BUILD_ID" --json assets --jq '.assets[] | select(.name=="themisdb-license-build.zip") | .url')"
+          else
+            status=failure
+            artifact_url=""
+          fi
+          body="$(jq -nc \
+            --arg build_id "$BUILD_ID" \
+            --arg status "$status" \
+            --arg run_id "$RUN_ID" \
+            --arg run_url "$RUN_URL" \
+            --arg artifact_url "$artifact_url" \
+            --arg artifact_sha256 "$CHECKSUM" \
+            --arg artifact_filename "themisdb-license-build.zip" \
+            '{build_id:$build_id,status:$status,run_id:($run_id|tonumber),run_url:$run_url,artifact_url:$artifact_url,artifact_sha256:$artifact_sha256,artifact_filename:$artifact_filename}')"
+          timestamp="$(date +%s)"
+          signature="sha256=$(printf '%s' \"$timestamp.$body\" | openssl dgst -sha256 -hmac \"$CALLBACK_SECRET\" -hex | awk '{print $2}')"
+          curl --fail --request POST "$CALLBACK_URL" \
+            --header "X-ThemisDB-Timestamp: $timestamp" \
+            --header "X-ThemisDB-Signature: $signature" \
+            --header "Content-Type: application/json" \
+            --data "$body"
