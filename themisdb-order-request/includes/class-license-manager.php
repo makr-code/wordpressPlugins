@@ -149,6 +149,11 @@ class ThemisDB_License_Manager {
                     ThemisDB_Support_Benefits_Manager::activate($benefit_id);
                 }
             }
+
+			if ( 'active' !== $license['license_status'] ) {
+				$activated_license = self::get_license( $license_id );
+				do_action( 'themisdb_license_activated', (int) $license_id, $activated_license );
+			}
         }
 
         return $result;
@@ -648,6 +653,9 @@ class ThemisDB_License_Manager {
 
         if ($result !== false && !empty($update_data['license_status']) && $update_data['license_status'] === 'active') {
             self::generate_license_file($license_id);
+			if ( 'active' !== $license['license_status'] ) {
+				do_action( 'themisdb_license_activated', (int) $license_id, self::get_license( $license_id ) );
+			}
         }
 
         return $result !== false;
