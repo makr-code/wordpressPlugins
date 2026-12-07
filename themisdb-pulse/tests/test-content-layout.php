@@ -89,6 +89,22 @@ $titles = pulse_find_blocks( $header, 'core/post-title' );
 pulse_layout_check( count( $titles ) === 1 && $titles[0]['attrs']['level'] === 1, 'Shared header supplies exactly one H1' );
 pulse_layout_check( count( pulse_find_blocks( $header, 'core/post-featured-image' ) ) === 1, 'Shared header uses the native optional featured image' );
 pulse_layout_check( count( pulse_find_blocks( $header, 'core/post-excerpt' ) ) === 1, 'Shared hero includes a native excerpt' );
+pulse_layout_check( false !== has_filter( 'the_content', 'themisdb_v3_integrate_contact_briefings' ), 'Contact page integrates the optional briefing shortcode' );
+$embedded_markup = themisdb_v3_normalize_page_content_markup(
+	'<header class="site-header">Duplicate brand</header><main class="site-main"><h1>Embedded title</h1><footer>Footer</footer></main>',
+	true,
+	'Embedded page'
+);
+pulse_layout_check( substr_count( $embedded_markup, '<h1' ) === 1, 'Embedded page layouts retain exactly one title heading' );
+pulse_layout_check(
+	false === strpos( $embedded_markup, '<main' ) && false === strpos( $embedded_markup, '<footer' ),
+	'Embedded page layouts do not introduce duplicate landmarks'
+);
+pulse_layout_check( false === strpos( $embedded_markup, 'Duplicate brand' ), 'Embedded page layouts discard duplicate site chrome' );
+$fallback_markup = themisdb_v3_normalize_page_content_markup( '<main></main>', true, 'Fallback title' );
+pulse_layout_check( false !== strpos( $fallback_markup, '<h1 class="screen-reader-text">Fallback title</h1>' ), 'Embedded layouts receive an H1 fallback' );
+$standard_markup = themisdb_v3_normalize_page_content_markup( '<h1>Inline title</h1>', false, 'Standard page' );
+pulse_layout_check( '<h2>Inline title</h2>' === $standard_markup, 'Standard page content cannot duplicate the template H1' );
 
 $samples = get_posts( array( 'post_type' => array( 'post', 'page' ), 'numberposts' => 1 ) );
 pulse_layout_check( ! empty( $samples ), 'A real published item is available for rendering' );

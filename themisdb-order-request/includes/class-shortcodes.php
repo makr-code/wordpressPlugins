@@ -2878,7 +2878,7 @@ class ThemisDB_Order_Shortcodes {
 
             <section class="tds-hero">
                 <p class="tds-eyebrow"><?php esc_html_e('Live aus dem Order-Plugin', 'themisdb-order-request'); ?></p>
-                <h1><?php esc_html_e('ThemisDB Shop', 'themisdb-order-request'); ?></h1>
+                <h2><?php esc_html_e('ThemisDB Shop', 'themisdb-order-request'); ?></h2>
                 <p><?php esc_html_e('Diese Shop-Seite liest Produkte, Module und Schulungen direkt aus dem gepflegten Katalog des Order-Plugins.', 'themisdb-order-request'); ?></p>
             </section>
 

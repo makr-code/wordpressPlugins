@@ -1221,7 +1221,7 @@ JS;
 
         ob_start();
         ?>
-        <div id="ppp-player" class="ppp-player">
+        <div id="ppp-player" class="ppp-player ppp-is-loading">
             <div class="ppp-player-container">
                 <div class="ppp-controls">
                     <button id="ppp-prev" class="ppp-btn" title="Previous Episode" aria-label="Previous Episode">

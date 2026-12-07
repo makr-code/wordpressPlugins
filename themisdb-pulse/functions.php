@@ -4337,6 +4337,146 @@ function themisdb_v3_ensure_image_alt_text( $content ) {
     );
 }
 
+/**
+ * Legacy pages imported with a complete theme shell must not be wrapped in the
+ * shared page shell again.
+ *
+ * @param int $post_id Page ID.
+ * @return bool
+ */
+function themisdb_v3_page_has_embedded_layout( $post_id = 0 ) {
+	if ( ! is_page() ) {
+		return false;
+	}
+
+	$post_id = $post_id ? (int) $post_id : (int) get_queried_object_id();
+	$raw     = (string) get_post_field( 'post_content', $post_id, 'raw' );
+
+	return (bool) preg_match(
+		'/(?:wp:template-part[^>]+slug="(?:header|footer)"|<main\b[^>]*(?:site-main|tv3-page)|tv3-docs-page-shell)/i',
+		$raw
+	);
+}
+
+/**
+ * Whether this page has a dedicated slug-specific block template.
+ *
+ * @param int $post_id Page ID.
+ * @return bool
+ */
+function themisdb_v3_page_uses_slug_template( $post_id = 0 ) {
+	if ( ! is_page() ) {
+		return false;
+	}
+
+	$post_id = $post_id ? (int) $post_id : (int) get_queried_object_id();
+	$slug    = sanitize_title( (string) get_post_field( 'post_name', $post_id ) );
+
+	return '' !== $slug && file_exists( get_theme_file_path( '/templates/page-' . $slug . '.html' ) );
+}
+
+/**
+ * Do not add the shared hero when a legacy page already owns a complete layout.
+ *
+ * @param string|null $pre_render Pre-rendered block output.
+ * @param array       $parsed_block Parsed block.
+ * @return string|null
+ */
+function themisdb_v3_skip_duplicate_page_header( $pre_render, $parsed_block ) {
+	$attributes = isset( $parsed_block['attrs'] ) && is_array( $parsed_block['attrs'] )
+		? $parsed_block['attrs']
+		: array();
+
+	if (
+		'core/template-part' === ( $parsed_block['blockName'] ?? '' )
+		&& 'content-header' === ( $attributes['slug'] ?? '' )
+		&& themisdb_v3_page_has_embedded_layout()
+	) {
+		return '';
+	}
+
+	return $pre_render;
+}
+
+add_filter( 'pre_render_block', 'themisdb_v3_skip_duplicate_page_header', 10, 2 );
+
+/**
+ * Normalize headings and landmarks emitted by imported full-page content.
+ *
+ * @param string $content Rendered content.
+ * @param bool   $embedded_layout Whether the content owns a complete page layout.
+ * @param string $page_title Current page title.
+ * @return string
+ */
+function themisdb_v3_normalize_page_content_markup( $content, $embedded_layout, $page_title ) {
+	$content = (string) $content;
+
+	if ( $embedded_layout ) {
+		$content = (string) preg_replace(
+			'/<(header|footer)\b[^>]*>.*?<\/\1>/is',
+			'',
+			$content
+		);
+		$content = (string) preg_replace_callback(
+			'/<(\/?)(main|header|footer)\b([^>]*)>/i',
+			static function ( $matches ) {
+				return '<' . $matches[1] . 'div' . $matches[3] . '>';
+			},
+			$content
+		);
+
+		if ( ! preg_match( '/<h1\b/i', $content ) && '' !== trim( $page_title ) ) {
+			$content = '<h1 class="screen-reader-text">' . esc_html( $page_title ) . '</h1>' . $content;
+		}
+
+		return $content;
+	}
+
+	$content = (string) preg_replace( '/<h1\b([^>]*)>/i', '<h2$1>', $content );
+	return (string) preg_replace( '/<\/h1\s*>/i', '</h2>', $content );
+}
+
+/**
+ * Keep the page template as the single semantic shell for normal pages.
+ *
+ * @param string $content Rendered content.
+ * @return string
+ */
+function themisdb_v3_normalize_page_content( $content ) {
+	if ( is_admin() || ! is_page() ) {
+		return $content;
+	}
+
+	return themisdb_v3_normalize_page_content_markup(
+		$content,
+		themisdb_v3_page_has_embedded_layout(),
+		themisdb_v3_page_uses_slug_template() ? '' : wp_strip_all_tags( (string) get_the_title() )
+	);
+}
+
+add_filter( 'the_content', 'themisdb_v3_normalize_page_content', 21 );
+
+/**
+ * Place the optional briefing integration on the contact surface.
+ *
+ * @param string $content Rendered page content.
+ * @return string
+ */
+function themisdb_v3_integrate_contact_briefings( $content ) {
+	if (
+		is_admin()
+		|| ! is_page( 'contact' )
+		|| ! shortcode_exists( 'themisdb_email_briefings' )
+		|| false !== strpos( $content, 'themisdb-briefings' )
+	) {
+		return $content;
+	}
+
+	return $content . do_shortcode( '[themisdb_email_briefings]' );
+}
+
+add_filter( 'the_content', 'themisdb_v3_integrate_contact_briefings', 25 );
+
 add_action( 'wp_enqueue_scripts', 'themisdb_v3_enqueue_assets' );
 
 /**
