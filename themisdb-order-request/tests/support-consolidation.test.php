@@ -28,5 +28,7 @@ separation_check(strpos($read, 'ThemisDB_SupportPortal_Ticket_Manager') === fals
 separation_check(strpos($list, 'ThemisDB_SupportPortal_Ticket_Manager') === false, 'Order ticket lists remain independent');
 separation_check(strpos($issue, 'create_order_support_issue') !== false, 'Order tickets use the order-specific bridge source');
 separation_check(strpos($sync, 'sync_order_ticket') !== false, 'Order result sync uses the order-specific bridge source');
+$order_main = file_get_contents(dirname(__DIR__) . '/themisdb-order-request.php');
+separation_check(strpos($order_main, "wp_clear_scheduled_hook('themisdb_support_github_status_refresh')") === false, 'Order lifecycle never clears another GitHub support cron contract');
 echo "$checks checks; $failures failures.\n";
 exit($failures ? 1 : 0);

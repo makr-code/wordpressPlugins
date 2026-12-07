@@ -54,6 +54,7 @@ $required_plugins = array(
     'themisdb-support-portal/themisdb-support-portal.php',
     'themisdb-github-bridge/themisdb-github-bridge.php',
     'themisdb-db-backup/themisdb-db-backup.php',
+    'themisdb-email-briefings/themisdb-email-briefings.php',
 );
 foreach ($required_plugins as $plugin) {
     $active = is_plugin_active($plugin);

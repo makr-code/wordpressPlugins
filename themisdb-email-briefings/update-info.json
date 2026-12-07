@@ -1,0 +1,11 @@
+{
+  "name": "ThemisDB Email Briefings",
+  "version": "1.0.0",
+  "homepage": "https://github.com/makr-code/wordpressPlugins",
+  "description": "Double-opt-in newsletters and security advisories with auditable, token-based subscription management.",
+  "author": "ThemisDB Team",
+  "author_uri": "https://github.com/makr-code/wordpressPlugins",
+  "requires": "5.8",
+  "tested": "6.4",
+  "requires_php": "7.4"
+}
