@@ -63,6 +63,30 @@ $wpdb->insert(
 $license_id           = (int) $wpdb->insert_id;
 $original_customer_id = get_user_meta( 1, 'themisdb_customer_id', true );
 update_user_meta( 1, 'themisdb_customer_id', 1 );
+register_shutdown_function(
+	static function () use ( $order_id, $license_id, $original_customer_id ) {
+		global $wpdb;
+		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared -- Table name is fixed by the plugin prefix.
+		$jobs = $wpdb->get_results( $wpdb->prepare( 'SELECT id,artifact_path FROM ' . TDBF_Database::table_jobs() . ' WHERE license_id = %d', $license_id ) );
+		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared
+		foreach ( $jobs as $audit_job ) {
+			$path = (string) $audit_job->artifact_path;
+			if ( '' !== $path && is_file( $path ) ) {
+				wp_delete_file( $path );
+				@rmdir( dirname( $path ) );
+			}
+			$wpdb->delete( TDBF_Database::table_jobs(), array( 'id' => (int) $audit_job->id ), array( '%d' ) );
+			delete_transient( 'tdbf_dispatch_token_' . (int) $audit_job->id );
+		}
+		$wpdb->delete( $wpdb->prefix . 'themisdb_licenses', array( 'id' => $license_id ), array( '%d' ) );
+		$wpdb->delete( $wpdb->prefix . 'themisdb_orders', array( 'id' => $order_id ), array( '%d' ) );
+		if ( '' === $original_customer_id ) {
+			delete_user_meta( 1, 'themisdb_customer_id' );
+		} else {
+			update_user_meta( 1, 'themisdb_customer_id', $original_customer_id );
+		}
+	}
+);
 
 $mismatched = TDBF_Jobs::enqueue_for_license(
 	999999,
@@ -161,6 +185,21 @@ $manifest_token   = get_transient( 'tdbf_dispatch_token_' . (int) $job->id );
 $manifest_request = new WP_REST_Request( 'GET' );
 $manifest_request->set_param( 'job_id', (int) $job->id );
 $manifest_request->set_param( 'token', $manifest_token );
+$wpdb->update(
+	TDBF_Database::table_jobs(),
+	array( 'lease_expires_at' => wp_date( 'Y-m-d H:i:s', time() - MINUTE_IN_SECONDS ) ),
+	array( 'id' => (int) $job->id ),
+	array( '%s' ),
+	array( '%d' )
+);
+$check( is_wp_error( TDBF_Dispatcher::get_manifest( $manifest_request ) ), 'Expired manifest lease is rejected' );
+$wpdb->update(
+	TDBF_Database::table_jobs(),
+	array( 'lease_expires_at' => wp_date( 'Y-m-d H:i:s', time() + HOUR_IN_SECONDS ) ),
+	array( 'id' => (int) $job->id ),
+	array( '%s' ),
+	array( '%d' )
+);
 $manifest_response = TDBF_Dispatcher::get_manifest( $manifest_request );
 $manifest_data     = is_wp_error( $manifest_response ) ? array() : $manifest_response->get_data();
 $check( ! is_wp_error( $manifest_response ) && isset( $manifest_data['license_file'] ), 'One-time manifest exposes the active license to the authenticated build' );
@@ -222,6 +261,21 @@ $check( is_wp_error( TDBF_Ingestor::handle_callback( $callback_request ) ) === f
 $authorized = TDBF_Downloads::authorized_job( $license_id, 1 );
 $check( $authorized && (int) $authorized->id === (int) $job->id, 'Owning active-license customer can access the artifact job' );
 $check( null === TDBF_Downloads::authorized_job( $license_id, 999 ), 'Foreign customer cannot access the artifact job' );
+$wpdb->update(
+	$wpdb->prefix . 'themisdb_licenses',
+	array( 'expiry_date' => gmdate( 'Y-m-d', time() - DAY_IN_SECONDS ) ),
+	array( 'id' => $license_id ),
+	array( '%s' ),
+	array( '%d' )
+);
+$check( null === TDBF_Downloads::authorized_job( $license_id, 1 ), 'Expired licenses cannot access build artifacts' );
+$wpdb->update(
+	$wpdb->prefix . 'themisdb_licenses',
+	array( 'expiry_date' => null ),
+	array( 'id' => $license_id ),
+	array( '%s' ),
+	array( '%d' )
+);
 wp_set_current_user( 1 );
 $check(
 	false !== strpos( TDBF_Downloads::render_action( '', ThemisDB_License_Manager::get_license( $license_id ) ), 'tdbf_download_artifact' ),

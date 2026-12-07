@@ -49,6 +49,7 @@ jobs:
       - name: Notify WordPress
         if: always()
         env:
+          GH_TOKEN: ${{ github.token }}
           STATUS: ${{ job.status }}
           RUN_ID: ${{ github.run_id }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -72,7 +73,7 @@ jobs:
             --arg artifact_filename "themisdb-license-build.zip" \
             '{build_id:$build_id,attempt_id:$attempt_id,status:$status,run_id:($run_id|tonumber),run_url:$run_url,artifact_url:$artifact_url,artifact_sha256:$artifact_sha256,artifact_filename:$artifact_filename}')"
           timestamp="$(date +%s)"
-          signature="sha256=$(printf '%s' \"$timestamp.$body\" | openssl dgst -sha256 -hmac \"$CALLBACK_SECRET\" -hex | awk '{print $2}')"
+          signature="sha256=$(printf '%s' "${timestamp}.${body}" | openssl dgst -sha256 -hmac "$CALLBACK_SECRET" -hex | awk '{print $2}')"
           curl --fail --request POST "$CALLBACK_URL" \
             --header "X-ThemisDB-Timestamp: $timestamp" \
             --header "X-ThemisDB-Signature: $signature" \

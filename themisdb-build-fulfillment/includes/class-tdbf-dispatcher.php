@@ -92,6 +92,8 @@ final class TDBF_Dispatcher {
 			! $job
 			|| ! in_array( $job->status, array( 'dispatching', 'running' ), true )
 			|| ! hash_equals( $job->build_token_hash, TDBF_Jobs::hash_token( $token ) )
+			|| empty( $job->lease_expires_at )
+			|| (string) $job->lease_expires_at <= current_time( 'mysql' )
 		) {
 			return new WP_Error( 'manifest_forbidden', 'Manifest nicht verfuegbar.', array( 'status' => 403 ) );
 		}
@@ -122,6 +124,7 @@ final class TDBF_Dispatcher {
 		if (
 			! is_array( $license )
 			|| 'active' !== ( $license['license_status'] ?? '' )
+			|| ( ! empty( $license['expiry_date'] ) && (string) $license['expiry_date'] < wp_date( 'Y-m-d' ) )
 		) {
 			return new WP_Error( 'license_inactive', 'Lizenz ist nicht mehr aktiv.', array( 'status' => 403 ) );
 		}
@@ -189,6 +192,16 @@ final class TDBF_Dispatcher {
 		$private_check = self::verify_private_repository( $repo, $token );
 		if ( is_wp_error( $private_check ) ) {
 			return $private_check;
+		}
+		if (
+			! defined( 'THEMISDB_BUILD_CALLBACK_SECRET' )
+			|| '' === trim( (string) THEMISDB_BUILD_CALLBACK_SECRET )
+		) {
+			return new WP_Error( 'callback_not_configured', 'THEMISDB_BUILD_CALLBACK_SECRET fehlt.' );
+		}
+		$storage_check = TDBF_Ingestor::validate_storage_configuration();
+		if ( is_wp_error( $storage_check ) ) {
+			return $storage_check;
 		}
 
 		$build_token  = self::rotate_build_token( (int) $job->id );

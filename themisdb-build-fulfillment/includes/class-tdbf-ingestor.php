@@ -207,6 +207,11 @@ final class TDBF_Ingestor {
 		return true;
 	}
 
+	public static function validate_storage_configuration() {
+		$root = self::storage_root();
+		return is_wp_error( $root ) ? $root : true;
+	}
+
 	private static function ingest_artifact( $job, $payload ) {
 		require_once ABSPATH . 'wp-admin/includes/file.php';
 
@@ -226,11 +231,12 @@ final class TDBF_Ingestor {
 
 		$temp_file = wp_tempnam( $filename );
 		$args      = array(
-			'timeout'            => 120,
-			'redirection'        => 3,
-			'reject_unsafe_urls' => true,
-			'stream'             => true,
-			'filename'           => $temp_file,
+			'timeout'             => 120,
+			'redirection'         => 3,
+			'reject_unsafe_urls'  => true,
+			'stream'              => true,
+			'filename'            => $temp_file,
+			'limit_response_size' => self::MAX_ARTIFACT_BYTES + 1,
 		);
 		$token     = trim( (string) get_option( 'themisdb_github_bridge_token', '' ) );
 		if ( '' !== $token ) {

@@ -87,6 +87,7 @@ final class TDBF_Downloads {
 			! is_array( $license )
 			|| 'active' !== ( $license['license_status'] ?? '' )
 			|| (int) ( $license['customer_id'] ?? 0 ) !== $customer_id
+			|| ( ! empty( $license['expiry_date'] ) && (string) $license['expiry_date'] < wp_date( 'Y-m-d' ) )
 		) {
 			return null;
 		}

@@ -72,9 +72,10 @@ $check($bridge_enabled, 'GitHub Bridge', 'Bridge ist nicht aktiviert.');
 $check((bool) preg_match('/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/', $repository), 'GitHub repository', 'owner/repo fehlt oder ist ungültig.');
 $check($token !== '', 'GitHub token', 'GitHub-Token ist nicht konfiguriert.');
 $check((bool) wp_next_scheduled('themisdb_github_bridge_sync_links'), 'GitHub cron', 'Stündlicher Bridge-Sync ist nicht geplant.');
-$build_repository = trim((string) get_option('tdbf_github_repository', $repository));
-$build_workflow = trim((string) get_option('tdbf_github_workflow', 'build-licensed-release.yml'));
-$build_ref = trim((string) get_option('tdbf_github_ref', 'main'));
+$build_settings = class_exists('TDBF_Dispatcher') ? TDBF_Dispatcher::settings() : array();
+$build_repository = trim((string) ($build_settings['repository'] ?? get_option('tdbf_github_repository', $repository)));
+$build_workflow = trim((string) ($build_settings['workflow'] ?? get_option('tdbf_github_workflow', 'build-licensed-release.yml')));
+$build_ref = trim((string) ($build_settings['ref'] ?? get_option('tdbf_github_ref', 'main')));
 $check(
     (bool) preg_match('/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/', $build_repository),
     'Build repository',
