@@ -87,6 +87,16 @@ $check(
     'Build callback secret',
     'THEMISDB_BUILD_CALLBACK_SECRET fehlt oder ist leer.'
 );
+$build_storage = defined('THEMISDB_BUILD_STORAGE_DIR') ? wp_normalize_path((string) THEMISDB_BUILD_STORAGE_DIR) : '';
+$web_root = wp_normalize_path(untrailingslashit(ABSPATH)) . '/';
+$build_storage_is_absolute = path_is_absolute($build_storage) || (bool) preg_match('/^[A-Za-z]:\//', $build_storage);
+$check(
+    $build_storage !== ''
+    && $build_storage_is_absolute
+    && strpos(trailingslashit($build_storage), $web_root) !== 0,
+    'Build artifact storage',
+    'THEMISDB_BUILD_STORAGE_DIR muss absolut und ausserhalb des WordPress-Webroots liegen.'
+);
 $check(
     (bool) wp_next_scheduled('themisdb_build_fulfillment_dispatch'),
     'Build dispatch cron',

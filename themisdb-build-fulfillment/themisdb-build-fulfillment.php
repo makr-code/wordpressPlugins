@@ -29,17 +29,36 @@ require_once TDBF_DIR . 'includes/class-tdbf-ingestor.php';
 require_once TDBF_DIR . 'includes/class-tdbf-downloads.php';
 require_once TDBF_DIR . 'includes/class-tdbf-admin.php';
 
-register_activation_hook(
-	TDBF_FILE,
-	static function () {
+function tdbf_activate_plugin( $network_wide = false ) {
+	$activate_site = static function () {
 		TDBF_Database::activate();
 		TDBF_Dispatcher::activate();
+	};
+
+	if ( $network_wide && is_multisite() ) {
+		$site_ids = get_sites(
+			array(
+				'fields' => 'ids',
+				'number' => 0,
+			)
+		);
+		foreach ( $site_ids as $site_id ) {
+			switch_to_blog( (int) $site_id );
+			$activate_site();
+			restore_current_blog();
+		}
+		return;
 	}
-);
+
+	$activate_site();
+}
+
+register_activation_hook( TDBF_FILE, 'tdbf_activate_plugin' );
 
 add_action(
 	'plugins_loaded',
 	static function () {
+		TDBF_Database::maybe_upgrade();
 		TDBF_Jobs::init();
 		TDBF_Dispatcher::init();
 		TDBF_Ingestor::init();

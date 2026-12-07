@@ -8,6 +8,9 @@ if ( PHP_SAPI !== 'cli' || empty( $argv[1] ) || ! is_readable( $argv[1] ) ) {
 if ( ! defined( 'THEMISDB_BUILD_CALLBACK_SECRET' ) ) {
 	define( 'THEMISDB_BUILD_CALLBACK_SECRET', 'test-build-callback-secret' );
 }
+if ( ! defined( 'THEMISDB_BUILD_STORAGE_DIR' ) ) {
+	define( 'THEMISDB_BUILD_STORAGE_DIR', sys_get_temp_dir() . '/tdbf-test-' . bin2hex( random_bytes( 6 ) ) );
+}
 
 require $argv[1];
 
@@ -57,8 +60,23 @@ $wpdb->insert(
 		'license_status'  => 'pending',
 	)
 );
-$license_id = (int) $wpdb->insert_id;
+$license_id           = (int) $wpdb->insert_id;
+$original_customer_id = get_user_meta( 1, 'themisdb_customer_id', true );
+update_user_meta( 1, 'themisdb_customer_id', 1 );
 
+$mismatched = TDBF_Jobs::enqueue_for_license(
+	999999,
+	array(
+		'license_status'  => 'active',
+		'order_id'        => $order_id,
+		'customer_id'     => 2,
+		'product_edition' => 'enterprise',
+		'max_nodes'       => 100,
+		'max_cores'       => -1,
+		'max_storage_gb'  => -1,
+	)
+);
+$check( is_wp_error( $mismatched ), 'Order and license customer identities must match before job creation' );
 $check( ThemisDB_License_Manager::activate_license( $license_id ), 'License activation succeeds' );
 // phpcs:disable WordPress.DB.PreparedSQL.NotPrepared -- Table name is fixed by the plugin prefix.
 $job = $wpdb->get_row(
@@ -90,6 +108,17 @@ $check( (int) $second_id === (int) $job->id && 1 === $count, 'Build job creation
 
 $captured_dispatch = null;
 $dispatch_filter   = static function ( $preempt, $args, $url ) use ( &$captured_dispatch ) {
+	if ( 'GET' === ( $args['method'] ?? '' ) ) {
+		return array(
+			'headers'  => array(),
+			'body'     => '{"private":true}',
+			'response' => array(
+				'code'    => 200,
+				'message' => 'OK',
+			),
+			'cookies'  => array(),
+		);
+	}
 	$captured_dispatch = array(
 		'url'  => $url,
 		'args' => $args,
@@ -135,6 +164,7 @@ $manifest_request->set_param( 'token', $manifest_token );
 $manifest_response = TDBF_Dispatcher::get_manifest( $manifest_request );
 $manifest_data     = is_wp_error( $manifest_response ) ? array() : $manifest_response->get_data();
 $check( ! is_wp_error( $manifest_response ) && isset( $manifest_data['license_file'] ), 'One-time manifest exposes the active license to the authenticated build' );
+$check( ! empty( $manifest_data['attempt_id'] ) && $manifest_data['attempt_id'] === $running_job->attempt_id, 'Manifest is bound to the active dispatch attempt' );
 $check( is_wp_error( TDBF_Dispatcher::get_manifest( $manifest_request ) ), 'Build manifest token is single-use' );
 
 $artifact_body   = 'licensed-build-archive';
@@ -157,6 +187,7 @@ add_filter( 'pre_http_request', $artifact_filter, 10, 3 );
 $callback_payload   = wp_json_encode(
 	array(
 		'build_id'          => $request['build_id'],
+		'attempt_id'        => $manifest_data['attempt_id'],
 		'status'            => 'success',
 		'run_id'            => 123456,
 		'run_url'           => 'https://github.com/makr-code/themisdb-builds/actions/runs/123456',
@@ -204,6 +235,11 @@ $artifact_dir  = dirname( $artifact_path );
 $wpdb->delete( TDBF_Database::table_jobs(), array( 'id' => (int) $job->id ), array( '%d' ) );
 $wpdb->delete( $wpdb->prefix . 'themisdb_licenses', array( 'id' => $license_id ), array( '%d' ) );
 $wpdb->delete( $wpdb->prefix . 'themisdb_orders', array( 'id' => $order_id ), array( '%d' ) );
+if ( '' === $original_customer_id ) {
+	delete_user_meta( 1, 'themisdb_customer_id' );
+} else {
+	update_user_meta( 1, 'themisdb_customer_id', $original_customer_id );
+}
 delete_transient( 'tdbf_dispatch_token_' . (int) $job->id );
 if ( is_file( $artifact_path ) ) {
 	wp_delete_file( $artifact_path );
@@ -213,6 +249,7 @@ if ( is_dir( $artifact_dir ) ) {
 	@unlink( trailingslashit( $artifact_dir ) . 'index.html' );
 	@rmdir( $artifact_dir );
 	@rmdir( dirname( $artifact_dir ) );
+	@rmdir( THEMISDB_BUILD_STORAGE_DIR );
 }
 foreach ( $original_options as $option_name => $option_value ) {
 	if ( null === $option_value ) {

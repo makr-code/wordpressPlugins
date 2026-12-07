@@ -77,12 +77,16 @@ final class TDBF_Downloads {
 		if ( $license_id <= 0 || $user_id <= 0 || ! class_exists( 'ThemisDB_License_Manager' ) ) {
 			return null;
 		}
+		$customer_id = absint( get_user_meta( $user_id, 'themisdb_customer_id', true ) );
+		if ( $customer_id <= 0 ) {
+			return null;
+		}
 
 		$license = ThemisDB_License_Manager::get_license( $license_id );
 		if (
 			! is_array( $license )
 			|| 'active' !== ( $license['license_status'] ?? '' )
-			|| (int) ( $license['customer_id'] ?? 0 ) !== $user_id
+			|| (int) ( $license['customer_id'] ?? 0 ) !== $customer_id
 		) {
 			return null;
 		}
@@ -93,7 +97,7 @@ final class TDBF_Downloads {
 			$wpdb->prepare(
 				'SELECT * FROM ' . TDBF_Database::table_jobs() . ' WHERE license_id = %d AND customer_id = %d AND status = %s LIMIT 1',
 				$license_id,
-				$user_id,
+				$customer_id,
 				'artifact_ready'
 			)
 		);
@@ -103,10 +107,16 @@ final class TDBF_Downloads {
 	}
 
 	public static function validated_artifact_path( $path ) {
-		$uploads = wp_upload_dir();
-		$root    = wp_normalize_path( trailingslashit( $uploads['basedir'] ) . 'themisdb-build-artifacts/' );
-		$path    = wp_normalize_path( (string) $path );
-		if ( 0 !== strpos( $path, $root ) ) {
+		$root        = defined( 'THEMISDB_BUILD_STORAGE_DIR' ) ? wp_normalize_path( trailingslashit( (string) THEMISDB_BUILD_STORAGE_DIR ) ) : '';
+		$path        = wp_normalize_path( (string) $path );
+		$web_root    = wp_normalize_path( untrailingslashit( ABSPATH ) ) . '/';
+		$is_absolute = path_is_absolute( $root ) || (bool) preg_match( '/^[A-Za-z]:\//', $root );
+		if (
+			'' === $root
+			|| ! $is_absolute
+			|| 0 === strpos( trailingslashit( $root ), $web_root )
+			|| 0 !== strpos( $path, $root )
+		) {
 			return '';
 		}
 

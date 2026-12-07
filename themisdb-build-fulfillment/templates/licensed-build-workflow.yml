@@ -11,6 +11,10 @@ on:
         description: Single-use HTTPS manifest URL
         required: true
         type: string
+      attempt_id:
+        description: WordPress dispatch attempt ID
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -21,6 +25,7 @@ jobs:
     env:
       BUILD_ID: ${{ inputs.build_id }}
       MANIFEST_URL: ${{ inputs.manifest_url }}
+      ATTEMPT_ID: ${{ inputs.attempt_id }}
       CALLBACK_URL: ${{ secrets.THEMISDB_BUILD_CALLBACK_URL }}
       CALLBACK_SECRET: ${{ secrets.THEMISDB_BUILD_CALLBACK_SECRET }}
     steps:
@@ -58,13 +63,14 @@ jobs:
           fi
           body="$(jq -nc \
             --arg build_id "$BUILD_ID" \
+            --arg attempt_id "$ATTEMPT_ID" \
             --arg status "$status" \
             --arg run_id "$RUN_ID" \
             --arg run_url "$RUN_URL" \
             --arg artifact_url "$artifact_url" \
             --arg artifact_sha256 "$CHECKSUM" \
             --arg artifact_filename "themisdb-license-build.zip" \
-            '{build_id:$build_id,status:$status,run_id:($run_id|tonumber),run_url:$run_url,artifact_url:$artifact_url,artifact_sha256:$artifact_sha256,artifact_filename:$artifact_filename}')"
+            '{build_id:$build_id,attempt_id:$attempt_id,status:$status,run_id:($run_id|tonumber),run_url:$run_url,artifact_url:$artifact_url,artifact_sha256:$artifact_sha256,artifact_filename:$artifact_filename}')"
           timestamp="$(date +%s)"
           signature="sha256=$(printf '%s' \"$timestamp.$body\" | openssl dgst -sha256 -hmac \"$CALLBACK_SECRET\" -hex | awk '{print $2}')"
           curl --fail --request POST "$CALLBACK_URL" \

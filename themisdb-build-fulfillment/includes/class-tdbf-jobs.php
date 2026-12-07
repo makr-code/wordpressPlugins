@@ -45,8 +45,9 @@ final class TDBF_Jobs {
 		if (
 			! is_array( $order )
 			|| ! in_array( $order['status'], array( 'confirmed', 'signed', 'active' ), true )
+			|| (int) ( $order['customer_id'] ?? 0 ) !== (int) $license['customer_id']
 		) {
-			return new WP_Error( 'order_not_confirmed', 'Bestellung ist nicht bestätigt.' );
+			return new WP_Error( 'order_not_confirmed', 'Bestellung ist nicht bestätigt oder gehört nicht zur Lizenz.' );
 		}
 
 		$correlation_id = wp_generate_uuid4();

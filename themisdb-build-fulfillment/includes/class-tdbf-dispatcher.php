@@ -48,6 +48,7 @@ final class TDBF_Dispatcher {
 		if ( ! class_exists( 'ThemisDB_GitHub_Client' ) ) {
 			return 0;
 		}
+		self::recover_stale_jobs();
 
 		$table = TDBF_Database::table_jobs();
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name is fixed by the plugin prefix.
@@ -66,6 +67,10 @@ final class TDBF_Dispatcher {
 				continue;
 			}
 
+			$job = self::get_job( (int) $job->id );
+			if ( ! $job ) {
+				continue;
+			}
 			$result = self::dispatch_job( $job );
 			if ( is_wp_error( $result ) ) {
 				self::fail_dispatch( (int) $job->id, $result->get_error_message() );
@@ -125,6 +130,7 @@ final class TDBF_Dispatcher {
 		return rest_ensure_response(
 			array(
 				'build_id'           => $job->correlation_id,
+				'attempt_id'         => $job->attempt_id,
 				'order_id'           => (int) $job->order_id,
 				'license_id'         => (int) $job->license_id,
 				'edition'            => $job->product_edition,
@@ -180,6 +186,11 @@ final class TDBF_Dispatcher {
 			return new WP_Error( 'dispatch_not_configured', 'GitHub Build Repository, Workflow, Ref oder Bridge-Token fehlt.' );
 		}
 
+		$private_check = self::verify_private_repository( $repo, $token );
+		if ( is_wp_error( $private_check ) ) {
+			return $private_check;
+		}
+
 		$build_token  = self::rotate_build_token( (int) $job->id );
 		$manifest_url = rest_url(
 			'themisdb-build/v1/manifest/' . (int) $job->id . '/' . rawurlencode( $build_token )
@@ -204,6 +215,7 @@ final class TDBF_Dispatcher {
 						'ref'    => $ref,
 						'inputs' => array(
 							'build_id'     => $job->correlation_id,
+							'attempt_id'   => $job->attempt_id,
 							'manifest_url' => $manifest_url,
 						),
 					)
@@ -230,12 +242,13 @@ final class TDBF_Dispatcher {
 				'dispatched_at'     => current_time( 'mysql' ),
 				'updated_at'        => current_time( 'mysql' ),
 				'last_error'        => '',
+				'lease_expires_at'  => wp_date( 'Y-m-d H:i:s', time() + 6 * HOUR_IN_SECONDS ),
 			),
 			array(
 				'id'     => (int) $job->id,
 				'status' => 'dispatching',
 			),
-			array( '%s', '%s', '%s', '%s', '%s', '%s', '%s' ),
+			array( '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s' ),
 			array( '%d', '%s' )
 		);
 		return true;
@@ -250,18 +263,64 @@ final class TDBF_Dispatcher {
 		$result = $wpdb->update(
 			TDBF_Database::table_jobs(),
 			array(
-				'status'     => 'dispatching',
-				'attempts'   => (int) $current->attempts + 1,
-				'updated_at' => current_time( 'mysql' ),
+				'status'                => 'dispatching',
+				'attempt_id'            => wp_generate_uuid4(),
+				'attempt_started_at'    => current_time( 'mysql' ),
+				'lease_expires_at'      => wp_date( 'Y-m-d H:i:s', time() + 30 * MINUTE_IN_SECONDS ),
+				'manifest_accessed_at'  => null,
+				'manifest_access_count' => 0,
+				'attempts'              => (int) $current->attempts + 1,
+				'updated_at'            => current_time( 'mysql' ),
 			),
 			array(
 				'id'     => $job_id,
 				'status' => 'pending_dispatch',
 			),
-			array( '%s', '%d', '%s' ),
+			array( '%s', '%s', '%s', '%s', '%s', '%d', '%d', '%s' ),
 			array( '%d', '%s' )
 		);
 		return 1 === (int) $result;
+	}
+
+	private static function recover_stale_jobs() {
+		global $wpdb;
+		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared -- Table name is fixed by the plugin prefix.
+		$wpdb->query(
+			$wpdb->prepare(
+				'UPDATE ' . TDBF_Database::table_jobs() . ' SET status = %s, last_error = %s, updated_at = %s WHERE status IN (%s,%s,%s) AND lease_expires_at IS NOT NULL AND lease_expires_at < %s',
+				'failed',
+				'Build lease expired before completion.',
+				current_time( 'mysql' ),
+				'dispatching',
+				'running',
+				'ingesting',
+				current_time( 'mysql' )
+			)
+		);
+		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared
+	}
+
+	private static function verify_private_repository( $repository, $token ) {
+		list( $owner, $name ) = array_map( 'trim', explode( '/', $repository, 2 ) );
+		$response             = ThemisDB_GitHub_Client::request(
+			'GET',
+			sprintf(
+				'https://api.github.com/repos/%s/%s',
+				rawurlencode( $owner ),
+				rawurlencode( $name )
+			),
+			array( 'token' => $token )
+		);
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
+		if (
+			200 !== (int) ( $response['status_code'] ?? 0 )
+			|| true !== ( $response['json']['private'] ?? null )
+		) {
+			return new WP_Error( 'build_repository_not_private', 'Das Build-Repository muss privat sein.' );
+		}
+		return true;
 	}
 
 	private static function fail_dispatch( $job_id, $message ) {

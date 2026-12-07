@@ -64,6 +64,10 @@ final class TDBF_Ingestor {
 		if ( ! $job ) {
 			return new WP_Error( 'build_not_found', 'Build-Auftrag nicht gefunden.', array( 'status' => 404 ) );
 		}
+		$attempt_id = sanitize_text_field( (string) ( $payload['attempt_id'] ?? '' ) );
+		if ( '' === $attempt_id || ! hash_equals( (string) $job->attempt_id, $attempt_id ) ) {
+			return new WP_Error( 'build_attempt_mismatch', 'Callback gehoert nicht zum aktuellen Build-Versuch.', array( 'status' => 409 ) );
+		}
 
 		$status  = sanitize_key( (string) ( $payload['status'] ?? '' ) );
 		$run_id  = absint( $payload['run_id'] ?? 0 );
@@ -259,6 +263,10 @@ final class TDBF_Ingestor {
 		}
 
 		$target_dir = self::artifact_directory( (int) $job->license_id, $job->correlation_id );
+		if ( is_wp_error( $target_dir ) ) {
+			@unlink( $temp_file );
+			return $target_dir;
+		}
 		if ( ! wp_mkdir_p( $target_dir ) ) {
 			@unlink( $temp_file );
 			return new WP_Error( 'artifact_directory_failed', 'Artifact-Verzeichnis konnte nicht erstellt werden.' );
@@ -311,9 +319,29 @@ final class TDBF_Ingestor {
 	}
 
 	private static function artifact_directory( $license_id, $correlation_id ) {
-		$uploads = wp_upload_dir();
-		return trailingslashit( $uploads['basedir'] ) .
-			'themisdb-build-artifacts/' . absint( $license_id ) . '/' . sanitize_file_name( $correlation_id );
+		$root = self::storage_root();
+		if ( is_wp_error( $root ) ) {
+			return $root;
+		}
+		return trailingslashit( $root ) .
+			absint( $license_id ) . '/' . sanitize_file_name( $correlation_id );
+	}
+
+	private static function storage_root() {
+		$root        = defined( 'THEMISDB_BUILD_STORAGE_DIR' )
+			? (string) THEMISDB_BUILD_STORAGE_DIR
+			: '';
+		$root        = wp_normalize_path( $root );
+		$web_root    = wp_normalize_path( untrailingslashit( ABSPATH ) ) . '/';
+		$is_absolute = path_is_absolute( $root ) || (bool) preg_match( '/^[A-Za-z]:\//', $root );
+		if (
+			'' === $root
+			|| ! $is_absolute
+			|| 0 === strpos( trailingslashit( $root ), $web_root )
+		) {
+			return new WP_Error( 'artifact_storage_not_external', 'THEMISDB_BUILD_STORAGE_DIR muss absolut und ausserhalb des WordPress-Webroots liegen.' );
+		}
+		return untrailingslashit( $root );
 	}
 
 	private static function is_allowed_github_url( $url ) {

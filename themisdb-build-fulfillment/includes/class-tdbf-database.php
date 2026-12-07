@@ -5,11 +5,17 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 final class TDBF_Database {
-	const DB_VERSION = '1.0.0';
+	const DB_VERSION = '1.0.1';
 
 	public static function activate() {
 		self::create_tables();
 		update_option( 'tdbf_db_version', self::DB_VERSION, false );
+	}
+
+	public static function maybe_upgrade() {
+		if ( version_compare( (string) get_option( 'tdbf_db_version', '0' ), self::DB_VERSION, '<' ) ) {
+			self::activate();
+		}
 	}
 
 	public static function table_jobs() {
@@ -32,6 +38,9 @@ final class TDBF_Database {
 				product_edition varchar(50) NOT NULL,
 				build_request_json longtext NOT NULL,
 				build_token_hash char(64) NOT NULL,
+				attempt_id char(36) NOT NULL DEFAULT '',
+				attempt_started_at datetime DEFAULT NULL,
+				lease_expires_at datetime DEFAULT NULL,
 				manifest_accessed_at datetime DEFAULT NULL,
 				manifest_access_count int(10) unsigned NOT NULL DEFAULT 0,
 				status varchar(32) NOT NULL DEFAULT 'pending_dispatch',
