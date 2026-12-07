@@ -11,6 +11,19 @@
 
     var cfg = window.themisdbCart;
 
+    function postCartState() {
+        var $cart = $('.themisdb-shopping-cart');
+        if (!$cart.length || window.parent === window) return;
+        window.parent.postMessage({
+            type: 'themisdb-cart-state',
+            count: parseInt($cart.data('item-count'), 10) || 0,
+            total: parseFloat($cart.data('cart-total')) || 0,
+            currency: $cart.data('currency') || 'EUR',
+        }, window.location.origin);
+    }
+
+    $(function () { postCartState(); });
+
     /* ── Helpers ───────────────────────────────────────────────────── */
 
     /**
@@ -60,9 +73,13 @@
                         $total.data('raw', res.data.new_total);
                         $total.text(formatPrice(res.data.new_total));
                     }
+                    var $cart = $('.themisdb-shopping-cart');
+                    $cart.data('cart-total', res.data.new_total);
+                    $cart.data('item-count', Math.max(0, (parseInt($cart.data('item-count'), 10) || 0) - 1));
 
                     // If no module/training rows remain check for empty state.
                     _maybeShowEmptyState();
+                    postCartState();
                 } else {
                     _restoreRow($btn, $row);
                     _showError(res && res.data && res.data.message ? res.data.message : cfg.i18n.error);
@@ -82,6 +99,7 @@
 
         var $btn  = $(this);
         var $cart = $btn.closest('.themisdb-shopping-cart');
+        var label = $btn.text();
 
         $btn.prop('disabled', true).text(cfg.i18n.clearing);
 
@@ -100,13 +118,15 @@
                         '<p class="tsc-empty-msg">' + _esc(cfg.i18n.empty) + '</p>' +
                         '</div>'
                     );
+                    $cart.data('item-count', 0).data('cart-total', 0);
+                    postCartState();
                 } else {
-                    $btn.prop('disabled', false).text(_esc(cfg.i18n.clearing.replace('…', '')));
-                    _showError(cfg.i18n.error);
+                    $btn.prop('disabled', false).text(label);
+                    _showError(res && res.data && res.data.message ? res.data.message : cfg.i18n.error);
                 }
             },
             error: function () {
-                $btn.prop('disabled', false);
+                $btn.prop('disabled', false).text(label);
                 _showError(cfg.i18n.error);
             },
         });
@@ -130,21 +150,18 @@
                 '<p class="tsc-empty-msg">' + _esc(cfg.i18n.empty) + '</p>' +
                 '</div>'
             );
+            $cart.data('item-count', 0).data('cart-total', 0);
         }
     }
 
     function _showError(msg) {
         var $cart = $('.themisdb-shopping-cart');
         var $err  = $cart.find('.tsc-error-notice');
-        var text  = _esc(msg);
 
         if ($err.length) {
-            $err.text(text).show();
+            $err.text(msg).show();
         } else {
-            $cart.prepend(
-                '<p class="tsc-error-notice" style="color:#ef4444;font-weight:600;margin-bottom:.75rem;">' +
-                text + '</p>'
-            );
+            $cart.prepend($('<p class="tsc-error-notice" role="alert" style="color:#ef4444;font-weight:600;margin-bottom:.75rem;"></p>').text(msg));
         }
 
         // Auto-hide after 4 s.

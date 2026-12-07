@@ -66,15 +66,9 @@ class ThemisDB_License_Portal {
             return;
         }
 
-        $theme_controls_presentation =
-            wp_style_is('themisdb-style', 'enqueued') ||
-            wp_style_is('themisdb-style', 'registered') ||
-            wp_style_is('lis-a-style', 'enqueued') ||
-            wp_style_is('lis-a-style', 'registered');
-
         $should_enqueue_portal_style = apply_filters(
             'themisdb_license_portal_enqueue_frontend_style',
-            ! $theme_controls_presentation
+            true
         );
 
         if ($should_enqueue_portal_style) {
@@ -138,7 +132,12 @@ class ThemisDB_License_Portal {
         $payload['customer_id'] = $customer_id;
 
         if ( $atts['mode'] === 'download' && ! empty( $atts['key'] ) ) {
-            $license = ThemisDB_License_Manager::get_license_by_key( $atts['key'] );
+            $license = $customer_id
+                ? ThemisDB_License_Manager::get_license_by_key( $atts['key'] )
+                : false;
+            if ( $license && (int) $license['customer_id'] !== (int) $customer_id ) {
+                $license = false;
+            }
             $payload['license'] = $license;
             $payload = apply_filters('themisdb_license_portal_shortcode_payload', $payload, $atts);
             $custom_html = apply_filters('themisdb_license_portal_shortcode_html', null, $payload, $atts);
@@ -235,7 +234,7 @@ class ThemisDB_License_Portal {
         }
 
         // Verify ownership
-        if ( $customer_id && (int) $license['customer_id'] !== (int) $customer_id ) {
+        if ( ! $customer_id || (int) $license['customer_id'] !== (int) $customer_id ) {
             return '<p class="themisdb-error">' . esc_html__( 'Access denied.', 'themisdb-order-request' ) . '</p>';
         }
 
@@ -345,7 +344,7 @@ class ThemisDB_License_Portal {
 
         // Ownership check
         $customer_id = $this->get_current_customer_id();
-        if ( $customer_id && (int) $license['customer_id'] !== (int) $customer_id ) {
+        if ( ! $customer_id || (int) $license['customer_id'] !== (int) $customer_id ) {
             wp_send_json_error( array( 'message' => __( 'Access denied.', 'themisdb-order-request' ) ), 403 );
         }
 

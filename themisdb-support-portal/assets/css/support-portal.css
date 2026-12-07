@@ -5,6 +5,8 @@
 /* --------------------------------------------------------------------------
    CSS Custom Properties
    -------------------------------------------------------------------------- */
+.themisdb-support-login-dialog,
+.themisdb-support-login-button,
 .themisdb-support-portal-wrap,
 .themisdb-support-login-wrap,
 .themisdb-support-hub-wrap {
@@ -29,6 +31,30 @@
     --tsp-priority-high:   #f0ad4e;
     --tsp-priority-urgent: #dc3232;
 }
+
+.themisdb-support-login-dialog {
+    box-sizing: border-box;
+    width: min(720px, calc(100vw - 24px));
+    max-width: calc(100vw - 24px);
+    max-height: calc(100dvh - 24px);
+    padding: 20px;
+    border: 1px solid var(--tsp-border);
+    border-radius: 18px;
+    background: var(--tsp-bg);
+    color: var(--tsp-text);
+    overflow: auto;
+}
+.themisdb-support-login-dialog::backdrop { background: rgb(8 16 28 / 64%); }
+.themisdb-support-login-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.themisdb-support-login-dialog-header h2 { margin: 0; font-size: 1.25rem; }
+.themisdb-support-login-dialog-header button { min-width: 44px; min-height: 44px; cursor: pointer; }
+.themisdb-support-login-dialog .themisdb-support-login-wrap { min-height: 0; padding: 0; }
+.themisdb-support-login-dialog .themisdb-support-login-box { box-sizing: border-box; margin: 16px auto 0; padding: 24px; }
+body.themisdb-support-login-open { overflow: hidden; }
+.themisdb-support-recovery { margin: 16px 0; text-align: left; }
+.themisdb-support-recovery summary { cursor: pointer; font-weight: 600; }
+.themisdb-support-recovery input { display: block; box-sizing: border-box; width: 100%; max-width: 100%; padding: 8px; }
+.themisdb-support-recovery button { white-space: normal; }
 
 .themisdb-support-portal-wrap,
 .themisdb-support-login-wrap {
@@ -174,7 +200,7 @@
     margin-top: 1.5rem;
 }
 
-:where(.themisdb-support-hub-wrap) .tv3-feature-tabs__nav {
+:where(.themisdb-support-hub-wrap) .themisdb-support-tabs__nav {
     display: flex;
     padding: 0.9rem 0.9rem 0;
     gap: 0.5rem;
@@ -182,7 +208,7 @@
     border-bottom: 1px solid rgba(124, 149, 175, 0.18);
 }
 
-:where(.themisdb-support-hub-wrap) .tv3-feature-tabs__link {
+:where(.themisdb-support-hub-wrap) .themisdb-support-tabs__link {
     cursor: pointer;
     font: inherit;
     border-radius: 999px;
@@ -194,19 +220,19 @@
     transition: all 0.18s ease;
 }
 
-:where(.themisdb-support-hub-wrap) .tv3-feature-tabs__link[aria-selected="true"],
-:where(.themisdb-support-hub-wrap) .tv3-feature-tabs__link--active {
+:where(.themisdb-support-hub-wrap) .themisdb-support-tabs__link[aria-selected="true"],
+:where(.themisdb-support-hub-wrap) .themisdb-support-tabs__link--active {
     background: linear-gradient(180deg, #1f5d99 0%, #184d7f 100%);
     border-color: #184d7f;
     color: #fff;
     box-shadow: 0 8px 18px rgba(24, 77, 127, 0.22);
 }
 
-:where(.themisdb-support-hub-wrap) .tv3-feature-tabs__panel {
+:where(.themisdb-support-hub-wrap) .themisdb-support-tabs__panel {
     padding: 1rem 1rem 1.2rem;
 }
 
-:where(.themisdb-support-hub-wrap) .tv3-feature-tabs__layout {
+:where(.themisdb-support-hub-wrap) .themisdb-support-tabs__layout {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1rem;
@@ -216,8 +242,17 @@
     margin: 0 0 0.75rem;
 }
 
-.themisdb-support-hub-breadcrumbs .tv3-breadcrumbs-inner {
+.themisdb-support-breadcrumbs {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
     padding: 0 1rem;
+    color: var(--tsp-text-muted);
+    font-size: 0.82rem;
+}
+
+.themisdb-support-breadcrumbs a {
+    color: inherit;
 }
 
 .themisdb-support-hub-card .themisdb-support-btn,
@@ -228,37 +263,10 @@
     padding: 0.58rem 0.9rem;
 }
 
-/* Support breadcrumbs must stay in the normal document flow; the shared
-   theme floating-state logic is intended for the homepage shell only. */
-.themisdb-support-hub-breadcrumbs .tv3-breadcrumbs-shell,
-.themisdb-support-hub-breadcrumbs .tv3-breadcrumbs-shell.is-floating {
-    position: static !important;
-    top: auto !important;
-    z-index: 1 !important;
-    box-shadow: none !important;
-    background: transparent !important;
-    border-top: 0 !important;
-    border-bottom: 0 !important;
-}
-
-.themisdb-support-hub-breadcrumbs .tv3-breadcrumbs-shell .tv3-breadcrumbs-floating-wrapper,
-.themisdb-support-hub-breadcrumbs .tv3-breadcrumbs-shell.is-floating .tv3-breadcrumbs-floating-wrapper {
-    display: none !important;
-    position: static !important;
-    top: auto !important;
-    left: auto !important;
-    right: auto !important;
-    z-index: auto !important;
-    box-shadow: none !important;
-    background: transparent !important;
-    border-top: 0 !important;
-    border-bottom: 0 !important;
-}
-
 @media (max-width: 880px) {
     .themisdb-support-hub-grid,
     .themisdb-support-hub-auth-grid,
-    :where(.themisdb-support-hub-wrap) .tv3-feature-tabs__layout {
+    :where(.themisdb-support-hub-wrap) .themisdb-support-tabs__layout {
         grid-template-columns: 1fr;
     }
 
@@ -631,6 +639,72 @@
     padding: 8px 0;
 }
 
+.themisdb-support-ticket-tools {
+    padding: 16px 20px 8px;
+    border-bottom: 1px solid var(--tsp-border);
+}
+
+.themisdb-support-ticket-status-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.themisdb-support-ticket-status-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--tsp-border);
+    border-radius: var(--tsp-radius);
+    background: var(--tsp-bg-alt);
+    color: var(--tsp-text);
+    cursor: pointer;
+}
+
+.themisdb-support-ticket-status-card strong {
+    font-size: 20px;
+    line-height: 1;
+}
+
+.themisdb-support-ticket-status-card span {
+    margin-top: 5px;
+    font-size: 12px;
+}
+
+.themisdb-support-ticket-status-card.is-active {
+    border-color: var(--tsp-primary);
+    background: var(--tsp-primary-light, rgba(0, 115, 170, 0.08));
+    box-shadow: inset 0 0 0 1px var(--tsp-primary);
+}
+
+.themisdb-support-ticket-search {
+    display: block;
+}
+
+.themisdb-support-ticket-search input {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--tsp-border);
+    border-radius: var(--tsp-radius);
+    background: var(--tsp-bg);
+    color: var(--tsp-text);
+}
+
+.themisdb-support-ticket-search input:focus-visible,
+.themisdb-support-ticket-status-card:focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--tsp-primary) 35%, transparent);
+    outline-offset: 2px;
+}
+
+.themisdb-support-ticket-filter-empty {
+    padding: 32px 20px;
+    text-align: center;
+    color: var(--tsp-text-muted);
+}
+
 .themisdb-support-ticket-row {
     display: flex;
     align-items: center;
@@ -906,6 +980,25 @@ body.themisdb-order-overlay-open {
     font-size: 14px;
     line-height: 1.6;
     color: var(--tsp-text);
+}
+
+.themisdb-support-ticket-reply-form {
+    margin-top: 24px;
+    padding-top: 20px;
+    border-top: 1px solid var(--tsp-border);
+}
+
+.themisdb-support-ticket-reply-form label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: 600;
+}
+
+.themisdb-support-ticket-reply-form textarea {
+    display: block;
+    width: 100%;
+    margin-bottom: 12px;
+    resize: vertical;
 }
 
 /* Loading spinner */

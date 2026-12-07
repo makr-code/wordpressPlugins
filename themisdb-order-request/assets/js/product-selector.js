@@ -37,6 +37,7 @@ jQuery(function ($) {
     var $baseDisplay     = $root.find('.tpd-base-price');
     var $orderBtn        = $root.find('.tpd-order-btn');
     var $summaryList     = $root.find('.tpd-price-summary');
+    var $selectionState  = $root.find('.tpd-selection-state');
 
     // ─── Formatting ───────────────────────────────────────────────────────────
 
@@ -136,6 +137,10 @@ jQuery(function ($) {
             $orderBtn.attr('href', url);
             $orderBtn.toggleClass('tpd-order-btn--ready', !!state.edition);
         }
+        if ($selectionState.length) {
+            var selectedName = state.edition && products[state.edition] ? products[state.edition].name : '';
+            $selectionState.text(selectedName ? selectedName + ' – ' + formatPrice(total) : (i18n.selectEdition || 'Bitte zuerst eine Edition auswählen.'));
+        }
     }
 
     function applyPresetSelections() {
@@ -174,7 +179,9 @@ jQuery(function ($) {
 
         state.edition = newEdition;
         $editionCards.removeClass('tpd-edition-card--selected');
+        $editionCards.attr('aria-pressed', 'false');
         $(this).addClass('tpd-edition-card--selected');
+        $(this).attr('aria-pressed', 'true');
         $(this).find('input[type="radio"]').prop('checked', true);
 
         // Show/hide edition-restricted modules.
@@ -200,6 +207,12 @@ jQuery(function ($) {
         });
 
         recalculate();
+    });
+
+    $editionCards.on('keydown', function (event) {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        $(this).trigger('click');
     });
 
     // ─── Module selector ──────────────────────────────────────────────────────
@@ -240,6 +253,7 @@ jQuery(function ($) {
         var $table = $root.find('.tpd-support-table');
         var isExpanded = $table.hasClass('tpd-support-table--visible');
         $table.toggleClass('tpd-support-table--visible', !isExpanded);
+        $(this).attr('aria-expanded', String(!isExpanded));
         $(this).text(isExpanded ? (i18n.showSupport || 'Support-Details anzeigen') : (i18n.hideSupport || 'Support-Details ausblenden'));
     });
 

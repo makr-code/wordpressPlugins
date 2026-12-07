@@ -68,6 +68,32 @@
     box-shadow: 0 0 0 3px rgba(34, 113, 177, 0.2);
 }
 
+.tpd-edition-card:focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--themisdb-ui-primary, #2271b1) 35%, transparent);
+    outline-offset: 3px;
+}
+
+.tpd-edition-features {
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+    color: var(--themisdb-ui-muted, #6b7280);
+    font-size: 0.82rem;
+}
+
+.tpd-edition-features li {
+    position: relative;
+    margin: 5px 0;
+    padding-left: 18px;
+}
+
+.tpd-edition-features li::before {
+    content: "✓";
+    position: absolute;
+    left: 0;
+    color: var(--themisdb-ui-primary, #2271b1);
+}
+
 .tpd-edition-card input[type="radio"] {
     position: absolute;
     opacity: 0;
@@ -286,14 +312,18 @@
     .tpd-layout {
         grid-template-columns: 1fr;
     }
-    .tpd-pricing-sidebar {
-        order: -1;
-    }
 }
 
 .tpd-pricing-sidebar {
     position: sticky;
     top: 80px;
+}
+
+@media (max-width: 800px) {
+    .tpd-pricing-sidebar {
+        order: -1;
+        position: static;
+    }
 }
 
 .tpd-pricing-box {
@@ -308,6 +338,15 @@
     font-weight: 700;
     margin: 0 0 12px;
     color: var(--themisdb-ui-text, #1d2327);
+}
+
+.tpd-selection-state {
+    margin: -4px 0 12px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--themisdb-ui-surface-alt, #f0f6fc);
+    color: var(--themisdb-ui-text, #1d2327);
+    font-size: 0.82rem;
 }
 
 .tpd-price-summary {

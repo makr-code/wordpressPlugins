@@ -7,10 +7,56 @@
  *  - Ticket detail modal (loads ticket HTML via AJAX)
  *  - Logout
  */
-(function ($) {
+jQuery(function ($) {
     'use strict';
 
     var settings = window.themisdbSupport || {};
+
+    var loginDialog = document.getElementById('themisdb-support-login-dialog');
+    if (loginDialog) {
+        var loginTemplate = loginDialog.querySelector('[data-themisdb-support-login-template]');
+        var loginContent = loginDialog.querySelector('[data-themisdb-support-login-content]');
+        var existingLogin = document.getElementById('themisdb-support-license-form');
+        var loginOrigin;
+        var loginTrigger;
+        // Reuse a portal's existing form, preserving its handlers and selected file.
+        if (!existingLogin) {
+            loginContent.appendChild(loginTemplate.content);
+        }
+        loginTemplate.remove();
+        document.addEventListener('click', function (event) {
+            var trigger = event.target.closest('[data-themisdb-support-login-open]');
+            if (!trigger) return;
+            event.preventDefault();
+            loginTrigger = trigger;
+            if (existingLogin && !loginContent.contains(existingLogin)) {
+                var loginWrapper = existingLogin.closest('.themisdb-support-login-wrap') || existingLogin;
+                loginOrigin = document.createComment('support-login-origin');
+                loginWrapper.replaceWith(loginOrigin);
+                loginContent.appendChild(loginWrapper);
+            }
+            loginDialog.showModal();
+            document.body.classList.add('themisdb-support-login-open');
+        });
+        loginDialog.querySelector('[data-themisdb-support-login-close]').addEventListener('click', function () {
+            loginDialog.close();
+        });
+        loginDialog.addEventListener('click', function (event) {
+            if (event.target !== loginDialog) return;
+            var bounds = loginDialog.getBoundingClientRect();
+            if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) {
+                loginDialog.close();
+            }
+        });
+        loginDialog.addEventListener('close', function () {
+            if (loginOrigin) {
+                loginOrigin.replaceWith(loginContent.firstElementChild);
+                loginOrigin = null;
+            }
+            document.body.classList.remove('themisdb-support-login-open');
+            if (loginTrigger && loginTrigger.isConnected) loginTrigger.focus();
+        });
+    }
 
     // -------------------------------------------------------------------------
     // Utility helpers
@@ -37,6 +83,35 @@
     var $fileName      = $('#themisdb-support-file-name');
     var $loginBtn      = $('#themisdb-support-login-btn');
     var $loginMessages = $('#themisdb-support-login-messages');
+
+    $(document).on('submit', '.themisdb-support-recovery-form', function (event) {
+        event.preventDefault();
+        var $form = $(this);
+        var $button = $form.find('button[type="submit"]');
+        var $messages = $form.find('.themisdb-support-recovery-messages');
+        if ($button.prop('disabled')) return;
+        $button.prop('disabled', true);
+        $messages.empty();
+        $.ajax({
+            url: settings.ajaxUrl,
+            type: 'POST',
+            data: {
+                action: 'themisdb_license_recovery_request',
+                nonce: settings.nonce,
+                email: $form.find('[name="email"]').val(),
+                order_number: $form.find('[name="order_number"]').val()
+            },
+            success: function (response) {
+                showMessage($messages, response && response.success ? 'success' : 'error',
+                    response && response.data && response.data.message ? response.data.message : settings.strings.error);
+            },
+            error: function (xhr) {
+                var response = xhr.responseJSON;
+                showMessage($messages, 'error', response && response.data && response.data.message ? response.data.message : settings.strings.error);
+            },
+            complete: function () { $button.prop('disabled', false); }
+        });
+    });
 
     // Enable submit button and show file name after a file is chosen
     $fileInput.on('change', function () {
@@ -122,6 +197,33 @@
     var $cancelTicket   = $('#themisdb-cancel-ticket');
     var $submitTicket   = $('#themisdb-submit-ticket');
     var $ticketMessages = $('#themisdb-new-ticket-messages');
+    var $ticketSearch = $('#themisdb-support-ticket-search');
+    var activeTicketStatus = '';
+
+    function filterTickets() {
+        var query = ($ticketSearch.val() || '').trim().toLowerCase();
+        var visible = 0;
+        $('[data-themisdb-ticket-row]').each(function () {
+            var $row = $(this);
+            var statusMatches = !activeTicketStatus || $row.attr('data-status') === activeTicketStatus;
+            var searchMatches = !query || ($row.attr('data-search') || '').indexOf(query) !== -1;
+            var matches = statusMatches && searchMatches;
+            $row.toggle(matches);
+            if (matches) visible++;
+        });
+        $('.themisdb-support-ticket-filter-empty').prop('hidden', visible !== 0);
+    }
+
+    $ticketSearch.on('input', filterTickets);
+    $(document).on('click', '[data-themisdb-ticket-status]', function () {
+        activeTicketStatus = $(this).attr('data-themisdb-ticket-status') || '';
+        $('[data-themisdb-ticket-status]').removeClass('is-active').attr('aria-pressed', 'false');
+        $(this).addClass('is-active').attr('aria-pressed', 'true');
+        filterTickets();
+    });
+    $('[data-themisdb-ticket-status]').attr('aria-pressed', function () {
+        return $(this).hasClass('is-active') ? 'true' : 'false';
+    });
 
     $toggleFormBtn.on('click', function () {
         var $form = $('#themisdb-support-new-ticket-form');
@@ -242,6 +344,40 @@
         openModal($(this).data('ticket-id'));
     });
 
+    $(document).on('submit', '.themisdb-support-ticket-reply-form', function (event) {
+        event.preventDefault();
+        var $form = $(this);
+        var $button = $form.find('button[type="submit"]');
+        var $messages = $form.find('.themisdb-support-ticket-reply-messages');
+        var ticketId = $form.data('ticket-id');
+        var message = $form.find('[name="message"]').val().trim();
+        if (!message || $button.prop('disabled')) return;
+        $button.prop('disabled', true).text(settings.strings.replying || 'Antwort wird gesendet…');
+        $messages.empty();
+        $.ajax({
+            url: settings.ajaxUrl,
+            type: 'POST',
+            data: {
+                action: 'themisdb_support_ticket_reply',
+                ticket_id: ticketId,
+                message: message,
+                nonce: settings.nonce,
+            },
+            success: function (response) {
+                if (response.success) {
+                    openModal(ticketId);
+                } else {
+                    showMessage($messages, 'error', response.data.message);
+                    $button.prop('disabled', false).text(settings.strings.send_reply || 'Antwort senden');
+                }
+            },
+            error: function () {
+                showMessage($messages, 'error', settings.strings.error);
+                $button.prop('disabled', false).text(settings.strings.send_reply || 'Antwort senden');
+            },
+        });
+    });
+
     $modalClose.on('click', closeModal);
     $modalBackdrop.on('click', closeModal);
 
@@ -296,7 +432,7 @@
         ownTabElements($root, '[role="tab"]').each(function () {
             var $button = $(this);
             var isActive = $button.is($tab);
-            $button.toggleClass('tv3-feature-tabs__link--active', isActive);
+            $button.toggleClass('themisdb-support-tabs__link--active', isActive);
             $button.attr('aria-selected', isActive ? 'true' : 'false');
             $button.attr('tabindex', isActive ? '0' : '-1');
         });
@@ -304,7 +440,7 @@
         ownTabElements($root, '[role="tabpanel"]').each(function () {
             var $panel = $(this);
             var isTarget = $panel.attr('id') === target;
-            $panel.toggleClass('tv3-feature-tabs__panel--hidden', !isTarget);
+            $panel.toggleClass('themisdb-support-tabs__panel--hidden', !isTarget);
             $panel.prop('hidden', !isTarget);
         });
         if (focus) {
@@ -382,4 +518,4 @@
         }
     });
 
-}(jQuery));
+});

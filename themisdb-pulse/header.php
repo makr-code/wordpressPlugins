@@ -33,9 +33,7 @@
         <!-- wp:group {"className":"tv3-header-utility-actions","layout":{"type":"flex","verticalAlignment":"center","justifyContent":"right"}} -->
         <div class="wp-block-group tv3-header-utility-actions">
             <!-- wp:search {"label":"Suche","showLabel":false,"placeholder":"Suchen…","buttonText":"Suchen","buttonUseIcon":true,"className":"tv3-header-search"} /-->
-            <!-- wp:button {"className":"tv3-header-login","url":"#tv3-login-overlay","style":{"border":{"radius":"999px"},"spacing":{"padding":{"left":"1.2rem","right":"1.2rem"}}}} -->
-            <div class="wp-block-button tv3-header-login"><a class="wp-block-button__link wp-element-button" href="#tv3-login-overlay">Anmelden</a></div>
-            <!-- /wp:button -->
+            <?php echo do_shortcode('[themisdb_support_login_button]'); ?>
         </div>
         <!-- /wp:group -->
     </div>

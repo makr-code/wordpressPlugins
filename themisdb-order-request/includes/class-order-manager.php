@@ -516,7 +516,10 @@ class ThemisDB_Order_Manager {
         );
         
         if ($result !== false && $sync_selection_items) {
-            self::sync_order_items_from_selection(intval($order_id));
+            if (!self::sync_order_items_from_selection(intval($order_id))) {
+                error_log('ThemisDB order: line-item synchronization failed for order ' . intval($order_id));
+                return false;
+            }
         }
 
         return $result !== false;
@@ -675,11 +678,15 @@ class ThemisDB_Order_Manager {
         $table_order_items = $wpdb->prefix . 'themisdb_order_items';
 
         // Delete line items first
-        $wpdb->delete(
+        $items_deleted = $wpdb->delete(
             $table_order_items,
             array('order_id' => $order_id),
             array('%d')
         );
+        if ($items_deleted === false) {
+            error_log('ThemisDB order: dependent items could not be deleted for order ' . intval($order_id));
+            return false;
+        }
         
         $result = $wpdb->delete(
             $table_orders,
@@ -698,11 +705,15 @@ class ThemisDB_Order_Manager {
 
         $table_order_items = $wpdb->prefix . 'themisdb_order_items';
 
-        $wpdb->delete(
+        $deleted = $wpdb->delete(
             $table_order_items,
             array('order_id' => $order_id),
             array('%d')
         );
+        if ($deleted === false) {
+            error_log('ThemisDB order: existing items could not be replaced for order ' . intval($order_id));
+            return false;
+        }
 
         if (empty($items) || !is_array($items)) {
             return true;
@@ -712,7 +723,7 @@ class ThemisDB_Order_Manager {
             $quantity = isset($item['quantity']) ? max(1, intval($item['quantity'])) : 1;
             $unit_price = isset($item['unit_price']) ? floatval($item['unit_price']) : 0.00;
 
-            $wpdb->insert(
+            $inserted = $wpdb->insert(
                 $table_order_items,
                 array(
                     'order_id' => $order_id,
@@ -728,6 +739,10 @@ class ThemisDB_Order_Manager {
                     'metadata' => isset($item['metadata']) ? wp_json_encode($item['metadata']) : null,
                 )
             );
+            if (!$inserted) {
+                error_log('ThemisDB order: item could not be saved for order ' . intval($order_id));
+                return false;
+            }
         }
 
         return true;
@@ -763,95 +778,165 @@ class ThemisDB_Order_Manager {
     /**
      * Recalculate order total from stored line items.
      */
-    public static function recalculate_order_total_from_items($order_id) {
-        global $wpdb;
+	/**
+	 * Recalculate order total from stored line items.
+	 */
+	public static function recalculate_order_total_from_items( $order_id ) {
+		global $wpdb;
 
-        $table_order_items = $wpdb->prefix . 'themisdb_order_items';
-        $sum = $wpdb->get_var(
-            $wpdb->prepare(
-                "SELECT COALESCE(SUM(total_price), 0) FROM $table_order_items WHERE order_id = %d",
-                $order_id
-            )
-        );
+		$table_order_items = $wpdb->prefix . 'themisdb_order_items';
+		$sum               = $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COALESCE(SUM(total_price), 0) FROM $table_order_items WHERE order_id = %d",
+				$order_id
+			)
+		);
+		if ( null === $sum ) {
+			self::log_catalog_error( 'Item total could not be loaded', $order_id );
+			return false;
+		}
 
-        self::update_order($order_id, array('total_amount' => floatval($sum)));
-        return floatval($sum);
-    }
+		if ( ! self::update_order( $order_id, array( 'total_amount' => floatval( $sum ) ) ) ) {
+			self::log_catalog_error( 'Recalculated total could not be saved', $order_id );
+			return false;
+		}
+		return floatval( $sum );
+	}
 
-    /**
-     * Build canonical order_items from edition + selected modules/training modules.
-     */
-    private static function sync_order_items_from_selection($order_id) {
-        $order = self::get_order($order_id);
-        if (!$order) {
-            return false;
-        }
+	/**
+	 * Rebuild order items and total from the authoritative catalog selection.
+	 *
+	 * @param int $order_id Order ID.
+	 * @return float|false
+	 */
+	public static function reprice_order_from_catalog( $order_id ) {
+		if ( ! self::sync_order_items_from_selection( intval( $order_id ) ) ) {
+			self::log_catalog_error( 'Catalog synchronization failed', $order_id );
+			return false;
+		}
 
-        $currency = !empty($order['currency']) ? sanitize_text_field($order['currency']) : 'EUR';
-        $items = array();
+		return self::recalculate_order_total_from_items( intval( $order_id ) );
+	}
 
-        $edition = isset($order['product_edition']) ? sanitize_text_field($order['product_edition']) : '';
-        if ($edition !== '') {
-            $product = self::get_product_by_edition($edition);
-            if ($product) {
-                $items[] = array(
-                    'item_type' => 'product',
-                    'product_id' => intval($product['id']),
-                    'sku' => sanitize_text_field($product['product_code'] ?? ''),
-                    'item_name' => sanitize_text_field($product['product_name'] ?? $edition),
-                    'quantity' => 1,
-                    'unit_price' => floatval($product['price']),
-                    'variant_data' => array(
-                        'edition' => $edition,
-                    ),
-                );
-            }
-        }
+	/**
+	 * Build canonical order_items from edition + selected modules/training modules.
+	 *
+	 * @param int $order_id Order ID.
+	 * @return bool
+	 */
+	private static function sync_order_items_from_selection( $order_id ) {
+		$order = self::get_order( $order_id );
+		if ( ! $order ) {
+			return false;
+		}
 
-        $selected_modules = is_array($order['modules'] ?? null) ? $order['modules'] : array();
-        if (!empty($selected_modules)) {
-            foreach (self::get_modules(null, true) as $module) {
-                if (!in_array($module['module_code'], $selected_modules, true)) {
-                    continue;
-                }
+		$currency = ! empty( $order['currency'] ) ? sanitize_text_field( $order['currency'] ) : 'EUR';
+		$items    = array();
 
-                $items[] = array(
-                    'item_type' => 'module',
-                    'product_id' => intval($module['id']),
-                    'sku' => sanitize_text_field($module['module_code']),
-                    'item_name' => sanitize_text_field($module['module_name'] ?? ''),
-                    'quantity' => 1,
-                    'unit_price' => floatval($module['price']),
-                    'variant_data' => array(
-                        'module_code' => sanitize_text_field($module['module_code']),
-                    ),
-                );
-            }
-        }
+		$edition = isset( $order['product_edition'] ) ? sanitize_text_field( $order['product_edition'] ) : '';
+		if ( '' === $edition ) {
+			self::log_catalog_error( 'Catalog product selection is missing', $order_id );
+			return false;
+		}
 
-        $selected_training = is_array($order['training_modules'] ?? null) ? $order['training_modules'] : array();
-        if (!empty($selected_training)) {
-            foreach (self::get_training_modules(null, true) as $training) {
-                if (!in_array($training['training_code'], $selected_training, true)) {
-                    continue;
-                }
+		$product = self::get_product_by_edition( $edition );
+		if ( ! $product ) {
+			self::log_catalog_error( 'Selected catalog product is unavailable', $order_id );
+			return false;
+		}
 
-                $items[] = array(
-                    'item_type' => 'training',
-                    'product_id' => intval($training['id']),
-                    'sku' => sanitize_text_field($training['training_code']),
-                    'item_name' => sanitize_text_field($training['training_name'] ?? ''),
-                    'quantity' => 1,
-                    'unit_price' => floatval($training['price']),
-                    'variant_data' => array(
-                        'training_code' => sanitize_text_field($training['training_code']),
-                    ),
-                );
-            }
-        }
+		$currency = strtoupper( sanitize_text_field( $product['currency'] ?? $currency ) );
+		$items[]  = array(
+			'item_type'    => 'product',
+			'product_id'   => intval( $product['id'] ),
+			'sku'          => sanitize_text_field( $product['product_code'] ?? '' ),
+			'item_name'    => sanitize_text_field( $product['product_name'] ?? $edition ),
+			'quantity'     => 1,
+			'unit_price'   => floatval( $product['price'] ),
+			'variant_data' => array(
+				'edition' => $edition,
+			),
+		);
 
-        return self::set_order_items($order_id, $items, $currency);
-    }
+		$selected_modules = is_array( $order['modules'] ?? null ) ? $order['modules'] : array();
+		if ( ! empty( $selected_modules ) ) {
+			foreach ( self::get_modules( null, true ) as $module ) {
+				if ( ! in_array( $module['module_code'], $selected_modules, true ) ) {
+					continue;
+				}
+				if ( strtoupper( sanitize_text_field( $module['currency'] ?? $currency ) ) !== $currency ) {
+					self::log_catalog_error( 'Module currency does not match product currency', $order_id );
+					return false;
+				}
+
+				$items[] = array(
+					'item_type'    => 'module',
+					'product_id'   => intval( $module['id'] ),
+					'sku'          => sanitize_text_field( $module['module_code'] ),
+					'item_name'    => sanitize_text_field( $module['module_name'] ?? '' ),
+					'quantity'     => 1,
+					'unit_price'   => floatval( $module['price'] ),
+					'variant_data' => array(
+						'module_code' => sanitize_text_field( $module['module_code'] ),
+					),
+				);
+			}
+		}
+
+		$selected_training = is_array( $order['training_modules'] ?? null ) ? $order['training_modules'] : array();
+		if ( ! empty( $selected_training ) ) {
+			foreach ( self::get_training_modules( null, true ) as $training ) {
+				if ( ! in_array( $training['training_code'], $selected_training, true ) ) {
+					continue;
+				}
+				if ( strtoupper( sanitize_text_field( $training['currency'] ?? $currency ) ) !== $currency ) {
+					self::log_catalog_error( 'Training currency does not match product currency', $order_id );
+					return false;
+				}
+
+				$items[] = array(
+					'item_type'    => 'training',
+					'product_id'   => intval( $training['id'] ),
+					'sku'          => sanitize_text_field( $training['training_code'] ),
+					'item_name'    => sanitize_text_field( $training['training_name'] ?? '' ),
+					'quantity'     => 1,
+					'unit_price'   => floatval( $training['price'] ),
+					'variant_data' => array(
+						'training_code' => sanitize_text_field( $training['training_code'] ),
+					),
+				);
+			}
+		}
+
+		$catalog_identity = array(
+			'product_type' => sanitize_text_field( $product['product_type'] ?? 'database' ),
+			'currency'     => $currency,
+		);
+		if ( ! self::update_order( $order_id, $catalog_identity ) ) {
+			self::log_catalog_error( 'Catalog identity could not be saved', $order_id );
+			return false;
+		}
+
+		return self::set_order_items( $order_id, $items, $currency );
+	}
+
+	/**
+	 * Report a catalog pricing failure through the plugin observability layer.
+	 *
+	 * @param string $message  Error message.
+	 * @param int    $order_id Order ID.
+	 */
+	private static function log_catalog_error( $message, $order_id ) {
+		if ( ! class_exists( 'ThemisDB_Error_Handler' ) ) {
+			return;
+		}
+
+		ThemisDB_Error_Handler::log(
+			'error',
+			$message,
+			array( 'order_id' => intval( $order_id ) )
+		);
+	}
 
     /**
      * Upsert inventory stock by SKU.

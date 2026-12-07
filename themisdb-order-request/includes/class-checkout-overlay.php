@@ -31,12 +31,16 @@ class ThemisDB_Checkout_Overlay {
         wp_localize_script('themisdb-checkout-overlay', 'themisdbCheckout', array('url' => self::url()));
     }
 
+    // phpcs:disable Generic.WhiteSpace.DisallowSpaceIndent, PEAR.Functions.FunctionCallSignature
     public function button() {
         return '<button type="button" class="themisdb-cart-button" data-themisdb-open-cart aria-haspopup="dialog" aria-controls="themisdb-checkout-dialog" aria-label="' .
             esc_attr__('Warenkorb und Kasse öffnen', 'themisdb-order-request') . '">' .
             '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 3h3l3 12h11l3-9H6"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg>' .
+            '<span class="themisdb-cart-count" aria-hidden="true" hidden>0</span>' .
+            '<span class="themisdb-cart-live screen-reader-text" aria-live="polite">' . esc_html__('Warenkorb ist leer', 'themisdb-order-request') . '</span>' .
             '<span class="screen-reader-text">' . esc_html__('Warenkorb', 'themisdb-order-request') . '</span></button>';
     }
+    // phpcs:enable
 
     public function render() {
         if (isset($_GET['themisdb_checkout_frame'])) {
@@ -124,6 +128,7 @@ class ThemisDB_Checkout_Overlay {
             });
             document.addEventListener('themisdb-order-submitted', function() {
                 document.querySelectorAll('.themisdb-order-flow .order-step-content, .themisdb-order-flow .order-steps').forEach(function(el) { el.hidden = true; });
+                window.parent.postMessage({type: 'themisdb-cart-state', count: 0, total: 0, currency: 'EUR'}, window.location.origin);
             });
             </script>
         </body></html><?php

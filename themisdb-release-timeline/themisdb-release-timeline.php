@@ -121,16 +121,12 @@ function themisdb_rt_enqueue_scripts() {
         true
     );
     
-    // Theme-first presentation: ThemisDB themes own frontend visuals.
-    $theme_controls_presentation =
-        wp_style_is('themisdb-style', 'enqueued') ||
-        wp_style_is('themisdb-style', 'registered') ||
-        wp_style_is('lis-a-style', 'enqueued') ||
-        wp_style_is('lis-a-style', 'registered');
+    // Plugins own base presentation; themes may override it through scoped CSS.
+
 
     $should_enqueue_plugin_style = apply_filters(
         'themisdb_release_timeline_enqueue_frontend_style',
-        ! $theme_controls_presentation
+        true
     );
 
     if ($should_enqueue_plugin_style) {
@@ -236,9 +232,9 @@ add_shortcode('themisdb_release_timeline', 'themisdb_rt_shortcode');
 function themisdb_rt_ajax_load_data() {
     check_ajax_referer('themisdb_rt_nonce', 'nonce');
     
-    $source = sanitize_text_field($_POST['source'] ?? 'github');
-    $view = sanitize_text_field($_POST['view'] ?? 'chronological');
-    $releases_count = intval($_POST['releases'] ?? 10);
+    $source = sanitize_key(isset($_POST['source']) && is_string($_POST['source']) ? $_POST['source'] : 'github');
+    $view = sanitize_key(isset($_POST['view']) && is_string($_POST['view']) ? $_POST['view'] : 'chronological');
+    $releases_count = max(1, min(50, absint($_POST['releases'] ?? 10)));
     
     // Check transient cache
     $cache_key = 'themisdb_rt_' . $source . '_' . $releases_count;

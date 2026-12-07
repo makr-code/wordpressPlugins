@@ -220,11 +220,7 @@ class ThemisDB_TCO_Calculator {
         }
         
         if ($has_tco_shortcode) {
-            $theme_controls_presentation =
-                wp_style_is('themisdb-style', 'enqueued') ||
-                wp_style_is('themisdb-style', 'registered') ||
-                wp_style_is('lis-a-style', 'enqueued') ||
-                wp_style_is('lis-a-style', 'registered');
+
 
             // Enqueue Chart.js from CDN
             wp_enqueue_script(
@@ -252,7 +248,7 @@ class ThemisDB_TCO_Calculator {
             
             $should_enqueue_frontend_style = apply_filters(
                 'themisdb_tco_calculator_enqueue_frontend_style',
-                !$theme_controls_presentation
+                true
             );
 
             if ($should_enqueue_frontend_style) {

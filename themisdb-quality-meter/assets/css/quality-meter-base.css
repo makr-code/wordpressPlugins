@@ -43,12 +43,12 @@
 
 /* ── Widget-Container ─────────────────────────────────────────────────────── */
 .aqm-widget,
-.tv3-quality-meta {
+.aqm-widget {
     container-type: inline-size;
 }
 
 /* ── Titel ────────────────────────────────────────────────────────────────── */
-.tv3-qm-title,
+.aqm-title,
 .aqm-title {
     font-size: var(--aqm-title-size);
     font-weight: 600;
@@ -56,7 +56,7 @@
 }
 
 /* ── Zeilen ───────────────────────────────────────────────────────────────── */
-.tv3-qm-row,
+.aqm-row,
 .aqm-row {
     display: flex;
     align-items: center;
@@ -66,26 +66,26 @@
 }
 
 /* ── Label ────────────────────────────────────────────────────────────────── */
-.tv3-qm-label {
+.aqm-label {
     min-width: var(--aqm-label-min-width);
     flex-shrink: 0;
     line-height: 1.2;
 }
 
-.tv3-qm-ai-hint {
+.aqm-ai-hint {
     color: var(--aqm-hint-color);
     font-size: 0.78em;
 }
 
 /* ── Bars-Bereich ─────────────────────────────────────────────────────────── */
-.tv3-qm-bars {
+.aqm-bars {
     flex: 1 1 auto;
     display: flex;
     flex-direction: column;
     gap: 3px;
 }
 
-.tv3-qm-bar-wrap {
+.aqm-bar-wrap {
     display: block;
     width: 100%;
     background: var(--aqm-bar-bg);
@@ -94,7 +94,7 @@
     overflow: hidden;
 }
 
-.tv3-qm-bar {
+.aqm-bar {
     display: block;
     height: 100%;
     background: var(--aqm-bar-fill);
@@ -104,7 +104,7 @@
 }
 
 /* ── Slider ───────────────────────────────────────────────────────────────── */
-.tv3-qm-slider {
+.aqm-slider {
     width: 100%;
     accent-color: var(--aqm-slider-accent);
     cursor: pointer;
@@ -112,7 +112,7 @@
 }
 
 /* ── Zahlenwert ───────────────────────────────────────────────────────────── */
-.tv3-qm-val {
+.aqm-val {
     min-width: var(--aqm-val-width);
     text-align: right;
     font-variant-numeric: tabular-nums;
@@ -121,7 +121,7 @@
 }
 
 /* ── Summary ──────────────────────────────────────────────────────────────── */
-.tv3-qm-summary,
+.aqm-summary,
 .aqm-summary {
     margin-top: 0.75rem;
     font-size: var(--aqm-font-size);
@@ -130,7 +130,7 @@
 }
 
 /* ── Feedback-Info ────────────────────────────────────────────────────────── */
-.tv3-qm-feedback-info,
+.aqm-feedback-info,
 .aqm-feedback-info {
     display: block;
     font-size: 0.78rem;
@@ -139,7 +139,7 @@
 }
 
 /* ── Reset-Bereich ────────────────────────────────────────────────────────── */
-.tv3-qm-reset-wrap,
+.aqm-reset-wrap,
 .aqm-reset-wrap {
     margin-top: 0.75rem;
     display: flex;
@@ -147,7 +147,7 @@
     gap: 0.75rem;
 }
 
-.tv3-qm-reset,
+.aqm-reset,
 .aqm-reset {
     background: none;
     border: 1px solid currentColor;
@@ -160,13 +160,13 @@
     transition: color 0.15s;
 }
 
-.tv3-qm-reset:hover,
+.aqm-reset:hover,
 .aqm-reset:hover {
     color: var(--aqm-btn-hover);
 }
 
 /* ── Toast ────────────────────────────────────────────────────────────────── */
-.tv3-qm-toast,
+.aqm-toast,
 .aqm-toast {
     position: fixed;
     bottom: 1.5rem;
@@ -182,17 +182,17 @@
     z-index: var(--aqm-toast-z);
 }
 
-.tv3-qm-toast--visible {
+.aqm-toast--visible {
     opacity: 1;
 }
 
 /* ── Responsive: bei schmalen Containern Label oben ─────────────────────── */
 @container (max-width: 360px) {
-    .tv3-qm-row,
+    .aqm-row,
     .aqm-row {
         flex-wrap: wrap;
     }
-    .tv3-qm-label {
+    .aqm-label {
         min-width: 100%;
     }
 }

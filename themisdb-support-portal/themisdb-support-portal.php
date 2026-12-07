@@ -79,6 +79,7 @@ require_once THEMISDB_SUPPORT_PLUGIN_DIR . 'includes/class-customer-session-mana
 require_once THEMISDB_SUPPORT_PLUGIN_DIR . 'includes/class-customer-context.php';
 require_once THEMISDB_SUPPORT_PLUGIN_DIR . 'includes/class-customer-auth.php';
 require_once THEMISDB_SUPPORT_PLUGIN_DIR . 'includes/class-license-auth.php';
+require_once THEMISDB_SUPPORT_PLUGIN_DIR . 'includes/class-access-recovery.php';
 require_once THEMISDB_SUPPORT_PLUGIN_DIR . 'includes/class-queue-router.php';
 require_once THEMISDB_SUPPORT_PLUGIN_DIR . 'includes/class-incident-log.php';
 require_once THEMISDB_SUPPORT_PLUGIN_DIR . 'includes/class-observability.php';
@@ -111,6 +112,7 @@ function themisdb_support_portal_init() {
     }
 
     new ThemisDB_Support_License_Auth();
+    new ThemisDB_Support_Access_Recovery();
     new ThemisDB_Support_Shortcodes();
 
     if (is_admin()) {
@@ -242,6 +244,7 @@ function themisdb_support_should_render_frontend_ui($post = null) {
     $supported_shortcodes = array(
         'themisdb_support_portal',
         'themisdb_support_login',
+        'themisdb_support_login_button',
         'themisdb_support_hub',
         'themisdb_lifecycle_portal',
         'themisdb_cockpit',
@@ -282,6 +285,7 @@ function themisdb_support_maybe_embed_portal_into_page($content) {
     $supported_shortcodes = array(
         'themisdb_support_portal',
         'themisdb_support_login',
+        'themisdb_support_login_button',
         'themisdb_support_hub',
         'themisdb_lifecycle_portal',
         'themisdb_cockpit',
@@ -293,7 +297,10 @@ function themisdb_support_maybe_embed_portal_into_page($content) {
         }
     }
 
-    $portal_html = do_shortcode('[themisdb_support_portal]');
+    $shortcode = sanitize_title((string) $post->post_name) === 'support' && shortcode_exists('themisdb_support_hub')
+        ? '[themisdb_support_hub]'
+        : '[themisdb_support_portal]';
+    $portal_html = do_shortcode($shortcode);
     if ('' === trim((string) $portal_html)) {
         return $content;
     }
@@ -301,6 +308,101 @@ function themisdb_support_maybe_embed_portal_into_page($content) {
     return $content . "\n" . '<div class="themisdb-support-embedded-portal">' . $portal_html . '</div>';
 }
 add_filter('the_content', 'themisdb_support_maybe_embed_portal_into_page', 20);
+
+/**
+ * Normalize legacy Support content that embedded theme template parts.
+ * Kept in the support plugin because the conversion changes plugin semantics.
+ */
+function themisdb_support_normalize_legacy_page_content($content) {
+    $blocks = parse_blocks((string) $content);
+    $has_header = false;
+    $has_footer = false;
+    $main_index = null;
+    foreach ($blocks as $index => $block) {
+        if ('core/template-part' === $block['blockName']) {
+            $slug = $block['attrs']['slug'] ?? '';
+            $has_header = $has_header || 'header' === $slug;
+            $has_footer = $has_footer || 'footer' === $slug;
+        }
+        if ('core/group' === $block['blockName'] &&
+            'main' === ($block['attrs']['tagName'] ?? '') &&
+            in_array('tv3-page-support-main', preg_split('/\s+/', $block['attrs']['className'] ?? ''), true)) {
+            $main_index = $index;
+        }
+    }
+    if (!$has_header || !$has_footer || null === $main_index) {
+        return $content;
+    }
+
+    $legacy_portals = array_filter($blocks, static function ($block) {
+        return 'core/shortcode' === $block['blockName'] &&
+            '[themisdb_support_portal]' === trim($block['innerHTML']);
+    });
+    $upgrade_portal = 1 === count($legacy_portals) &&
+        shortcode_exists('themisdb_support_hub') &&
+        !has_shortcode((string) $content, 'themisdb_support_hub');
+    $result = array();
+    foreach ($blocks as $index => $block) {
+        if ('core/template-part' === $block['blockName'] &&
+            in_array($block['attrs']['slug'] ?? '', array('header', 'footer', 'breadcrumbs'), true)) {
+            continue;
+        }
+        if ($index === $main_index) {
+            foreach ($block['innerBlocks'] as $child) {
+                if ('core/group' === $child['blockName'] &&
+                    in_array('tv3-archive-header-shell', preg_split('/\s+/', $child['attrs']['className'] ?? ''), true)) {
+                    $remaining_blocks = array();
+                    $remaining_content = array();
+                    $child_index = 0;
+                    foreach ($child['innerContent'] as $part) {
+                        if (null === $part) {
+                            $header_child = $child['innerBlocks'][$child_index++];
+                            if (in_array($header_child['blockName'], array('core/post-title', 'core/post-excerpt'), true)) {
+                                continue;
+                            }
+                            $remaining_blocks[] = $header_child;
+                        }
+                        $remaining_content[] = $part;
+                    }
+                    $child['innerBlocks'] = $remaining_blocks;
+                    $child['innerContent'] = $remaining_content;
+                    $shell_html = implode('', array_filter($remaining_content, 'is_string'));
+                    if ($remaining_blocks || !preg_match('/^\s*<div\b[^>]*>\s*<\/div>\s*$/s', $shell_html)) {
+                        $result[] = $child;
+                    }
+                    continue;
+                }
+                $result[] = $child;
+            }
+            continue;
+        }
+        if ('core/shortcode' === $block['blockName'] &&
+            '[themisdb_support_portal]' === trim($block['innerHTML']) &&
+            $upgrade_portal) {
+            $block['innerHTML'] = '[themisdb_support_hub]';
+            $block['innerContent'] = array('[themisdb_support_hub]');
+        }
+        $result[] = $block;
+    }
+
+    return serialize_blocks($result);
+}
+
+function themisdb_support_unwrap_legacy_page_content($content) {
+    if (is_admin() || !is_page('support') || !is_main_query() || !in_the_loop()) {
+        return $content;
+    }
+    return themisdb_support_normalize_legacy_page_content($content);
+}
+add_filter('the_content', 'themisdb_support_unwrap_legacy_page_content', 8);
+
+function themisdb_support_legacy_hub_context($is_hub, $post) {
+    if ($is_hub || !shortcode_exists('themisdb_support_hub')) {
+        return $is_hub;
+    }
+    return has_shortcode(themisdb_support_normalize_legacy_page_content($post->post_content), 'themisdb_support_hub');
+}
+add_filter('themisdb_support_hub_page_context', 'themisdb_support_legacy_hub_context', 10, 2);
 
 /**
  * Enqueue frontend assets (only on pages that need them).
@@ -320,15 +422,9 @@ add_action('wp_enqueue_scripts', 'themisdb_support_enqueue_scripts');
  * Allow themes to load the same assets/configuration for template-owned UI.
  */
 function themisdb_support_enqueue_frontend_assets() {
-    $theme_controls_presentation =
-        wp_style_is('themisdb-style', 'enqueued') ||
-        wp_style_is('themisdb-style', 'registered') ||
-        wp_style_is('lis-a-style', 'enqueued') ||
-        wp_style_is('lis-a-style', 'registered');
-
     $should_enqueue_frontend_style = apply_filters(
         'themisdb_support_portal_enqueue_frontend_style',
-        !$theme_controls_presentation
+        true
     );
 
     if ($should_enqueue_frontend_style) {
@@ -352,6 +448,7 @@ function themisdb_support_enqueue_frontend_assets() {
     wp_localize_script('themisdb-support-portal-script', 'themisdbSupport', array(
         'ajaxUrl' => admin_url('admin-ajax.php'),
         'nonce'   => wp_create_nonce('themisdb_support_nonce'),
+        'contactNonce' => wp_create_nonce('themisdb_contact_nonce'),
         'ownsOrderOverlay' => true,
         'strings' => array(
             'loading'               => __('Lädt...', 'themisdb-support-portal'),
@@ -369,6 +466,146 @@ function themisdb_support_enqueue_frontend_assets() {
 }
 
 /**
+ * Resolve the request IP for public contact throttling.
+ */
+function themisdb_support_get_request_ip() {
+    $ip = isset($_SERVER['REMOTE_ADDR']) ? sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'])) : '';
+    return '' !== $ip ? $ip : 'unknown';
+}
+
+function themisdb_support_contact_rate_limit_seconds() {
+    $seconds = (int) get_option('themisdb_support_contact_rate_limit_seconds', 60);
+    return (int) apply_filters('themisdb_support_contact_rate_limit_seconds', max(15, min(900, $seconds)));
+}
+
+function themisdb_support_contact_rate_limit_key($email) {
+    $identifier = strtolower(trim((string) $email));
+    if ('' === $identifier) {
+        $identifier = themisdb_support_get_request_ip();
+    }
+
+    return 'themisdb_support_cf_rl_' . md5(themisdb_support_get_request_ip() . '|' . $identifier);
+}
+
+/**
+ * Turn a public contact request into a support ticket owned by the plugin.
+ */
+function themisdb_support_create_contact_ticket($organization, $email) {
+    if (!class_exists('ThemisDB_SupportPortal_Ticket_Manager')) {
+        return new WP_Error('support_manager_missing', __('Support-Ticket-System ist nicht verfügbar.', 'themisdb-support-portal'));
+    }
+
+    $request_url = home_url('/');
+    if (isset($_SERVER['REQUEST_URI']) && is_string($_SERVER['REQUEST_URI'])) {
+        $request_url = esc_url_raw(home_url(wp_unslash($_SERVER['REQUEST_URI'])));
+    }
+
+    $message = implode("\n", array(
+        sprintf(__('Behoerde/Institution: %s', 'themisdb-support-portal'), $organization),
+        sprintf(__('Dienstliche E-Mail: %s', 'themisdb-support-portal'), $email),
+        sprintf(__('Anfragezeitpunkt: %s', 'themisdb-support-portal'), wp_date('d.m.Y H:i')),
+        sprintf(__('Anfrageseite: %s', 'themisdb-support-portal'), $request_url),
+        sprintf(__('Anfrage-IP: %s', 'themisdb-support-portal'), themisdb_support_get_request_ip()),
+    ));
+
+    $ticket_id = ThemisDB_SupportPortal_Ticket_Manager::create_ticket(array(
+        'subject' => sprintf(
+            __('Systemzugang-Anfrage: %s', 'themisdb-support-portal'),
+            $organization
+        ),
+        'message' => $message,
+        'customer_name' => $organization,
+        'customer_email' => $email,
+        'customer_company' => $organization,
+        'priority' => 'normal',
+        'user_id' => get_current_user_id(),
+    ));
+
+    if (!$ticket_id) {
+        return new WP_Error('support_ticket_failed', __('Support-Ticket konnte nicht erstellt werden.', 'themisdb-support-portal'));
+    }
+
+    $ticket = ThemisDB_SupportPortal_Ticket_Manager::get_ticket((int) $ticket_id);
+    return array(
+        'ticket_id' => (int) $ticket_id,
+        'ticket_number' => is_array($ticket) ? (string) ($ticket['ticket_number'] ?? '') : '',
+    );
+}
+
+/**
+ * Public AJAX entry point for front-end contact/access-request forms.
+ */
+function themisdb_support_handle_contact_request() {
+    check_ajax_referer('themisdb_contact_nonce', 'nonce');
+
+    $honeypot = isset($_POST['website']) && is_string($_POST['website'])
+        ? sanitize_text_field(wp_unslash($_POST['website']))
+        : '';
+    $organization = isset($_POST['behoerde']) && is_string($_POST['behoerde'])
+        ? sanitize_text_field(wp_unslash($_POST['behoerde']))
+        : '';
+    $email = isset($_POST['email']) && is_string($_POST['email'])
+        ? sanitize_email(wp_unslash($_POST['email']))
+        : '';
+
+    if ('' !== $honeypot) {
+        wp_send_json_success(array(
+            'code' => 'ignored_honeypot',
+            'message' => __('Ihre Anfrage wurde erfolgreich uebermittelt. Wir melden uns zeitnah.', 'themisdb-support-portal'),
+        ));
+    }
+
+    $key = themisdb_support_contact_rate_limit_key($email);
+    $locked_until = (int) get_transient($key);
+    if ($locked_until > time()) {
+        wp_send_json_error(array(
+            'code' => 'rate_limited',
+            'message' => __('Bitte warten Sie kurz, bevor Sie eine weitere Anfrage senden.', 'themisdb-support-portal'),
+            'retry_after' => $locked_until - time(),
+        ), 429);
+    }
+
+    if ('' === $organization || !is_email($email)) {
+        wp_send_json_error(array(
+            'code' => 'invalid_input',
+            'message' => __('Bitte Behoerde und dienstliche E-Mail-Adresse eingeben.', 'themisdb-support-portal'),
+        ), 400);
+    }
+
+    $seconds = themisdb_support_contact_rate_limit_seconds();
+    if (!set_transient($key, time() + $seconds, $seconds)) {
+        wp_send_json_error(array(
+            'code' => 'rate_limit_unavailable',
+            'message' => __('Die Anfrage kann derzeit nicht verarbeitet werden.', 'themisdb-support-portal'),
+        ), 503);
+    }
+    $result = themisdb_support_create_contact_ticket($organization, $email);
+    if (is_wp_error($result)) {
+        wp_send_json_error(array(
+            'code' => $result->get_error_code(),
+            'message' => $result->get_error_message(),
+        ), 500);
+    }
+
+    $message = __('Ihre Anfrage wurde als Support-Ticket gespeichert. Wir melden uns zeitnah.', 'themisdb-support-portal');
+    if (!empty($result['ticket_number'])) {
+        $message = sprintf(
+            __('Ihre Anfrage wurde als Support-Ticket %s gespeichert. Wir melden uns zeitnah.', 'themisdb-support-portal'),
+            $result['ticket_number']
+        );
+    }
+
+    wp_send_json_success(array(
+        'code' => 'ticket_created',
+        'message' => $message,
+        'ticket_id' => (int) $result['ticket_id'],
+        'ticket_number' => (string) $result['ticket_number'],
+    ));
+}
+add_action('wp_ajax_themisdb_contact', 'themisdb_support_handle_contact_request');
+add_action('wp_ajax_nopriv_themisdb_contact', 'themisdb_support_handle_contact_request');
+
+/**
  * Enqueue admin assets (only on this plugin's pages).
  */
 function themisdb_support_admin_enqueue_scripts($hook) {
@@ -376,18 +613,23 @@ function themisdb_support_admin_enqueue_scripts($hook) {
         return;
     }
 
+    $admin_style_file = THEMISDB_SUPPORT_PLUGIN_DIR . 'assets/css/admin.css';
+    $admin_script_file = THEMISDB_SUPPORT_PLUGIN_DIR . 'assets/js/admin.js';
+    $admin_style_version = file_exists($admin_style_file) ? (string) filemtime($admin_style_file) : THEMISDB_SUPPORT_VERSION;
+    $admin_script_version = file_exists($admin_script_file) ? (string) filemtime($admin_script_file) : THEMISDB_SUPPORT_VERSION;
+
     wp_enqueue_style(
         'themisdb-support-admin-style',
         THEMISDB_SUPPORT_PLUGIN_URL . 'assets/css/admin.css',
         array(),
-        THEMISDB_SUPPORT_VERSION
+        $admin_style_version
     );
 
     wp_enqueue_script(
         'themisdb-support-admin-script',
         THEMISDB_SUPPORT_PLUGIN_URL . 'assets/js/admin.js',
         array('jquery'),
-        THEMISDB_SUPPORT_VERSION,
+        $admin_script_version,
         true
     );
 

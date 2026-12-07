@@ -24,21 +24,29 @@ class ThemisDB_Support_Customer_Context {
         return self::resolve_customer_from_wp_user();
     }
 
-    public static function resolve_customer_from_session() {
-        $session = ThemisDB_Support_Customer_Session_Manager::resolve_session_from_request();
-        if (!$session || empty($session['customer_account_id'])) {
-            return null;
-        }
+	public static function resolve_customer_from_session() {
+		$session = ThemisDB_Support_Customer_Session_Manager::resolve_session_from_request();
+		if ( ! $session || empty( $session['customer_account_id'] ) ) {
+			return null;
+		}
 
-        $account = ThemisDB_Support_Customer_Account_Repository::find_by_id((int) $session['customer_account_id']);
-        if (!$account) {
-            return null;
-        }
+		$account = ThemisDB_Support_Customer_Account_Repository::find_by_id( (int) $session['customer_account_id'] );
+		if ( ! $account || 'active' !== $account['account_status'] ) {
+			return null;
+		}
 
-        $account['session'] = $session;
+		$license = ThemisDB_Support_Customer_Auth::valid_license_customer( (int) $session['license_id'] );
+		if ( ! $license || 0 !== strcasecmp( (string) $account['customer_email'], (string) $license['customer_email'] ) ) {
+			return null;
+		}
 
-        return $account;
-    }
+		$account['customer_account_id'] = (int) $account['id'];
+		$account['primary_license_id']  = (int) $license['id'];
+		$account['license_key']         = $license['license_key'];
+		$account['session']             = $session;
+
+		return $account;
+	}
 
     public static function resolve_customer_from_wp_user() {
         if (!is_user_logged_in() || current_user_can('manage_options')) {

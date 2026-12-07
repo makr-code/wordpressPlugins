@@ -34,8 +34,27 @@
             if (trigger && trigger.isConnected) trigger.focus();
         });
         window.addEventListener('message', function (event) {
-            if (event.origin === window.location.origin && event.source === frame.contentWindow &&
-                event.data && event.data.type === 'themisdb-close-cart') close();
+            if (event.origin !== window.location.origin || event.source !== frame.contentWindow || !event.data) return;
+            if (event.data.type === 'themisdb-close-cart') close();
+            if (event.data.type === 'themisdb-cart-state') {
+                var count = Math.max(0, parseInt(event.data.count, 10) || 0);
+                var total = Math.max(0, parseFloat(event.data.total) || 0);
+                var currency = event.data.currency || 'EUR';
+                document.querySelectorAll('.themisdb-cart-button').forEach(function (button) {
+                    var badge = button.querySelector('.themisdb-cart-count');
+                    var live = button.querySelector('.themisdb-cart-live');
+                    if (badge) {
+                        badge.textContent = count > 99 ? '99+' : String(count);
+                        badge.hidden = count === 0;
+                    }
+                    var price = new Intl.NumberFormat('de-DE', { style: 'currency', currency: currency }).format(total);
+                    var label = count === 0
+                        ? 'Warenkorb ist leer'
+                        : count + ' ' + (count === 1 ? 'Position' : 'Positionen') + ' im Warenkorb, Gesamt ' + price;
+                    button.setAttribute('aria-label', label + ', Warenkorb und Kasse öffnen');
+                    if (live) live.textContent = label;
+                });
+            }
         });
     });
 })();

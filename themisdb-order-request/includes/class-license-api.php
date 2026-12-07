@@ -161,10 +161,16 @@ class ThemisDB_License_API {
         if ( is_wp_error( $base_check ) ) {
             return $base_check;
         }
-        // Additionally require a separate admin secret or WordPress admin session
-        $admin_secret = get_option( 'themisdb_license_admin_secret', '' );
-        $provided     = $request->get_header( 'X-ThemisDB-Admin-Secret' );
-        if ( ! empty( $admin_secret ) && ( empty( $provided ) || ! hash_equals( $admin_secret, $provided ) ) ) {
+		// Administrative operations always require a separate configured credential.
+		$admin_secret = get_option( 'themisdb_license_admin_secret', '' );
+		$api_key      = (string) get_option( 'themisdb_license_api_key', '' );
+		if ( empty( $admin_secret ) || ( '' !== $api_key && hash_equals( $api_key, (string) $admin_secret ) ) ) {
+			$this->audit_log( null, 'admin_auth_failed', 'admin_secret_not_configured', $request );
+			return new WP_Error( 'rest_unavailable', 'Independent admin secret not configured.', array( 'status' => 503 ) );
+		}
+
+		$provided = $request->get_header( 'X-ThemisDB-Admin-Secret' );
+        if ( empty( $provided ) || ! hash_equals( (string) $admin_secret, (string) $provided ) ) {
             $this->audit_log( null, 'admin_auth_failed', 'invalid_admin_secret', $request );
             return new WP_Error( 'rest_forbidden', 'Admin secret required.', array( 'status' => 403 ) );
         }

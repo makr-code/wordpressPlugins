@@ -56,10 +56,74 @@ add_action( 'rest_api_init', array( 'AQM_Rest',      'register_routes' ) );
 add_action( 'init',          array( 'AQM_Shortcode', 'register' ) );
 add_action( 'wp_enqueue_scripts', array( 'AQM_Assets', 'enqueue' ) );
 
-// PHP-Session so früh wie möglich starten (frontend + REST).
-add_action( 'init', static function (): void {
-    if ( session_status() === PHP_SESSION_NONE && ! headers_sent() ) {
-        session_start();
+/**
+ * Resolve AI model labels to Co-Authors Plus guest-author logins.
+ *
+ * @param mixed $model_names Model names as a list or delimited string.
+ * @return array<int,string>
+ */
+function aqm_resolve_ai_coauthor_logins( $model_names ): array {
+    $items = is_string( $model_names )
+        ? ( preg_split( '/[\r\n,;]+/', $model_names ) ?: array() )
+        : ( is_array( $model_names ) ? $model_names : array() );
+    $map = array(
+        'gemini' => 'google-gemini',
+        'copilot' => 'github-copilot',
+        'gemma4' => 'gemma4-lektor',
+        'swarmui' => 'swarmui-grafiker',
+        'claude' => 'anthropic-claude',
+        'anthropic' => 'anthropic-claude',
+        'gpt4o' => 'openai-gpt-4o',
+        'llama' => 'meta-llama-3',
+        'llama3' => 'meta-llama-3',
+        'mistral' => 'mistral-large',
+        'deepseek' => 'deepseek-r1',
+        'dalle' => 'openai-dall-e',
+        'stablediffusion' => 'stable-diffusion',
+        'midjourney' => 'midjourney',
+        'flux' => 'blackforest-flux',
+    );
+    $resolved = array();
+    foreach ( $items as $item ) {
+        $candidate = preg_replace( '/[^a-z0-9]+/', '', strtolower( (string) $item ) );
+        if ( '' === $candidate ) {
+            continue;
+        }
+        foreach ( $map as $alias => $login ) {
+            if ( false !== strpos( $candidate, $alias ) || false !== strpos( $alias, $candidate ) ) {
+                $resolved[] = $login;
+                break;
+            }
+        }
     }
-}, 1 );
+    return array_values( array_unique( $resolved ) );
+}
 
+/**
+ * Persist AI model labels through Co-Authors Plus when it is available.
+ *
+ * @param int   $post_id Post ID.
+ * @param mixed $model_names Model names.
+ * @return void
+ */
+function aqm_assign_ai_coauthors_to_post( int $post_id, $model_names ): void {
+    $post_id = absint( $post_id );
+    if ( $post_id <= 0 || ! isset( $GLOBALS['coauthors_plus'] ) || ! is_object( $GLOBALS['coauthors_plus'] ) ) {
+        return;
+    }
+    $logins = aqm_resolve_ai_coauthor_logins( $model_names );
+    if ( ! empty( $logins ) && method_exists( $GLOBALS['coauthors_plus'], 'add_coauthors' ) ) {
+        $GLOBALS['coauthors_plus']->add_coauthors( $post_id, $logins, true, 'user_login' );
+    }
+}
+
+function aqm_sync_ai_coauthors_on_save( int $post_id, WP_Post $post ): void {
+    if ( ! in_array( $post->post_type, array( 'post', 'page' ), true ) ) {
+        return;
+    }
+    $models = get_post_meta( $post_id, AQM_Config::ai_coauthors_meta(), true );
+    if ( '' !== trim( (string) $models ) ) {
+        aqm_assign_ai_coauthors_to_post( $post_id, $models );
+    }
+}
+add_action( 'save_post', 'aqm_sync_ai_coauthors_on_save', 20, 2 );

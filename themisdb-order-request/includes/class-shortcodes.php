@@ -37,6 +37,7 @@ class ThemisDB_Order_Shortcodes {
     public function __construct() {
         add_shortcode('themisdb_order_flow', array($this, 'order_flow_shortcode'));
         add_shortcode('themisdb_express_checkout', array($this, 'express_checkout_shortcode'));
+        add_shortcode('themisdb_product_link', array($this, 'product_link_shortcode'));
         add_shortcode('themisdb_my_orders', array($this, 'my_orders_shortcode'));
         add_shortcode('themisdb_my_contracts', array($this, 'my_contracts_shortcode'));
         add_shortcode('themisdb_pricing', array($this, 'pricing_shortcode'));
@@ -1015,28 +1016,25 @@ class ThemisDB_Order_Shortcodes {
                 </div>
 
                 <?php
-                $selected_payment_method = sanitize_key((string) ($order['payment_method'] ?? 'bank_transfer'));
-                if (!in_array($selected_payment_method, array('bank_transfer', 'stripe', 'paypal'), true)) {
+                $selected_payment_method = 'bank_transfer';
+                $existing_payments = !empty($order['id']) ? ThemisDB_Payment_Manager::get_payments_by_order($order['id']) : array();
+                if (is_array($existing_payments) && count($existing_payments) === 1) {
+                    $selected_payment_method = sanitize_key((string) $existing_payments[0]['payment_method']);
+                }
+                $payment_methods = ThemisDB_Payment_Providers::methods();
+                if (!isset($payment_methods[$selected_payment_method]) || !$payment_methods[$selected_payment_method]['selectable']) {
                     $selected_payment_method = 'bank_transfer';
                 }
                 ?>
                 <div class="summary-section themisdb-payment-methods">
                     <h3><?php esc_html_e('Zahlungsmethode', 'themisdb-order-request'); ?></h3>
 
+                    <?php foreach ($payment_methods as $method => $details) : ?>
                     <label class="themisdb-payment-option" style="display:block;margin:.4rem 0;">
-                        <input type="radio" name="payment_method" value="bank_transfer" <?php checked($selected_payment_method, 'bank_transfer'); ?>>
-                        <?php esc_html_e('Banküberweisung (Rechnung)', 'themisdb-order-request'); ?>
+                        <input type="radio" name="payment_method" value="<?php echo esc_attr($method); ?>" <?php checked($selected_payment_method, $method); ?> <?php disabled(!$details['selectable']); ?>>
+                        <?php echo esc_html($details['label']); ?>
                     </label>
-
-                    <label class="themisdb-payment-option" style="display:block;margin:.4rem 0;">
-                        <input type="radio" name="payment_method" value="stripe" <?php checked($selected_payment_method, 'stripe'); ?>>
-                        <?php esc_html_e('Kreditkarte (Stripe)', 'themisdb-order-request'); ?>
-                    </label>
-
-                    <label class="themisdb-payment-option" style="display:block;margin:.4rem 0;">
-                        <input type="radio" name="payment_method" value="paypal" <?php checked($selected_payment_method, 'paypal'); ?>>
-                        <?php esc_html_e('PayPal', 'themisdb-order-request'); ?>
-                    </label>
+                    <?php endforeach; ?>
 
                     <p style="margin:.6rem 0 0;color:#64748b;font-size:.9em;">
                         <?php esc_html_e('Die Auswahl einer Zahlungsmethode bestätigt keinen Zahlungseingang. Alle Zahlungen bleiben bis zur gesonderten Bestätigung ausstehend. Stripe/PayPal sind hier noch nicht an einen Zahlungsanbieter angebunden; es erfolgt keine automatische Abbuchung.', 'themisdb-order-request'); ?>
@@ -1269,23 +1267,12 @@ class ThemisDB_Order_Shortcodes {
     public function ajax_save_order_step() {
         check_ajax_referer('themisdb_order_nonce', 'nonce');
         
-        $step = isset($_POST['step']) ? intval($_POST['step']) : 0;
-        $flow_mode = isset($_POST['flow_mode']) ? sanitize_key($_POST['flow_mode']) : 'default';
+        $step       = isset($_POST['step']) ? intval($_POST['step']) : 0;
+        $flow_mode  = isset($_POST['flow_mode']) ? sanitize_key($_POST['flow_mode']) : 'default';
         $is_express = ($flow_mode === 'express');
-        $data = isset($_POST['data']) ? $_POST['data'] : array();
-        
-        // Sanitize the data array
-        $sanitized_data = array();
-        foreach ($data as $key => $value) {
-            if (is_array($value)) {
-                // Sanitize array values (for modules and training_modules)
-                $sanitized_data[$key] = array_map('sanitize_text_field', $value);
-            } else {
-                // Sanitize scalar values
-                $sanitized_data[$key] = sanitize_text_field($value);
-            }
-        }
-        $data = $sanitized_data;
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- The complete DTO is allowlisted and sanitized immediately below.
+		$raw_data   = isset( $_POST['data'] ) && is_array( $_POST['data'] ) ? wp_unslash( $_POST['data'] ) : array();
+		$data       = $this->sanitize_checkout_step_data( $raw_data );
 
         if ($step === 4) {
             $customer_type = isset($data['customer_type']) && in_array($data['customer_type'], array('consumer', 'business'), true)
@@ -1320,15 +1307,16 @@ class ThemisDB_Order_Shortcodes {
             // Create new order
             $product_edition = isset($data['product_edition']) ? $data['product_edition'] : 'community';
             $product = ThemisDB_Order_Manager::get_product_by_edition($product_edition);
+            if (!$product) {
+                wp_send_json_error(array('message' => __('Das ausgewählte Produkt ist nicht verfügbar.', 'themisdb-order-request')));
+                return;
+            }
             $product_type = ($product && !empty($product['product_type'])) ? $product['product_type'] : 'database';
 
-            $order_data = array(
-                'customer_email' => isset($data['customer_email']) ? $data['customer_email'] : '',
-                'customer_name' => isset($data['customer_name']) ? $data['customer_name'] : '',
-                'customer_company' => isset($data['customer_company']) ? $data['customer_company'] : '',
+            $order_data = array_merge($data, array(
                 'product_type' => $product_type,
-                'product_edition' => $product_edition
-            );
+                'product_edition' => $product_edition,
+            ));
             
             $order_id = ThemisDB_Order_Manager::create_order($order_data);
             if (!$order_id) {
@@ -1344,8 +1332,21 @@ class ThemisDB_Order_Shortcodes {
             }
             $_SESSION['themisdb_order_id'] = $order_id;
         } else {
+            if (isset($data['product_edition'])) {
+                $product = ThemisDB_Order_Manager::get_product_by_edition($data['product_edition']);
+                if (!$product) {
+                    wp_send_json_error(array('message' => __('Das ausgewählte Produkt ist nicht verfügbar.', 'themisdb-order-request')));
+                    return;
+                }
+                $data['product_type'] = !empty($product['product_type']) ? $product['product_type'] : 'database';
+            }
+
             // Update existing order
-            ThemisDB_Order_Manager::update_order($order_id, $data);
+			if ( ! ThemisDB_Order_Manager::update_order( $order_id, $data ) ) {
+				$this->log_checkout_error( 'Customer/product data could not be saved', $order_id );
+				wp_send_json_error( array( 'message' => __( 'Die Bestelldaten konnten nicht gespeichert werden. Bitte erneut versuchen.', 'themisdb-order-request' ) ) );
+				return;
+			}
         }
         
         $next_step = $step + 1;
@@ -1359,25 +1360,106 @@ class ThemisDB_Order_Shortcodes {
             $next_step = 5;
         }
 
-        // Calculate total
-        if (isset($data['product_edition']) || isset($data['modules']) || isset($data['training_modules'])) {
-            $order = ThemisDB_Order_Manager::get_order($order_id);
-            $total = ThemisDB_Order_Manager::calculate_total(
-                $order['product_edition'],
-                isset($data['modules']) ? $data['modules'] : ($order['modules'] ?: array()),
-                isset($data['training_modules']) ? $data['training_modules'] : ($order['training_modules'] ?: array())
-            );
-            
-            ThemisDB_Order_Manager::update_order($order_id, array('total_amount' => $total, 'step' => $next_step));
-        } else {
-            ThemisDB_Order_Manager::update_order($order_id, array('step' => $next_step));
-        }
+		$progress = array( 'step' => $next_step );
+		if ( isset( $data['product_edition'] ) || isset( $data['modules'] ) || isset( $data['training_modules'] ) ) {
+			$total = ThemisDB_Order_Manager::reprice_order_from_catalog( $order_id );
+			if ( false === $total ) {
+				$this->log_checkout_error( 'Catalog repricing failed', $order_id );
+				wp_send_json_error( array( 'message' => __( 'Der Preis konnte nicht sicher berechnet werden. Bitte erneut versuchen.', 'themisdb-order-request' ) ) );
+				return;
+			}
+		}
+		if ( ! ThemisDB_Order_Manager::update_order( $order_id, $progress ) ) {
+			$this->log_checkout_error( 'Progress could not be saved', $order_id );
+			wp_send_json_error( array( 'message' => __( 'Der Bestellfortschritt konnte nicht gespeichert werden. Bitte erneut versuchen.', 'themisdb-order-request' ) ) );
+			return;
+		}
         
         wp_send_json_success(array(
             'order_id' => $order_id,
             'next_step' => $next_step
         ));
     }
+
+    /**
+     * Keep public checkout persistence limited to customer-controlled fields.
+     *
+     * Financial, lifecycle, fulfillment and catalog identity fields are derived
+     * from trusted server-side state instead of the submitted DTO.
+     *
+     * @param array $data Submitted checkout data.
+     * @return array
+     */
+	private function sanitize_checkout_step_data( $data ) {
+		$scalar_fields = array(
+			'product_edition',
+			'customer_email',
+			'customer_name',
+			'customer_company',
+			'customer_type',
+			'vat_id',
+			'billing_name',
+			'billing_address_line1',
+			'billing_address_line2',
+			'billing_postal_code',
+			'billing_city',
+			'billing_country',
+			'shipping_name',
+			'shipping_address_line1',
+			'shipping_address_line2',
+			'shipping_postal_code',
+			'shipping_city',
+			'shipping_country',
+			'shipping_method',
+			'legal_terms_accepted',
+			'legal_privacy_accepted',
+			'legal_withdrawal_acknowledged',
+			'legal_withdrawal_waiver',
+		);
+		$array_fields = array( 'modules', 'training_modules' );
+		$sanitized   = array();
+
+		foreach ( $scalar_fields as $field ) {
+			if ( ! isset( $data[ $field ] ) || is_array( $data[ $field ] ) ) {
+				continue;
+			}
+			$sanitized[ $field ] = sanitize_text_field( $data[ $field ] );
+		}
+
+		foreach ( $array_fields as $field ) {
+			if ( ! isset( $data[ $field ] ) || ! is_array( $data[ $field ] ) ) {
+				continue;
+			}
+			$sanitized[ $field ] = array_values(
+				array_unique(
+					array_map(
+						'sanitize_text_field',
+						array_filter( $data[ $field ], 'is_scalar' )
+					)
+				)
+			);
+		}
+
+		return $sanitized;
+	}
+
+	/**
+	 * Report checkout persistence errors through the plugin observability layer.
+	 *
+	 * @param string $message  Error message.
+	 * @param int    $order_id Order ID.
+	 */
+	private function log_checkout_error( $message, $order_id ) {
+		if ( ! class_exists( 'ThemisDB_Error_Handler' ) ) {
+			return;
+		}
+
+		ThemisDB_Error_Handler::log(
+			'error',
+			$message,
+			array( 'order_id' => intval( $order_id ) )
+		);
+	}
     
     /**
      * AJAX: Calculate total
@@ -1401,8 +1483,11 @@ class ThemisDB_Order_Shortcodes {
         check_ajax_referer('themisdb_order_nonce', 'nonce');
 
         $payment_method = isset($_POST['payment_method']) ? sanitize_key($_POST['payment_method']) : 'bank_transfer';
-        if (!in_array($payment_method, array('bank_transfer', 'stripe', 'paypal'), true)) {
-            $payment_method = 'bank_transfer';
+        $payment_methods = ThemisDB_Payment_Providers::methods();
+        if (!isset($payment_methods[$payment_method]) || !$payment_methods[$payment_method]['selectable']) {
+            error_log('ThemisDB checkout: unavailable payment method rejected');
+            wp_send_json_error(array('message' => __('Diese Zahlungsart ist noch nicht verfügbar. Bitte eine verfügbare Zahlungsart auswählen.', 'themisdb-order-request')));
+            return;
         }
         
         if (!session_id()) {
@@ -1422,6 +1507,44 @@ class ThemisDB_Order_Shortcodes {
             return;
         }
 
+        if (!in_array($order['status'], array('draft', 'pending'), true)) {
+            $this->submit_order_failed($order_id, 'Order is no longer open for checkout');
+            return;
+        }
+
+        $authoritative_total = ThemisDB_Order_Manager::reprice_order_from_catalog( $order_id );
+        if ( false === $authoritative_total ) {
+            $this->submit_order_failed($order_id, 'Order could not be repriced from the catalog');
+            return;
+        }
+        $order = ThemisDB_Order_Manager::get_order($order_id);
+
+        // Apply B2B department custom pricing only after canonical repricing.
+        if (class_exists('ThemisDB_B2B_Portal')) {
+            $b2b_pricing = ThemisDB_B2B_Portal::apply_custom_pricing_to_order($order_id, $order);
+            if (!empty($b2b_pricing)) {
+                $order = ThemisDB_Order_Manager::get_order($order_id);
+            }
+        }
+
+        $existing_payments = ThemisDB_Payment_Manager::get_payments_by_order($order_id);
+        if (!is_array($existing_payments)) {
+            $this->submit_order_failed($order_id, 'Existing payments could not be loaded');
+            return;
+        }
+        $existing_payment = !empty($existing_payments) ? $existing_payments[0] : null;
+        if ($existing_payment && (
+            count($existing_payments) !== 1 ||
+            empty($existing_payment['id']) ||
+            !in_array($existing_payment['payment_status'], array('pending', 'overdue'), true) ||
+            $existing_payment['payment_method'] !== $payment_method ||
+            $existing_payment['currency'] !== $order['currency'] ||
+            (int) round((float) $existing_payment['amount'] * 100) !== (int) round((float) $order['total_amount'] * 100)
+        )) {
+            $this->submit_order_failed($order_id, 'Existing payment does not match checkout; manual reconciliation required');
+            return;
+        }
+
         $validation = $this->validate_regulatory_fields($order, true);
         if (!empty($validation['field_errors'])) {
             wp_send_json_error(array(
@@ -1432,18 +1555,16 @@ class ThemisDB_Order_Shortcodes {
         }
 
         if (empty($order['legal_accepted_at'])) {
-            ThemisDB_Order_Manager::update_order($order_id, array(
+            $saved = ThemisDB_Order_Manager::update_order($order_id, array(
                 'legal_accepted_at' => current_time('mysql'),
                 'legal_accepted_ip' => isset($_SERVER['REMOTE_ADDR']) ? sanitize_text_field($_SERVER['REMOTE_ADDR']) : null,
                 'legal_accepted_user_agent' => isset($_SERVER['HTTP_USER_AGENT']) ? sanitize_text_field(wp_unslash($_SERVER['HTTP_USER_AGENT'])) : null,
                 'legal_acceptance_version' => get_option('themisdb_order_legal_version', 'de-v1'),
-                'payment_method' => $payment_method,
             ));
-            $order = ThemisDB_Order_Manager::get_order($order_id);
-        }
-
-        if (($order['payment_method'] ?? '') !== $payment_method) {
-            ThemisDB_Order_Manager::update_order($order_id, array('payment_method' => $payment_method));
+            if (!$saved) {
+                $this->submit_order_failed($order_id, 'Legal acceptance could not be saved');
+                return;
+            }
             $order = ThemisDB_Order_Manager::get_order($order_id);
         }
 
@@ -1467,14 +1588,6 @@ class ThemisDB_Order_Shortcodes {
                     'order_id' => intval($order_id),
                     'payment_method' => sanitize_text_field($payment_method),
                 ));
-            }
-        }
-
-        // Apply B2B department custom pricing before status/payment processing.
-        if (class_exists('ThemisDB_B2B_Portal')) {
-            $b2b_pricing = ThemisDB_B2B_Portal::apply_custom_pricing_to_order($order_id, $order);
-            if (!empty($b2b_pricing)) {
-                $order = ThemisDB_Order_Manager::get_order($order_id);
             }
         }
 
@@ -1506,17 +1619,17 @@ class ThemisDB_Order_Shortcodes {
             return;
         }
         
-        // Send confirmation email
-        ThemisDB_Email_Handler::send_order_confirmation($order_id);
-        
         $order = ThemisDB_Order_Manager::get_order($order_id);
 
         // Ensure at least one order item exists for downstream processing.
         $existing_items = ThemisDB_Order_Manager::get_order_items($order_id);
         if (empty($existing_items)) {
             $product = ThemisDB_Order_Manager::get_product_by_edition($order['product_edition']);
-            if ($product) {
-                ThemisDB_Order_Manager::set_order_items($order_id, array(
+            if (!$product) {
+                $this->submit_order_failed($order_id, 'Product for order items is unavailable');
+                return;
+            }
+            if (!ThemisDB_Order_Manager::set_order_items($order_id, array(
                     array(
                         'item_type' => $order['product_type'],
                         'product_id' => $product['id'],
@@ -1525,96 +1638,93 @@ class ThemisDB_Order_Shortcodes {
                         'quantity' => 1,
                         'unit_price' => $product['price'],
                     )
-                ), $order['currency']);
-                ThemisDB_Order_Manager::recalculate_order_total_from_items($order_id);
-                $order = ThemisDB_Order_Manager::get_order($order_id);
+                ), $order['currency'])) {
+                $this->submit_order_failed($order_id, 'Order items could not be saved');
+                return;
             }
+            if (false === ThemisDB_Order_Manager::recalculate_order_total_from_items($order_id)) {
+                $this->submit_order_failed($order_id, 'Order total could not be saved');
+                return;
+            }
+            $order = ThemisDB_Order_Manager::get_order($order_id);
         }
 
-        // Merchandise flow: no contract/license creation, only payment + invoice.
-        $created_payment_id = 0;
+        // Keep merchandise separate; only license products require a contract.
+        $contract_id = null;
 
-        if ($order['product_type'] === 'merchandise') {
-            $payment_data = array(
-                'order_id' => $order_id,
-                'amount' => $order['total_amount'],
-                'currency' => $order['currency'],
-                'payment_method' => $payment_method,
-                'metadata' => array(
-                    'source' => 'frontend_checkout',
-                    'is_instant' => false,
-                ),
-            );
-            $created_payment_id = intval(ThemisDB_Payment_Manager::create_payment($payment_data));
-
-            ThemisDB_Order_Manager::reserve_inventory_for_order($order_id);
-
-            try {
-                ThemisDB_Email_Handler::send_invoice_email($order_id);
-            } catch (Exception $e) {
-                error_log('ThemisDB Invoice Email Error (Merchandise Submit): ' . $e->getMessage());
-                if (class_exists('ThemisDB_Error_Handler')) {
-                    ThemisDB_Error_Handler::log('warning', 'Invoice email failed in merchandise submit', array(
-                        'order_id' => intval($order_id),
-                        'exception' => $e->getMessage(),
-                    ));
-                }
-            }
-        } else {
-            // License flow: keep current contract/license workflow.
+        if ($order['product_type'] !== 'merchandise') {
             $conversion = ThemisDB_Contract_Manager::ensure_contract_for_order(
                 $order_id,
                 array(
                     'contract_type' => 'license',
                     'generate_pdf' => true,
-                    'send_email' => true
+                    'send_email' => false
                 )
             );
 
-            if (!empty($conversion['success']) && !empty($conversion['contract_id'])) {
-                $contract_id = intval($conversion['contract_id']);
+            if (empty($conversion['success']) || empty($conversion['contract_id'])) {
+                $this->submit_order_failed($order_id, 'Contract could not be created');
+                return;
+            }
+            $contract_id = intval($conversion['contract_id']);
+        }
 
-                try {
-                    ThemisDB_Email_Handler::send_invoice_email($order_id);
-                } catch (Exception $e) {
-                    error_log('ThemisDB Invoice Email Error (AJAX Submit): ' . $e->getMessage());
-                    if (class_exists('ThemisDB_Error_Handler')) {
-                        ThemisDB_Error_Handler::log('warning', 'Invoice email failed in license submit', array(
-                            'order_id' => intval($order_id),
-                            'exception' => $e->getMessage(),
-                        ));
-                    }
-                }
+        if ($existing_payment) {
+            // Recheck after custom pricing/item synchronization, before reusing a partial checkout.
+            if (intval($existing_payment['contract_id'] ?? 0) !== intval($contract_id) ||
+                (int) round((float) $existing_payment['amount'] * 100) !== (int) round((float) $order['total_amount'] * 100)) {
+                $this->submit_order_failed($order_id, 'Existing payment does not match contract/total; manual reconciliation required');
+                return;
+            }
+        } else {
+            $created_payment_id = ThemisDB_Payment_Manager::create_payment(array(
+                'order_id' => $order_id,
+                'contract_id' => $contract_id,
+                'amount' => $order['total_amount'],
+                'currency' => $order['currency'],
+                'payment_method' => $payment_method,
+                'metadata' => array('source' => 'frontend_checkout', 'is_instant' => false),
+            ));
+            if (!$created_payment_id) {
+                $this->submit_order_failed($order_id, 'Payment could not be created');
+                return;
+            }
+        }
 
-                $existing_payments = ThemisDB_Payment_Manager::get_payments_by_order($order_id);
-                if (empty($existing_payments)) {
-                    $payment_data = array(
-                        'order_id' => $order_id,
-                        'contract_id' => $contract_id,
-                        'amount' => $order['total_amount'],
-                        'currency' => $order['currency'],
-                        'payment_method' => $payment_method,
-                        'metadata' => array(
-                            'source' => 'frontend_checkout',
-                            'is_instant' => false,
-                        ),
-                    );
-                    $created_payment_id = intval(ThemisDB_Payment_Manager::create_payment($payment_data));
-                } else {
-                    $created_payment_id = intval($existing_payments[0]['id']);
-                }
+        if ($contract_id) {
+            $existing_license = ThemisDB_License_Manager::get_license_by_contract($contract_id);
+            if (!$existing_license && !ThemisDB_License_Manager::create_license(array(
+                'order_id' => $order_id,
+                'contract_id' => $contract_id,
+                'customer_id' => $order['customer_id'],
+                'product_edition' => $order['product_edition'],
+                'license_type' => 'standard',
+            ))) {
+                $this->submit_order_failed($order_id, 'License could not be created');
+                return;
+            }
+        } elseif (!ThemisDB_Order_Manager::reserve_inventory_for_order($order_id)) {
+            $this->submit_order_failed($order_id, 'Inventory could not be reserved');
+            return;
+        }
 
-                $existing_license = ThemisDB_License_Manager::get_license_by_contract($contract_id);
-                if (!$existing_license) {
-                    $license_data = array(
-                        'order_id' => $order_id,
-                        'contract_id' => $contract_id,
-                        'customer_id' => $order['customer_id'],
-                        'product_edition' => $order['product_edition'],
-                        'license_type' => 'standard'
-                    );
-                    ThemisDB_License_Manager::create_license($license_data);
+        $notifications = array(
+            'send_invoice_email' => $order_id,
+            'send_order_confirmation' => $order_id,
+        );
+        if ($contract_id) {
+            $notifications = array('send_contract_email' => $contract_id) + $notifications;
+        }
+        $mail_failed = false;
+        foreach ($notifications as $method => $record_id) {
+            try {
+                if (false === call_user_func(array('ThemisDB_Email_Handler', $method), $record_id)) {
+                    $mail_failed = true;
+                    error_log('ThemisDB checkout notification failed: ' . $method . ' for order ' . intval($order_id));
                 }
+            } catch (Exception $e) {
+                $mail_failed = true;
+                error_log('ThemisDB checkout notification failed: ' . $method . ' for order ' . intval($order_id) . ': ' . $e->getMessage());
             }
         }
 
@@ -1626,10 +1736,27 @@ class ThemisDB_Order_Shortcodes {
         
         wp_send_json_success(array(
             'order_number' => $order['order_number'],
-            'message' => __('Ihre Bestellung wurde erfolgreich übermittelt!', 'themisdb-order-request')
+            'message' => $mail_failed
+                ? __('Ihre Bestellung wurde gespeichert, aber mindestens eine E-Mail konnte nicht versendet werden. Bitte kontaktieren Sie den Support und bestellen Sie nicht erneut.', 'themisdb-order-request')
+                : __('Ihre Bestellung wurde erfolgreich übermittelt!', 'themisdb-order-request')
         ));
     }
+
+    private function submit_order_failed($order_id, $reason) {
+        error_log('ThemisDB checkout failed for order ' . intval($order_id) . ': ' . $reason);
+        wp_send_json_error(array('message' => __('Die Bestellung konnte nicht abgeschlossen werden. Ihr Warenkorb bleibt erhalten. Bitte erneut versuchen oder bei wiederholtem Fehler den Support kontaktieren.', 'themisdb-order-request')));
+    }
     
+    public function product_link_shortcode() {
+        $url = $this->resolve_frontend_page_url(
+            'themisdb_product_page_url',
+            array('products', 'produkte', 'produkt', 'konfigurator'),
+            'themisdb_product_detail'
+        );
+        return '<div class="wp-block-buttons"><div class="wp-block-button"><a class="wp-block-button__link wp-element-button themisdb-product-link" href="' .
+            esc_url($url) . '">' . esc_html__('ThemisDB-Lizenzen auswählen', 'themisdb-order-request') . '</a></div></div>';
+    }
+
     /**
      * Dynamic pricing display shortcode
      * Usage: [themisdb_pricing] or [themisdb_pricing format="cards"]
@@ -2143,6 +2270,7 @@ class ThemisDB_Order_Shortcodes {
      * @param bool   $show_support
      */
     private function render_product_detail($products, $modules, $trainings, $default_edition, $order_url, $show_support) {
+        // phpcs:disable Generic.WhiteSpace.DisallowSpaceIndent, PEAR.Functions.FunctionCallSignature, WordPress.Arrays.ArrayKeySpacingRestrictions, WordPress.WhiteSpace.CastStructureSpacing, WordPress.WhiteSpace.ControlStructureSpacing, WordPress.WhiteSpace.OperatorSpacing, WordPress.Arrays.MultipleStatementAlignment
         if (empty($products)) {
             echo '<p class="themisdb-notice">' . esc_html__('Keine Produkte verfügbar.', 'themisdb-order-request') . '</p>';
             return;
@@ -2152,6 +2280,24 @@ class ThemisDB_Order_Shortcodes {
         if ($default_edition === '') {
             $default_edition = !empty($products[0]['edition']) ? sanitize_key($products[0]['edition']) : '';
         }
+
+        $edition_features = apply_filters('themisdb_product_detail_edition_features', array(
+            'community' => array(
+                __('Für Entwicklung und kleine Projekte', 'themisdb-order-request'),
+                __('Ein Knoten', 'themisdb-order-request'),
+                __('Community-Support', 'themisdb-order-request'),
+            ),
+            'enterprise' => array(
+                __('Für produktive Team-Workloads', 'themisdb-order-request'),
+                __('Cluster-Betrieb und erweiterte Module', 'themisdb-order-request'),
+                __('E-Mail-Support mit SLA', 'themisdb-order-request'),
+            ),
+            'hyperscaler' => array(
+                __('Für kritische, hoch skalierte Umgebungen', 'themisdb-order-request'),
+                __('Unbegrenzte Skalierung', 'themisdb-order-request'),
+                __('Priorisierter Support und Account-Management', 'themisdb-order-request'),
+            ),
+        ), $products);
 
         ?>
         <div class="themisdb-product-detail">
@@ -2169,13 +2315,20 @@ class ThemisDB_Order_Shortcodes {
                                 $edition = sanitize_key($product['edition']);
                                 $is_selected = $edition === $default_edition;
                             ?>
-                            <div class="tpd-edition-card<?php echo $is_selected ? ' tpd-edition-card--selected' : ''; ?>" data-edition="<?php echo esc_attr($edition); ?>">
+                            <div class="tpd-edition-card<?php echo $is_selected ? ' tpd-edition-card--selected' : ''; ?>" data-edition="<?php echo esc_attr($edition); ?>" role="button" tabindex="0" aria-pressed="<?php echo $is_selected ? 'true' : 'false'; ?>">
                                 <input type="radio" name="tpd_edition" value="<?php echo esc_attr($edition); ?>"<?php echo $is_selected ? ' checked' : ''; ?>>
                                 <?php if ($edition === 'enterprise') : ?>
                                     <span class="tpd-edition-badge"><?php esc_html_e('Beliebt', 'themisdb-order-request'); ?></span>
                                 <?php endif; ?>
                                 <p class="tpd-edition-name"><?php echo esc_html($product['product_name']); ?></p>
                                 <p class="tpd-edition-desc"><?php echo esc_html($product['description'] ?? ''); ?></p>
+                                <?php if (!empty($edition_features[$edition])) : ?>
+                                    <ul class="tpd-edition-features">
+                                        <?php foreach (array_slice((array) $edition_features[$edition], 0, 4) as $feature) : ?>
+                                            <li><?php echo esc_html($feature); ?></li>
+                                        <?php endforeach; ?>
+                                    </ul>
+                                <?php endif; ?>
                                 <?php if (floatval($product['price']) > 0) : ?>
                                     <p class="tpd-edition-price"><?php echo esc_html(number_format(floatval($product['price']), 2, ',', '.') . ' €'); ?></p>
                                 <?php else : ?>
@@ -2266,8 +2419,8 @@ class ThemisDB_Order_Shortcodes {
                     <div class="tpd-section">
                         <h2 class="tpd-section-title"><?php esc_html_e('Support-Level', 'themisdb-order-request'); ?></h2>
                         <p class="tpd-section-subtitle"><?php esc_html_e('Vergleichen Sie den enthaltenen Support je Edition.', 'themisdb-order-request'); ?></p>
-                        <button type="button" class="tpd-support-toggle"><?php esc_html_e('Support-Details anzeigen', 'themisdb-order-request'); ?></button>
-                        <table class="tpd-support-table">
+                        <button type="button" class="tpd-support-toggle" aria-expanded="false" aria-controls="tpd-support-comparison"><?php esc_html_e('Support-Details anzeigen', 'themisdb-order-request'); ?></button>
+                        <table class="tpd-support-table" id="tpd-support-comparison">
                             <thead>
                                 <tr>
                                     <th><?php esc_html_e('Merkmal', 'themisdb-order-request'); ?></th>
@@ -2350,6 +2503,7 @@ class ThemisDB_Order_Shortcodes {
                 <div class="tpd-pricing-sidebar">
                     <div class="tpd-pricing-box">
                         <p class="tpd-pricing-box-title"><?php esc_html_e('Ihre Konfiguration', 'themisdb-order-request'); ?></p>
+                        <p class="tpd-selection-state" aria-live="polite"><?php esc_html_e('Edition wird ausgewählt…', 'themisdb-order-request'); ?></p>
                         <p class="tpd-base-price-line"><?php esc_html_e('Basispreis:', 'themisdb-order-request'); ?> <span class="tpd-base-price">&ndash;</span></p>
                         <ul class="tpd-price-summary"></ul>
                         <div class="tpd-total-line">
@@ -2366,6 +2520,7 @@ class ThemisDB_Order_Shortcodes {
             </div><!-- /tpd-layout -->
         </div><!-- /themisdb-product-detail -->
         <?php
+        // phpcs:enable
     }
 
     /**
@@ -3310,15 +3465,9 @@ class ThemisDB_Order_Shortcodes {
             'currency'     => '€',
         ));
 
-        $theme_controls_presentation =
-            wp_style_is('themisdb-style', 'enqueued') ||
-            wp_style_is('themisdb-style', 'registered') ||
-            wp_style_is('lis-a-style', 'enqueued') ||
-            wp_style_is('lis-a-style', 'registered');
-
         $should_enqueue_cart_style = apply_filters(
             'themisdb_shopping_cart_enqueue_frontend_style',
-            ! $theme_controls_presentation,
+            true,
             $atts
         );
 
@@ -3451,21 +3600,22 @@ class ThemisDB_Order_Shortcodes {
             $total       = ThemisDB_Order_Manager::calculate_total($order['product_edition'], $mod_codes, $train_codes);
         }
 
+        $product_page_url = $this->resolve_frontend_page_url(
+            'themisdb_product_page_url',
+            array('products', 'produkte', 'produkt', 'konfigurator'),
+            'themisdb_product_detail'
+        );
+        $product_target = isset($_GET['themisdb_checkout_frame']) ? '_parent' : '_self';
         ?>
-        <div class="themisdb-shopping-cart" data-order-id="<?php echo esc_attr($order_id); ?>">
+        <div class="themisdb-shopping-cart" data-order-id="<?php echo esc_attr($order_id); ?>" data-item-count="<?php echo esc_attr($is_empty ? 0 : 1 + count($module_list) + count($training_list)); ?>" data-cart-total="<?php echo esc_attr($is_empty ? 0 : $total); ?>" data-currency="<?php echo esc_attr(strtoupper(!$is_empty && !empty($order['currency']) ? (string) $order['currency'] : 'EUR')); ?>">
 
             <?php if ($is_empty) : ?>
             <div class="tsc-empty">
                 <p class="tsc-empty-msg"><?php esc_html_e('Ihr Warenkorb ist leer.', 'themisdb-order-request'); ?></p>
                 <?php
-                $product_page_url = $this->resolve_frontend_page_url(
-                    'themisdb_product_page_url',
-                    array('products', 'produkte', 'produkt', 'konfigurator'),
-                    'themisdb_product_detail'
-                );
                 if ($product_page_url) :
                 ?>
-                <a href="<?php echo esc_url($product_page_url); ?>" class="tsc-btn tsc-btn--secondary">
+                <a href="<?php echo esc_url($product_page_url); ?>" target="<?php echo esc_attr($product_target); ?>" class="tsc-btn tsc-btn--secondary">
                     <?php esc_html_e('Produkte ansehen', 'themisdb-order-request'); ?>
                 </a>
                 <?php endif; ?>
@@ -3496,7 +3646,7 @@ class ThemisDB_Order_Shortcodes {
                             <?php endif; ?>
                         </td>
                         <td class="tsc-col-action">
-                            <a href="<?php echo esc_url($checkout_url); ?>" class="tsc-edit-link" title="<?php esc_attr_e('Edition ändern', 'themisdb-order-request'); ?>">
+                            <a href="<?php echo esc_url($product_page_url); ?>" target="<?php echo esc_attr($product_target); ?>" class="tsc-edit-link" title="<?php esc_attr_e('Edition ändern', 'themisdb-order-request'); ?>">
                                 <?php esc_html_e('Ändern', 'themisdb-order-request'); ?>
                             </a>
                         </td>
@@ -3611,24 +3761,34 @@ class ThemisDB_Order_Shortcodes {
             return;
         }
 
+        if (!in_array($order['status'], array('draft', 'pending'), true)) {
+            error_log('ThemisDB cart: item removal blocked for closed order ' . intval($order_id));
+            wp_send_json_error(array('message' => __('Diese Bestellung kann nicht mehr geändert werden.', 'themisdb-order-request')));
+            return;
+        }
+
         if ($item_type === 'module') {
             $modules = is_array($order['modules']) ? $order['modules'] : array();
             $modules = array_values(array_filter($modules, function ($c) use ($item_code) { return $c !== $item_code; }));
-            ThemisDB_Order_Manager::update_order($order_id, array('modules' => $modules));
+            $changes = array('modules' => $modules);
         } else {
             $trainings = is_array($order['training_modules']) ? $order['training_modules'] : array();
             $trainings = array_values(array_filter($trainings, function ($c) use ($item_code) { return $c !== $item_code; }));
-            ThemisDB_Order_Manager::update_order($order_id, array('training_modules' => $trainings));
+            $changes = array('training_modules' => $trainings);
         }
 
-        // Recalculate total.
-        $updated = ThemisDB_Order_Manager::get_order($order_id);
+        $updated = array_merge($order, $changes);
         $new_total = ThemisDB_Order_Manager::calculate_total(
             $updated['product_edition'],
             is_array($updated['modules'])          ? $updated['modules']          : array(),
             is_array($updated['training_modules']) ? $updated['training_modules'] : array()
         );
-        ThemisDB_Order_Manager::update_order($order_id, array('total_amount' => $new_total));
+        $changes['total_amount'] = $new_total;
+        if (!ThemisDB_Order_Manager::update_order($order_id, $changes)) {
+            error_log('ThemisDB cart: item removal could not be saved for order ' . intval($order_id));
+            wp_send_json_error(array('message' => __('Der Artikel konnte nicht entfernt werden. Bitte erneut versuchen.', 'themisdb-order-request')));
+            return;
+        }
 
         wp_send_json_success(array(
             'new_total'  => $new_total,
@@ -3652,9 +3812,13 @@ class ThemisDB_Order_Shortcodes {
         $order_id = isset($_SESSION['themisdb_order_id']) ? intval($_SESSION['themisdb_order_id']) : 0;
         if ($order_id > 0) {
             $order = ThemisDB_Order_Manager::get_order($order_id);
-            // Only delete truly draft/pending orders; leave confirmed ones intact.
-            if ($order && in_array($order['status'], array('draft', 'pending'), true)) {
-                ThemisDB_Order_Manager::delete_order($order_id);
+            // A partial checkout may already have linked contracts/payments.
+            if ($order && $order['status'] === 'draft') {
+                if (!ThemisDB_Order_Manager::delete_order($order_id)) {
+                    error_log('ThemisDB cart: draft deletion failed for order ' . intval($order_id));
+                    wp_send_json_error(array('message' => __('Der Warenkorb konnte nicht geleert werden. Bitte erneut versuchen.', 'themisdb-order-request')));
+                    return;
+                }
             }
         }
 

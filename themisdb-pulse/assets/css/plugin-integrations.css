@@ -1,0 +1,435 @@
+/*
+ * Pulse-owned presentation for plugin surfaces.
+ * Plugins keep structure, behavior and accessibility; this file supplies the
+ * shared visual language and theme tokens.
+ */
+
+:root {
+    --tv3-shape-sm: 10px;
+    --tv3-shape-md: 16px;
+    --tv3-shape-lg: 22px;
+    --tv3-shape-xl: 28px;
+    --tv3-elevation-sm: 0 8px 22px rgba(15, 31, 49, 0.08);
+    --tv3-elevation-md: 0 18px 44px rgba(15, 31, 49, 0.13);
+    --tv3-elevation-float: 0 26px 70px rgba(10, 27, 45, 0.22);
+}
+
+:is(
+    .themisdb-shop-page,
+    .themisdb-order-flow,
+    .themisdb-product-detail,
+    .themisdb-shopping-cart,
+    .themisdb-my-orders,
+    .themisdb-my-contracts,
+    .themisdb-checkout-dialog,
+    .themisdb-checkout-frame,
+    .themisdb-support-login-dialog,
+    .themisdb-support-portal-wrap,
+    .themisdb-support-login-wrap,
+    .themisdb-support-hub-wrap
+) {
+    --themisdb-ui-radius: var(--tv3-shape-lg);
+    --themisdb-ui-shadow: var(--tv3-elevation-md);
+    --themisdb-ui-success: #287a58;
+    --themisdb-ui-warning: #a96808;
+    --themisdb-ui-danger: #b43c38;
+    font-family: var(--wp--preset--font-family--system-sans, "Segoe UI", sans-serif);
+}
+
+/* Remove the theme's content-card shell from plugin-owned nested landmarks. */
+.themisdb-support-hub-wrap .themisdb-support-tabs__panel,
+.themisdb-support-hub-wrap .themisdb-support-hub-dashboard {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.themisdb-support-hub-wrap .themisdb-support-hub-tabs,
+.themisdb-support-portal-wrap,
+.themisdb-order-flow .order-content {
+    border: 1px solid color-mix(in srgb, var(--tv3-border-strong) 72%, transparent);
+    background:
+        linear-gradient(145deg, rgba(255, 255, 255, 0.98), rgba(244, 248, 252, 0.94));
+    border-radius: var(--tv3-shape-lg);
+    box-shadow: var(--tv3-elevation-md);
+}
+
+.themisdb-support-hub-tabs__toolbar {
+    display: none;
+}
+
+.themisdb-support-hub-intro,
+.themisdb-support-hub-card,
+.themisdb-support-hub-auth-panel,
+.themisdb-support-login-box {
+    border-radius: var(--tv3-shape-lg);
+    border-color: color-mix(in srgb, var(--tv3-border-strong) 72%, transparent);
+}
+
+.themisdb-support-hub-intro {
+    padding: clamp(1.5rem, 4vw, 2.5rem);
+    background:
+        radial-gradient(circle at 88% 0, rgba(144, 186, 219, 0.25), transparent 34%),
+        linear-gradient(135deg, rgba(245, 250, 255, 0.98), rgba(255, 255, 255, 0.92));
+}
+
+.themisdb-support-hub-kicker {
+    color: var(--tv3-accent-primary);
+}
+
+.themisdb-support-hub-wrap .themisdb-support-tabs__nav {
+    gap: 0.6rem;
+    padding: 0.75rem;
+    background: color-mix(in srgb, var(--tv3-surface-muted) 84%, transparent);
+    border: 0;
+    border-bottom: 1px solid var(--tv3-border-soft);
+}
+
+.themisdb-support-hub-wrap .themisdb-support-tabs__link {
+    min-height: 2.65rem;
+    padding-inline: 1rem;
+    border-radius: 999px;
+    border-color: transparent;
+    background: transparent;
+    color: var(--tv3-text-secondary);
+    box-shadow: none;
+}
+
+.themisdb-support-hub-wrap .themisdb-support-tabs__link:hover,
+.themisdb-support-hub-wrap .themisdb-support-tabs__link[aria-selected="true"],
+.themisdb-support-hub-wrap .themisdb-support-tabs__link--active {
+    color: #fff;
+    border-color: transparent;
+    background: var(--tv3-navy-deep);
+    box-shadow: 0 8px 20px rgba(22, 40, 61, 0.18);
+}
+
+.themisdb-support-hub-wrap .themisdb-support-tabs__layout {
+    gap: clamp(1rem, 2.5vw, 2rem);
+}
+
+.themisdb-support-hub-wrap .themisdb-support-tabs__panel {
+    padding: clamp(1.1rem, 2.8vw, 2rem);
+}
+
+.themisdb-support-ticket-status-card,
+.themisdb-support-hub-card,
+.themisdb-support-login-box {
+    box-shadow: var(--tv3-elevation-sm);
+}
+
+body .themisdb-support-login-dialog,
+body .themisdb-checkout-dialog {
+    border: 1px solid color-mix(in srgb, var(--tv3-border-strong) 74%, transparent);
+    border-radius: var(--tv3-shape-xl);
+    box-shadow: var(--tv3-elevation-float);
+}
+
+body .themisdb-support-login-dialog::backdrop,
+body .themisdb-checkout-dialog::backdrop {
+    background: rgba(8, 18, 31, 0.72);
+    backdrop-filter: blur(8px);
+}
+
+.themisdb-checkout-bar {
+    padding: 0.75rem 1rem 0.75rem 1.25rem;
+    border-bottom: 1px solid var(--tv3-border-soft);
+    background: linear-gradient(180deg, #fff, var(--tv3-surface-muted));
+}
+
+.themisdb-checkout-bar button,
+.themisdb-support-login-dialog-header button {
+    border-radius: 999px;
+    box-shadow: none;
+}
+
+.themisdb-shopping-cart .tsc-empty,
+.themisdb-shopping-cart .tsc-table {
+    border-radius: var(--tv3-shape-md);
+    box-shadow: var(--tv3-elevation-sm);
+}
+
+.themisdb-shopping-cart .tsc-empty {
+    border-width: 1px;
+    background:
+        radial-gradient(circle at 50% 0, rgba(144, 186, 219, 0.18), transparent 38%),
+        var(--tv3-surface-muted);
+}
+
+.themisdb-shopping-cart .tsc-remove-btn {
+    width: 2rem;
+    height: 2rem;
+}
+
+.themisdb-order-flow .order-content {
+    padding: clamp(1.1rem, 3vw, 2.25rem);
+}
+
+.themisdb-order-flow .order-step-content h2 {
+    padding-bottom: 0.85rem;
+    border-bottom-color: var(--tv3-border-soft);
+    color: var(--tv3-navy-deep);
+    letter-spacing: -0.025em;
+}
+
+.themisdb-order-flow .product-card,
+.themisdb-order-flow .module-card,
+.themisdb-order-flow .training-card,
+.themisdb-order-flow .customer-type-option,
+.themisdb-product-detail .tpd-edition-card,
+.themisdb-product-detail .tpd-module-item,
+.themisdb-product-detail .tpd-training-item {
+    border-width: 1px;
+    border-color: var(--tv3-border-soft);
+    border-radius: var(--tv3-shape-md);
+    background: rgba(255, 255, 255, 0.9);
+    box-shadow: 0 1px 0 rgba(15, 31, 49, 0.04);
+    transition:
+        border-color var(--tv3-motion-fast) var(--tv3-ease-standard),
+        box-shadow var(--tv3-motion-base) var(--tv3-ease-standard),
+        transform var(--tv3-motion-base) var(--tv3-ease-standard);
+}
+
+.themisdb-order-flow .product-card:hover,
+.themisdb-order-flow .module-card:hover,
+.themisdb-order-flow .training-card:hover,
+.themisdb-order-flow .customer-type-option:hover,
+.themisdb-product-detail .tpd-edition-card:hover,
+.themisdb-product-detail .tpd-module-item:hover,
+.themisdb-product-detail .tpd-training-item:hover {
+    border-color: color-mix(in srgb, var(--tv3-accent-primary) 72%, var(--tv3-border-soft));
+    box-shadow: var(--tv3-elevation-sm);
+    transform: translateY(-2px);
+}
+
+.themisdb-order-flow .product-card.selected,
+.themisdb-order-flow .customer-type-option.selected,
+.themisdb-product-detail .tpd-edition-card--selected,
+.themisdb-product-detail .tpd-module-item--selected,
+.themisdb-product-detail .tpd-training-item--selected {
+    border-color: var(--tv3-accent-primary);
+    background: color-mix(in srgb, var(--tv3-azure-pale) 42%, white);
+    box-shadow: 0 0 0 3px rgba(46, 111, 168, 0.12);
+}
+
+.themisdb-product-detail .tpd-edition-card,
+.themisdb-product-detail .tpd-module-item,
+.themisdb-product-detail .tpd-training-item {
+    border-width: 1px;
+    padding: clamp(1rem, 2.4vw, 1.4rem);
+}
+
+.themisdb-product-detail .tpd-pricing-box {
+    border-width: 1px;
+    border-color: var(--tv3-border-strong);
+    border-radius: var(--tv3-shape-lg);
+    box-shadow: var(--tv3-elevation-sm);
+}
+
+.themisdb-product-detail .tpd-order-btn,
+.themisdb-product-detail .tpd-support-toggle {
+    min-height: 2.9rem;
+    border-radius: 999px;
+    font-weight: 700;
+}
+
+.themisdb-product-detail .tpd-edition-badge {
+    top: 0.9rem;
+    right: 0.9rem;
+    border-radius: 999px;
+    padding: 0.3rem 0.55rem;
+}
+
+.themisdb-feature-wrapper {
+    --matrix-themis-primary: var(--tv3-navy-deep);
+    --matrix-themis-secondary: var(--tv3-accent-primary);
+    --matrix-themis-accent: var(--tv3-accent-primary);
+    --matrix-status-full: var(--tv3-green);
+    --matrix-status-limited: var(--tv3-yellow);
+    --matrix-status-no: var(--tv3-red);
+    --matrix-white: var(--tv3-surface-base);
+    --matrix-light-bg: var(--tv3-surface-muted);
+    --matrix-text-primary: var(--tv3-text-primary);
+    --matrix-text-secondary: var(--tv3-text-secondary);
+    --matrix-border: var(--tv3-border-soft);
+    color-scheme: light;
+}
+
+.themisdb-feature-wrapper .themisdb-section {
+    border: 1px solid var(--tv3-border-soft);
+    border-radius: var(--tv3-shape-lg);
+    background: rgba(255, 255, 255, 0.94);
+    box-shadow: var(--tv3-elevation-sm);
+}
+
+.themisdb-feature-wrapper .themisdb-feature-header {
+    padding: clamp(1.35rem, 3vw, 2.1rem);
+    background:
+        radial-gradient(circle at 92% 0, rgba(144, 186, 219, 0.22), transparent 32%),
+        linear-gradient(135deg, #f7fbff, #fff);
+}
+
+.themisdb-feature-wrapper .category-filter-btn,
+.themisdb-feature-wrapper .themisdb-btn-secondary {
+    min-height: 2.75rem;
+    border-width: 1px;
+    border-radius: 999px;
+}
+
+.themisdb-feature-wrapper .category-filter-btn.active,
+.themisdb-feature-wrapper .themisdb-btn-primary {
+    border-color: var(--tv3-navy-deep);
+    color: #fff;
+    background: var(--tv3-navy-deep);
+    box-shadow: 0 8px 18px rgba(22, 40, 61, 0.16);
+}
+
+.themisdb-feature-wrapper .themisdb-matrix-section {
+    padding: 0;
+    overflow: hidden;
+}
+
+.themisdb-feature-wrapper .themisdb-matrix-table {
+    overflow-x: auto;
+    color: var(--tv3-text-primary);
+    background: var(--tv3-surface-base);
+}
+
+.themisdb-feature-wrapper .matrix-table {
+    min-width: 820px;
+    color: var(--tv3-text-primary);
+    background: var(--tv3-surface-base);
+}
+
+.themisdb-feature-wrapper .matrix-table thead th,
+.themisdb-feature-wrapper .themisdb-matrix-table th {
+    position: sticky;
+    top: 0;
+    color: var(--tv3-navy-deep);
+    background: var(--tv3-surface-muted);
+    border-bottom: 1px solid var(--tv3-border-strong);
+    box-shadow: none;
+}
+
+.themisdb-feature-wrapper .matrix-table tbody tr:not(.category-header):hover,
+.themisdb-feature-wrapper .themisdb-matrix-table tbody tr:hover {
+    background: color-mix(in srgb, var(--tv3-azure-pale) 34%, white);
+}
+
+.themisdb-feature-wrapper .matrix-table tbody .category-header td {
+    color: var(--tv3-navy-deep);
+    background: color-mix(in srgb, var(--tv3-azure-pale) 55%, white);
+}
+
+.themisdb-feature-wrapper .matrix-table.highlight-themis .db-column.themisdb,
+.themisdb-feature-wrapper .themisdb-matrix-table.highlight-themis th.db-themisdb,
+.themisdb-feature-wrapper .themisdb-matrix-table.highlight-themis td.db-themisdb {
+    background: linear-gradient(135deg, rgba(144, 186, 219, 0.26), rgba(244, 247, 251, 0.86));
+    border-color: var(--tv3-accent-primary);
+}
+
+.themisdb-feature-wrapper .themisdb-status-badge {
+    border-radius: 999px;
+    box-shadow: inset 0 0 0 1px currentColor;
+}
+
+.themisdb-feature-wrapper .themisdb-legend-items {
+    gap: 0.75rem 1.25rem;
+}
+
+body .themisdb-graph-v2-shell {
+    border-color: color-mix(in srgb, var(--tv3-accent-primary) 55%, transparent);
+    border-radius: var(--tv3-shape-lg);
+    box-shadow: var(--tv3-elevation-float);
+}
+
+.themisdb-order-flow .step-number {
+    box-shadow: 0 0 0 5px rgba(46, 111, 168, 0.08);
+}
+
+.themisdb-order-flow .form-group input[type="text"],
+.themisdb-order-flow .form-group input[type="email"],
+.themisdb-order-flow .form-group select,
+.themisdb-support-portal-wrap input,
+.themisdb-support-login-wrap input,
+.themisdb-support-portal-wrap textarea,
+.themisdb-support-login-wrap textarea {
+    min-height: 2.9rem;
+    border-radius: var(--tv3-shape-sm);
+}
+
+.ppp-player {
+    background:
+        linear-gradient(100deg, rgba(22, 40, 61, 0.98), rgba(46, 82, 116, 0.96)),
+        var(--tv3-navy-deep);
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 -18px 48px rgba(8, 24, 40, 0.22);
+    backdrop-filter: blur(18px);
+}
+
+.ppp-player-container {
+    gap: clamp(0.55rem, 1.5vw, 1rem);
+    padding-block: 12px;
+}
+
+.ppp-player .ppp-btn {
+    border-color: rgba(255, 255, 255, 0.24);
+    background: rgba(255, 255, 255, 0.12);
+    box-shadow: none;
+}
+
+.ppp-player #ppp-play-pause {
+    color: var(--tv3-navy-deep);
+    background: #fff;
+    border-color: rgba(255, 255, 255, 0.8);
+}
+
+@media (max-width: 760px) {
+    .themisdb-support-hub-wrap .themisdb-support-tabs__layout,
+    .themisdb-support-hub-grid,
+    .themisdb-support-hub-auth-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .themisdb-order-flow .order-steps {
+        gap: 0.5rem;
+        overflow-x: auto;
+        padding-bottom: 0.5rem;
+    }
+
+    .themisdb-order-flow .step {
+        min-width: 7.25rem;
+    }
+
+    .themisdb-feature-wrapper .themisdb-section {
+        border-radius: var(--tv3-shape-md);
+    }
+
+    body .themisdb-graph-v2-shell,
+    body .themisdb-graph-v2-shell.is-open,
+    body .themisdb-graph-v2-shell[data-graph-v2-expanded="1"] {
+        right: 12px !important;
+        bottom: 12px !important;
+        width: calc(100vw - 24px) !important;
+        max-width: calc(100vw - 24px) !important;
+        height: min(72dvh, 440px) !important;
+        max-height: calc(100dvh - 40px) !important;
+    }
+
+    .ppp-player-container {
+        padding-inline: 0.7rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .themisdb-order-flow .product-card,
+    .themisdb-order-flow .module-card,
+    .themisdb-order-flow .training-card,
+    .themisdb-order-flow .customer-type-option,
+    .themisdb-product-detail .tpd-edition-card,
+    .themisdb-product-detail .tpd-module-item,
+    .themisdb-product-detail .tpd-training-item {
+        transition: none;
+    }
+}

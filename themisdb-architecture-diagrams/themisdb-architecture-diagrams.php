@@ -85,9 +85,9 @@ function themisdb_arch_get_color_scheme() {
         return sanitize_text_field($_COOKIE['themisdb_color_scheme']);
     }
     
-    // Priority 2: WordPress theme setting
-    $theme_mod = get_theme_mod('color_scheme', 'light');
-    if ($theme_mod === 'dark') {
+    // Priority 2: optional site/plugin integration contract
+    $configured_scheme = (string) apply_filters('themisdb_architecture_color_scheme', 'light');
+    if ($configured_scheme === 'dark') {
         return 'dark';
     }
     
@@ -204,11 +204,7 @@ class ThemisDB_Architecture_Diagrams {
             return;
         }
 
-        $theme_controls_presentation =
-            wp_style_is('themisdb-style', 'enqueued') ||
-            wp_style_is('themisdb-style', 'registered') ||
-            wp_style_is('lis-a-style', 'enqueued') ||
-            wp_style_is('lis-a-style', 'registered');
+
         
         // Detect color scheme
         $color_scheme = themisdb_arch_get_color_scheme();
@@ -224,7 +220,7 @@ class ThemisDB_Architecture_Diagrams {
         
         $should_enqueue_frontend_style = apply_filters(
             'themisdb_architecture_enqueue_frontend_style',
-            ! $theme_controls_presentation,
+            true,
             $color_scheme
         );
 

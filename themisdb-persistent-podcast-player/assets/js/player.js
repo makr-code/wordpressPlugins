@@ -15,9 +15,8 @@
     // Initialize player on document ready
     $(document).ready(function() {
         audio = document.getElementById('ppp-audio');
-        
-        if (!audio) {
-            console.error('Audio element not found');
+
+        if (!document.getElementById('ppp-player') || !audio) {
             return;
         }
         
@@ -53,7 +52,8 @@
                 loadState();
                 
                 renderPlaylist();
-                
+                setPlayerAvailability();
+
                 // Load episode based on saved state or first episode if available
                 if (episodes.length > 0) {
                     updateEpisodeUI(currentIndex, false);
@@ -71,9 +71,10 @@
     function renderPlaylist() {
         const playlistContainer = $('#ppp-playlist-items');
         playlistContainer.empty();
-        
+
         if (episodes.length === 0) {
             playlistContainer.html('<div class="ppp-playlist-empty">No episodes available</div>');
+            setPlayerAvailability();
             return;
         }
         
@@ -152,6 +153,25 @@
             
             playlistContainer.append(item);
         });
+    }
+
+    /**
+     * Keep transport controls inert until a playable episode exists.
+     */
+    function setPlayerAvailability() {
+        const hasEpisodes = episodes.some(function(episode) {
+            return episode && episode.audio;
+        });
+
+        $('#ppp-prev, #ppp-next, #ppp-skip-backward, #ppp-skip-forward, #ppp-play-pause, #ppp-speed-btn')
+            .prop('disabled', !hasEpisodes)
+            .attr('aria-disabled', hasEpisodes ? 'false' : 'true');
+        $('#ppp-progress-bar').attr('aria-disabled', hasEpisodes ? 'false' : 'true');
+
+        if (!hasEpisodes) {
+            $('#ppp-title').text('No episodes available');
+            $('#ppp-excerpt').empty();
+        }
     }
     
     /**
@@ -773,7 +793,6 @@
      */
     function playAudio() {
         if (!episodes[currentIndex] || !episodes[currentIndex].audio) {
-            console.error('No audio URL available');
             return;
         }
         

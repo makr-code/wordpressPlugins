@@ -717,27 +717,26 @@ class ThemisDB_PDF_Generator {
             return false;
         }
 
-        $lines = self::wrap_pdf_lines($plain_text, 95);
-        $content_lines = array(
-            'BT',
-            '/F1 10 Tf',
-            '40 800 Td',
-        );
+		$lines   = self::wrap_pdf_lines( $plain_text, 95 );
+		$streams = array();
+		foreach ( array_chunk( $lines, 52 ) as $page_lines ) {
+			$content_lines = array(
+				'BT',
+				'/F1 10 Tf',
+				'40 800 Td',
+			);
+			foreach ( $page_lines as $index => $line ) {
+				if ( $index > 0 ) {
+					$content_lines[] = '0 -14 Td';
+				}
+				$escaped         = self::escape_pdf_text( $line );
+				$content_lines[] = '(' . $escaped . ') Tj';
+			}
+			$content_lines[] = 'ET';
+			$streams[]       = implode( "\n", $content_lines ) . "\n";
+		}
 
-        foreach ($lines as $index => $line) {
-            $escaped = self::escape_pdf_text($line);
-            if ($index === 0) {
-                $content_lines[] = '(' . $escaped . ') Tj';
-            } else {
-                $content_lines[] = '0 -14 Td';
-                $content_lines[] = '(' . $escaped . ') Tj';
-            }
-        }
-
-        $content_lines[] = 'ET';
-        $stream = implode("\n", $content_lines) . "\n";
-
-        return self::build_minimal_pdf($stream);
+		return self::build_minimal_pdf( $streams );
     }
 
     /**
@@ -817,8 +816,7 @@ class ThemisDB_PDF_Generator {
             $lines[] = ' ';
         }
 
-        // Keep single-page fallback simple and bounded.
-        return array_slice($lines, 0, 52);
+        return $lines;
     }
 
     /**
@@ -833,15 +831,25 @@ class ThemisDB_PDF_Generator {
     }
 
     /**
-     * Build a minimal valid PDF document from a content stream.
+     * Build a minimal PDF document from page content streams.
      */
-    private static function build_minimal_pdf($stream) {
-        $objects = array();
-        $objects[] = '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj';
-        $objects[] = '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj';
-        $objects[] = '3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj';
-        $objects[] = '4 0 obj << /Length ' . strlen($stream) . " >>\nstream\n" . $stream . "endstream\nendobj";
-        $objects[] = '5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj';
+    private static function build_minimal_pdf($streams) {
+		$objects    = array();
+		$page_count = count( $streams );
+		$font_id    = 3 + 2 * $page_count;
+		$kids       = array();
+		foreach ( $streams as $index => $stream ) {
+			$kids[] = ( 3 + 2 * $index ) . ' 0 R';
+		}
+		$objects[] = '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj';
+		$objects[] = '2 0 obj << /Type /Pages /Kids [' . implode( ' ', $kids ) . '] /Count ' . $page_count . ' >> endobj';
+		foreach ( $streams as $index => $stream ) {
+			$page_id   = 3 + 2 * $index;
+			$stream_id = $page_id + 1;
+			$objects[] = $page_id . ' 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents ' . $stream_id . ' 0 R /Resources << /Font << /F1 ' . $font_id . ' 0 R >> >> >> endobj';
+			$objects[] = $stream_id . ' 0 obj << /Length ' . strlen( $stream ) . " >>\nstream\n" . $stream . "endstream\nendobj";
+		}
+		$objects[] = $font_id . ' 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >> endobj';
 
         $pdf = "%PDF-1.4\n";
         $offsets = array(0);

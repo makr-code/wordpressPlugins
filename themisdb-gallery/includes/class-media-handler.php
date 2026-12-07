@@ -35,6 +35,76 @@ if (!defined('ABSPATH')) {
 }
 
 class ThemisDB_Gallery_Media_Handler {
+
+    const IMPORT_RESULT_TTL = 600;
+
+    /**
+     * Store provider-returned image data for a short-lived, single-user import.
+     */
+    public static function register_import_result($image_data) {
+        if (!is_array($image_data) || !self::is_allowed_provider_url($image_data)) {
+            return false;
+        }
+
+        $token = wp_generate_password(32, false, false);
+        $key = 'themisdb_gallery_import_' . hash('sha256', $token);
+        $record = array(
+            'user_id' => (int) get_current_user_id(),
+            'image_data' => $image_data,
+        );
+        if (!set_transient($key, $record, self::IMPORT_RESULT_TTL)) {
+            return false;
+        }
+
+        $image_data['result_id'] = $token;
+        return $image_data;
+    }
+
+    private static function consume_import_result($token) {
+        if (!is_string($token) || !preg_match('/^[A-Za-z0-9]{32}$/D', $token)) {
+            return new WP_Error('invalid_import_token', __('Ungültiger Bildverweis', 'themisdb-gallery'));
+        }
+
+        $key = 'themisdb_gallery_import_' . hash('sha256', $token);
+        $record = get_transient($key);
+        if (!is_array($record) || (int) ($record['user_id'] ?? 0) !== (int) get_current_user_id() ||
+            empty($record['image_data']) || !self::is_allowed_provider_url($record['image_data'])) {
+            return new WP_Error('invalid_import_token', __('Bildverweis abgelaufen oder ungültig', 'themisdb-gallery'));
+        }
+        delete_transient($key);
+
+        return $record['image_data'];
+    }
+
+    private static function is_allowed_provider_url($image_data) {
+        if (empty($image_data['source']) || empty($image_data['url'])) {
+            return false;
+        }
+        $scheme = strtolower((string) wp_parse_url((string) $image_data['url'], PHP_URL_SCHEME));
+        $host = strtolower((string) wp_parse_url((string) $image_data['url'], PHP_URL_HOST));
+        if ('https' !== $scheme || '' === $host) {
+            return false;
+        }
+
+        $allowed_hosts = array(
+            'Unsplash' => array('images.unsplash.com'),
+            'Pexels' => array('images.pexels.com'),
+            'Pixabay' => array('cdn.pixabay.com', 'pixabay.com'),
+            'OpenAI DALL-E' => array('openai.com', 'oaistatic.com'),
+        );
+        $source = (string) $image_data['source'];
+        if (!isset($allowed_hosts[$source])) {
+            return false;
+        }
+        foreach ($allowed_hosts[$source] as $allowed_host) {
+            if ($host === $allowed_host) {
+                return true;
+            }
+        }
+
+        return 'OpenAI DALL-E' === $source &&
+            preg_match('/(^|\.)blob\.core\.windows\.net$/', $host);
+    }
     
     /**
      * Download and import image to WordPress media library
@@ -48,7 +118,11 @@ class ThemisDB_Gallery_Media_Handler {
             return new WP_Error('invalid_image', __('Ungültige Bilddaten', 'themisdb-gallery'));
         }
 
-        // Validate URL and block private/local addresses (SSRF prevention).
+        if (!self::is_allowed_provider_url($image_data)) {
+            return new WP_Error('invalid_provider', __('Bildanbieter ist nicht erlaubt', 'themisdb-gallery'));
+        }
+
+        // Validate URL and block private/local addresses (defense in depth).
         $url = $image_data['url'];
         if (!wp_http_validate_url($url)) {
             return new WP_Error('invalid_url', __('Ungültige oder nicht erlaubte Bild-URL', 'themisdb-gallery'));
@@ -60,7 +134,7 @@ class ThemisDB_Gallery_Media_Handler {
         // Resolve hostname to IP and block private ranges not caught by wp_http_validate_url.
         $ip = gethostbyname($host);
         if (
-            $ip === $host || // DNS resolution failed (returned host unchanged) is still OK; WP's cURL handles it
+            $ip === $host ||
             filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false
         ) {
             return new WP_Error('ssrf_blocked', __('Bild-URL zeigt auf einen nicht erlaubten Adressbereich', 'themisdb-gallery'));
@@ -239,11 +313,17 @@ class ThemisDB_Gallery_Media_Handler {
             wp_send_json_error(array('message' => __('Keine Berechtigung zum Hochladen von Dateien', 'themisdb-gallery')));
         }
         
-        $image_data = isset($_POST['image_data']) ? json_decode(stripslashes($_POST['image_data']), true) : array();
-        $post_id = isset($_POST['post_id']) ? intval($_POST['post_id']) : 0;
-        
-        if (empty($image_data)) {
-            wp_send_json_error(array('message' => __('Keine Bilddaten angegeben', 'themisdb-gallery')));
+        $result_id = isset($_POST['result_id']) && is_string($_POST['result_id'])
+            ? sanitize_text_field(wp_unslash($_POST['result_id']))
+            : '';
+        $post_id = isset($_POST['post_id']) ? absint($_POST['post_id']) : 0;
+        if ($post_id > 0 && !current_user_can('edit_post', $post_id)) {
+            wp_send_json_error(array('message' => __('Keine Berechtigung fuer diesen Beitrag', 'themisdb-gallery')), 403);
+        }
+
+        $image_data = self::consume_import_result($result_id);
+        if (is_wp_error($image_data)) {
+            wp_send_json_error(array('message' => $image_data->get_error_message()), 400);
         }
         
         $attachment_id = self::import_image($image_data, $post_id);

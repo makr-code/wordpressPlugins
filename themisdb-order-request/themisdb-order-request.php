@@ -84,6 +84,7 @@ require_once THEMISDB_ORDER_PLUGIN_DIR . 'includes/class-database.php';
 require_once THEMISDB_ORDER_PLUGIN_DIR . 'includes/class-order-manager.php';
 require_once THEMISDB_ORDER_PLUGIN_DIR . 'includes/class-contract-manager.php';
 require_once THEMISDB_ORDER_PLUGIN_DIR . 'includes/class-payment-manager.php';
+require_once THEMISDB_ORDER_PLUGIN_DIR . 'includes/class-payment-providers.php';
 require_once THEMISDB_ORDER_PLUGIN_DIR . 'includes/class-license-manager.php';
 require_once THEMISDB_ORDER_PLUGIN_DIR . 'includes/class-support-benefits-manager.php';
 require_once THEMISDB_ORDER_PLUGIN_DIR . 'includes/class-support-ticket-manager.php';
@@ -197,9 +198,7 @@ add_action('plugins_loaded', 'themisdb_order_request_init');
  * Ensure recurring cron events exist for operational maintenance.
  */
 function themisdb_order_request_ensure_scheduled_events() {
-    if (!wp_next_scheduled('themisdb_support_github_status_refresh')) {
-        wp_schedule_event(time(), 'hourly', 'themisdb_support_github_status_refresh');
-    }
+    wp_clear_scheduled_hook('themisdb_support_github_status_refresh');
 }
 
 /**
@@ -304,7 +303,7 @@ function themisdb_order_request_activate() {
         add_option('themisdb_license_api_key', ''); // Set via Settings → ThemisDB License API
     }
     if (!get_option('themisdb_license_admin_secret')) {
-        add_option('themisdb_license_admin_secret', ''); // Optional extra admin secret for admin endpoints
+        add_option('themisdb_license_admin_secret', ''); // Mandatory credential for administrative endpoints.
     }
     if (!get_option('themisdb_license_renewal_reminder_days')) {
         add_option('themisdb_license_renewal_reminder_days', '30'); // Days before expiry to send renewal reminder
@@ -327,21 +326,6 @@ function themisdb_order_request_activate() {
     if (!get_option('themisdb_reporting_marketing_spend_json')) {
         add_option('themisdb_reporting_marketing_spend_json', '{}');
     }
-    if (!get_option('themisdb_support_github_enabled')) {
-        add_option('themisdb_support_github_enabled', '0');
-    }
-    if (!get_option('themisdb_support_github_token')) {
-        add_option('themisdb_support_github_token', '');
-    }
-    if (!get_option('themisdb_support_github_repository')) {
-        add_option('themisdb_support_github_repository', '');
-    }
-    if (!get_option('themisdb_support_github_labels')) {
-        add_option('themisdb_support_github_labels', 'support,themisdb');
-    }
-    if (!get_option('themisdb_support_github_manual_refresh_cooldown')) {
-        add_option('themisdb_support_github_manual_refresh_cooldown', '30');
-    }
 
     // Schedule daily renewal reminder cron job
     if (!wp_next_scheduled('themisdb_license_renewal_check')) {
@@ -358,10 +342,7 @@ function themisdb_order_request_activate() {
         wp_schedule_event(time(), 'daily', 'themisdb_support_benefits_expiry_check');
     }
 
-    // Schedule support ticket GitHub issue status refresh (hourly)
-    if (!wp_next_scheduled('themisdb_support_github_status_refresh')) {
-        wp_schedule_event(time(), 'hourly', 'themisdb_support_github_status_refresh');
-    }
+    wp_clear_scheduled_hook('themisdb_support_github_status_refresh');
     
     // Flush rewrite rules
     flush_rewrite_rules();
@@ -437,7 +418,6 @@ function themisdb_run_support_benefits_expiry_check() {
 /**
  * Support ticket GitHub issue status refresh cron hook.
  */
-add_action('themisdb_support_github_status_refresh', 'themisdb_run_support_github_status_refresh');
 function themisdb_run_support_github_status_refresh() {
     $last_run = time();
 
@@ -529,8 +509,13 @@ function themisdb_order_request_admin_enqueue_scripts($hook) {
         && strpos($hook, 'themisdb-contracts') === false && strpos($hook, 'themisdb-email') === false) {
         return;
     }
-    
-    wp_enqueue_style('themisdb-order-admin-style', THEMISDB_ORDER_PLUGIN_URL . 'assets/css/admin.css', array(), THEMISDB_ORDER_VERSION);
-    wp_enqueue_script('themisdb-order-admin-script', THEMISDB_ORDER_PLUGIN_URL . 'assets/js/admin.js', array('jquery'), THEMISDB_ORDER_VERSION, true);
+
+    $admin_style_file = THEMISDB_ORDER_PLUGIN_DIR . 'assets/css/admin.css';
+    $admin_script_file = THEMISDB_ORDER_PLUGIN_DIR . 'assets/js/admin.js';
+    $admin_style_version = file_exists($admin_style_file) ? (string) filemtime($admin_style_file) : THEMISDB_ORDER_VERSION;
+    $admin_script_version = file_exists($admin_script_file) ? (string) filemtime($admin_script_file) : THEMISDB_ORDER_VERSION;
+
+    wp_enqueue_style('themisdb-order-admin-style', THEMISDB_ORDER_PLUGIN_URL . 'assets/css/admin.css', array(), $admin_style_version);
+    wp_enqueue_script('themisdb-order-admin-script', THEMISDB_ORDER_PLUGIN_URL . 'assets/js/admin.js', array('jquery'), $admin_script_version, true);
 }
 add_action('admin_enqueue_scripts', 'themisdb_order_request_admin_enqueue_scripts');

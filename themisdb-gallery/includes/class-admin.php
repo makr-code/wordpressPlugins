@@ -432,11 +432,16 @@ class ThemisDB_Gallery_Admin {
      */
     public function ajax_search_images() {
         check_ajax_referer('themisdb_gallery_admin_nonce', 'nonce');
+        if (!current_user_can('upload_files')) {
+            wp_send_json_error(array('message' => __('Keine Berechtigung fuer Bildsuchen', 'themisdb-gallery')), 403);
+        }
         
-        $query = isset($_POST['query']) ? sanitize_text_field($_POST['query']) : '';
-        $provider = isset($_POST['provider']) ? sanitize_text_field($_POST['provider']) : 'all';
-        $page = isset($_POST['page']) ? intval($_POST['page']) : 1;
-        $per_page = get_option('themisdb_gallery_images_per_page', 20);
+        $query = isset($_POST['query']) && is_string($_POST['query']) ? sanitize_text_field(wp_unslash($_POST['query'])) : '';
+        $provider = isset($_POST['provider']) && is_string($_POST['provider']) ? sanitize_key(wp_unslash($_POST['provider'])) : 'all';
+        $provider = in_array($provider, array('all', 'unsplash', 'pexels', 'pixabay'), true) ? $provider : 'all';
+        $page = max(1, min(20, absint($_POST['page'] ?? 1)));
+        $per_page = max(1, min(50, absint(get_option('themisdb_gallery_images_per_page', 20))));
+        $query = substr($query, 0, 300);
         
         if (empty($query)) {
             wp_send_json_error(array('message' => __('Bitte geben Sie einen Suchbegriff ein', 'themisdb-gallery')));
@@ -448,6 +453,10 @@ class ThemisDB_Gallery_Admin {
             wp_send_json_error(array('message' => $results->get_error_message()));
         }
         
+        $results = array_values(array_filter(array_map(
+            array('ThemisDB_Gallery_Media_Handler', 'register_import_result'),
+            $results
+        )));
         wp_send_json_success(array('images' => $results));
     }
     
@@ -456,8 +465,13 @@ class ThemisDB_Gallery_Admin {
      */
     public function ajax_generate_ai_image() {
         check_ajax_referer('themisdb_gallery_admin_nonce', 'nonce');
+        if (!current_user_can('upload_files')) {
+            wp_send_json_error(array('message' => __('Keine Berechtigung fuer Bildgenerierung', 'themisdb-gallery')), 403);
+        }
         
-        $prompt = isset($_POST['prompt']) ? sanitize_text_field($_POST['prompt']) : '';
+        $prompt = isset($_POST['prompt']) && is_string($_POST['prompt'])
+            ? substr(sanitize_text_field(wp_unslash($_POST['prompt'])), 0, 1000)
+            : '';
         
         if (empty($prompt)) {
             wp_send_json_error(array('message' => __('Bitte geben Sie eine Bildbeschreibung ein', 'themisdb-gallery')));
@@ -469,6 +483,10 @@ class ThemisDB_Gallery_Admin {
             wp_send_json_error(array('message' => $result->get_error_message()));
         }
         
+        $result = ThemisDB_Gallery_Media_Handler::register_import_result($result);
+        if (!$result) {
+            wp_send_json_error(array('message' => __('Bildverweis konnte nicht vorbereitet werden', 'themisdb-gallery')), 503);
+        }
         wp_send_json_success(array('image' => $result));
     }
     

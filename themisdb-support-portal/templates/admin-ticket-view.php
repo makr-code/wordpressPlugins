@@ -158,6 +158,76 @@ if (!defined('ABSPATH')) {
                 </tbody>
             </table>
         </div>
+
+        <?php if (class_exists('ThemisDB_GitHub_Bridge')) : ?>
+            <div class="card themisdb-support-github-card">
+                <h2><?php esc_html_e('GitHub-Arbeit', 'themisdb-support-portal'); ?></h2>
+                <?php if (!empty($github_link['issue_url']) || !empty($github_link['pr_url'])) : ?>
+                    <p>
+                        <?php if (!empty($github_link['issue_url'])) : ?>
+                            <a class="button" href="<?php echo esc_url($github_link['issue_url']); ?>" target="_blank" rel="noopener noreferrer">
+                                <?php echo esc_html(sprintf(__('Issue #%d öffnen', 'themisdb-support-portal'), intval($github_link['issue_number']))); ?>
+                            </a>
+                        <?php endif; ?>
+                        <?php if (!empty($github_link['pr_url'])) : ?>
+                            <a class="button" href="<?php echo esc_url($github_link['pr_url']); ?>" target="_blank" rel="noopener noreferrer">
+                                <?php echo esc_html(sprintf(__('PR #%d öffnen', 'themisdb-support-portal'), intval($github_link['pr_number']))); ?>
+                            </a>
+                        <?php endif; ?>
+                    </p>
+                    <p class="description">
+                        <?php echo esc_html(sprintf(
+                            __('Zuletzt synchronisiert: %s', 'themisdb-support-portal'),
+                            !empty($github_link['last_synced_at']) ? date_i18n(get_option('date_format') . ' ' . get_option('time_format'), strtotime($github_link['last_synced_at'])) : __('noch nicht', 'themisdb-support-portal')
+                        )); ?>
+                    </p>
+                <?php endif; ?>
+
+                <?php if (empty($github_link['issue_number'])) : ?>
+                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                        <?php wp_nonce_field('themisdb_support_github_ticket', 'themisdb_github_nonce'); ?>
+                        <input type="hidden" name="action" value="themisdb_support_github_ticket">
+                        <input type="hidden" name="github_action" value="github_create_issue">
+                        <input type="hidden" name="ticket_id" value="<?php echo esc_attr(intval($ticket['id'])); ?>">
+                        <button type="submit" class="button">
+                            <?php esc_html_e('GitHub-Issue erzeugen', 'themisdb-support-portal'); ?>
+                        </button>
+                    </form>
+                <?php endif; ?>
+
+                <?php if (empty($github_link['pr_number'])) : ?>
+                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="themisdb-support-github-pr-form">
+                        <?php wp_nonce_field('themisdb_support_github_ticket', 'themisdb_github_nonce'); ?>
+                        <input type="hidden" name="action" value="themisdb_support_github_ticket">
+                        <input type="hidden" name="github_action" value="github_create_pr">
+                        <input type="hidden" name="ticket_id" value="<?php echo esc_attr(intval($ticket['id'])); ?>">
+                        <p>
+                            <label for="themisdb-github-head"><?php esc_html_e('Quellbranch', 'themisdb-support-portal'); ?></label>
+                            <input id="themisdb-github-head" type="text" class="regular-text" name="github_head" placeholder="copilot/ticket-<?php echo esc_attr(intval($ticket['id'])); ?>" required>
+                        </p>
+                        <p>
+                            <label for="themisdb-github-base"><?php esc_html_e('Zielbranch', 'themisdb-support-portal'); ?></label>
+                            <input id="themisdb-github-base" type="text" name="github_base" value="main" required>
+                        </p>
+                        <button type="submit" class="button">
+                            <?php esc_html_e('Pull Request erzeugen', 'themisdb-support-portal'); ?>
+                        </button>
+                    </form>
+                <?php endif; ?>
+
+                <?php if ($github_link) : ?>
+                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="themisdb-support-github-sync-form">
+                        <?php wp_nonce_field('themisdb_support_github_ticket', 'themisdb_github_nonce'); ?>
+                        <input type="hidden" name="action" value="themisdb_support_github_ticket">
+                        <input type="hidden" name="github_action" value="github_sync">
+                        <input type="hidden" name="ticket_id" value="<?php echo esc_attr(intval($ticket['id'])); ?>">
+                        <button type="submit" class="button button-primary">
+                            <?php esc_html_e('GitHub-Antworten und Patches importieren', 'themisdb-support-portal'); ?>
+                        </button>
+                    </form>
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
     </div>
 
     <div class="themisdb-support-admin-ticket-layout">

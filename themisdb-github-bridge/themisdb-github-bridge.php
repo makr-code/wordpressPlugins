@@ -200,48 +200,9 @@ if (!function_exists('themisdb_github_bridge_fetch_issues')) {
 }
 
 register_activation_hook(__FILE__, array('ThemisDB_GitHub_Bridge', 'activate'));
-
-/**
- * Ensure plugin assets stay functional regardless of active theme.
- */
-function themisdb_github_bridge_register_theme_compat_filters() {
-    $style_filters = array(
-        'themisdb_architecture_enqueue_frontend_style',
-        'themisdb_benchmark_visualizer_enqueue_frontend_style',
-        'themisdb_compendium_enqueue_frontend_style',
-        'themisdb_docker_downloads_enqueue_frontend_style',
-        'themisdb_downloads_enqueue_frontend_style',
-        'themisdb_feature_matrix_enqueue_frontend_style',
-        'themisdb_formula_enqueue_frontend_style',
-        'themisdb_front_slider_enqueue_frontend_style',
-        'themisdb_gallery_enqueue_frontend_style',
-        'themisdb_order_request_enqueue_frontend_style',
-        'themisdb_product_detail_enqueue_frontend_style',
-        'themisdb_shopping_cart_enqueue_frontend_style',
-        'themisdb_license_portal_enqueue_frontend_style',
-        'themisdb_persistent_podcast_player_enqueue_frontend_style',
-        'themisdb_query_playground_enqueue_frontend_style',
-        'themisdb_release_timeline_enqueue_frontend_style',
-        'themisdb_support_portal_enqueue_frontend_style',
-        'themisdb_taxonomy_enqueue_frontend_style',
-        'themisdb_tco_calculator_enqueue_frontend_style',
-        'themisdb_test_dashboard_enqueue_frontend_style',
-        'themisdb_wiki_enqueue_frontend_style',
-    );
-
-    foreach ($style_filters as $filter_name) {
-        if ('themisdb_front_slider_enqueue_frontend_style' === $filter_name && 'themisdb-pulse' === get_stylesheet()) {
-            // In themisdb-pulse the front slider presentation is theme-owned.
-            continue;
-        }
-
-        add_filter($filter_name, '__return_true', 1000);
-    }
-
-    add_filter('themisdb_graph_navigation_enqueue_frontend_script', '__return_true', 1000);
-    add_filter('themisdb_front_slider_enqueue_frontend_script', '__return_true', 1000);
-}
-add_action('plugins_loaded', 'themisdb_github_bridge_register_theme_compat_filters', 5);
+register_deactivation_hook(__FILE__, function () {
+    wp_clear_scheduled_hook('themisdb_github_bridge_sync_links');
+});
 
 add_action('plugins_loaded', function () {
     ThemisDB_GitHub_Bridge::instance();

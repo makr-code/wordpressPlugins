@@ -259,9 +259,20 @@ class ThemisDB_Compendium_Downloads {
     public function track_download() {
         check_ajax_referer('themisdb_compendium_download_track', 'nonce');
         
-        $asset = isset($_POST['asset']) ? sanitize_text_field($_POST['asset']) : '';
+        $asset = isset($_POST['asset']) && is_string($_POST['asset'])
+            ? sanitize_file_name(wp_unslash($_POST['asset']))
+            : '';
+        $release = $this->get_release_data();
+        $allowed_assets = array();
+        if (is_array($release) && !empty($release['assets'])) {
+            foreach ($release['assets'] as $release_asset) {
+                if (!empty($release_asset['name'])) {
+                    $allowed_assets[] = sanitize_file_name((string) $release_asset['name']);
+                }
+            }
+        }
         
-        if (!empty($asset)) {
+        if (!empty($asset) && in_array($asset, $allowed_assets, true)) {
             // Update download counter
             $downloads = get_option('themisdb_compendium_download_stats', array());
             

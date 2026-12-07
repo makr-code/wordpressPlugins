@@ -201,15 +201,11 @@ class ThemisDB_Wiki_Integration {
             has_shortcode($post->post_content, 'themisdb_docs') ||
             has_shortcode($post->post_content, 'themisdb_wiki_nav')
         )) {
-            $theme_controls_presentation =
-                wp_style_is('themisdb-style', 'enqueued') ||
-                wp_style_is('themisdb-style', 'registered') ||
-                wp_style_is('lis-a-style', 'enqueued') ||
-                wp_style_is('lis-a-style', 'registered');
+
 
             $should_enqueue_frontend_style = apply_filters(
                 'themisdb_wiki_enqueue_frontend_style',
-                !$theme_controls_presentation
+                true
             );
 
             if ($should_enqueue_frontend_style) {

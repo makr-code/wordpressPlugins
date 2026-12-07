@@ -28,6 +28,7 @@ class ThemisDB_Support_Admin {
         add_action('wp_ajax_themisdb_support_admin_status', array($this, 'handle_status_change'));
         add_action('wp_ajax_themisdb_support_admin_assign', array($this, 'handle_quick_assign_ajax'));
         add_action('wp_ajax_themisdb_support_admin_bulk', array($this, 'handle_bulk_action_ajax'));
+		add_action( 'admin_post_themisdb_support_github_ticket', array( $this, 'handle_github_ticket_admin_post' ) );
 
         // Change-Request-Aktionen (approve / reject via POST)
         add_action('admin_post_themisdb_change_review', array($this, 'handle_change_review'));
@@ -45,7 +46,7 @@ class ThemisDB_Support_Admin {
      * Register the admin menu and sub-pages.
      */
     public function add_admin_menu() {
-        add_menu_page(
+        $tickets_page_hook = add_menu_page(
             __('ThemisDB Support', 'themisdb-support-portal'),
             __('ThemisDB Support', 'themisdb-support-portal'),
             'manage_options',
@@ -54,6 +55,7 @@ class ThemisDB_Support_Admin {
             'dashicons-sos',
             56
         );
+		add_action( 'load-' . $tickets_page_hook, array( $this, 'handle_ticket_page_requests' ) );
 
         add_submenu_page(
             'themisdb-support',
@@ -165,9 +167,6 @@ class ThemisDB_Support_Admin {
             wp_die(__('Keine Berechtigung', 'themisdb-support-portal'));
         }
 
-        $this->handle_ticket_get_actions();
-        $this->handle_ticket_post_actions();
-
         // Single ticket view
         if (!empty($_GET['ticket_id'])) {
             $this->view_ticket_page(intval($_GET['ticket_id']));
@@ -210,6 +209,18 @@ class ThemisDB_Support_Admin {
 
         include THEMISDB_SUPPORT_PLUGIN_DIR . 'templates/admin-tickets.php';
     }
+
+	/**
+	 * Process ticket actions before WordPress emits the admin page headers.
+	 */
+	public function handle_ticket_page_requests() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Keine Berechtigung', 'themisdb-support-portal' ) );
+		}
+
+		$this->handle_ticket_get_actions();
+		$this->handle_ticket_post_actions();
+	}
 
     /**
      * Return assignable WordPress editors/admins for ticket ownership.
@@ -432,6 +443,58 @@ class ThemisDB_Support_Admin {
         }
     }
 
+	/**
+	 * Handle GitHub issue, pull request and sync actions for a ticket.
+	 */
+	public function handle_github_ticket_admin_post() {
+		check_admin_referer( 'themisdb_support_github_ticket', 'themisdb_github_nonce' );
+		$action = isset( $_POST['github_action'] ) ? sanitize_key( wp_unslash( $_POST['github_action'] ) ) : '';
+
+		if ( ! current_user_can( 'manage_options' ) || ! class_exists( 'ThemisDB_GitHub_Bridge' ) ) {
+			$this->redirect_to_tickets(
+				array(
+					'support_notice'      => __( 'GitHub Bridge ist nicht aktiv.', 'themisdb-support-portal' ),
+					'support_notice_type' => 'error',
+				)
+			);
+		}
+
+		$ticket_id = isset( $_POST['ticket_id'] ) ? absint( $_POST['ticket_id'] ) : 0;
+		$bridge    = ThemisDB_GitHub_Bridge::instance();
+		switch ( $action ) {
+			case 'github_create_issue':
+				$result          = $bridge->create_support_issue( $ticket_id );
+				$success_message = __( 'GitHub-Issue wurde erstellt oder bereits verknuepft.', 'themisdb-support-portal' );
+				break;
+			case 'github_create_pr':
+				$head            = isset( $_POST['github_head'] ) ? sanitize_text_field( wp_unslash( $_POST['github_head'] ) ) : '';
+				$base            = isset( $_POST['github_base'] ) ? sanitize_text_field( wp_unslash( $_POST['github_base'] ) ) : 'main';
+				$result          = $bridge->create_support_pull_request( $ticket_id, $head, $base );
+				$success_message = __( 'GitHub Pull Request wurde erstellt.', 'themisdb-support-portal' );
+				break;
+			default:
+				$result          = $bridge->sync_support_ticket( $ticket_id );
+				$success_message = ! is_wp_error( $result )
+					? sprintf(
+						/* translators: %1$d: comments, %2$d: reviews, %3$d: patch updates. */
+						__( 'GitHub synchronisiert: %1$d Kommentare, %2$d Reviews, %3$d Patch-Updates.', 'themisdb-support-portal' ),
+						intval( $result['comments'] ),
+						intval( $result['reviews'] ),
+						intval( $result['patches'] )
+					)
+					: '';
+				break;
+		}
+
+		$this->redirect_to_tickets(
+			array(
+				'ticket_id'           => $ticket_id,
+				'support_notice'      => is_wp_error( $result ) ? $result->get_error_message() : $success_message,
+				'support_notice_type' => is_wp_error( $result ) ? 'error' : 'success',
+			)
+		);
+	}
+
     /**
      * Handle create ticket form.
      */
@@ -481,8 +544,8 @@ class ThemisDB_Support_Admin {
     private function handle_bulk_ticket_action() {
         check_admin_referer('themisdb_support_bulk_tickets', 'themisdb_support_nonce');
 
-        $bulk_action = $this->get_bulk_action_from_request($_POST);
-        $ticket_ids = isset($_POST['ticket_ids']) ? array_map('intval', (array) $_POST['ticket_ids']) : array();
+        $bulk_action     = $this->get_bulk_action_from_request($_POST);
+        $ticket_ids      = isset($_POST['ticket_ids']) ? array_map('intval', (array) $_POST['ticket_ids']) : array();
         $list_state_args = $this->get_list_state_args_from_post();
 
         if (empty($bulk_action) || empty($ticket_ids)) {
@@ -761,6 +824,9 @@ class ThemisDB_Support_Admin {
         $support_context = $this->resolve_support_context_for_ticket($ticket);
         $support_license = isset($support_context['license']) ? $support_context['license'] : null;
         $support_benefit = isset($support_context['benefit']) ? $support_context['benefit'] : null;
+		$github_link = class_exists( 'ThemisDB_GitHub_Bridge' )
+			? ThemisDB_GitHub_Bridge::instance()->get_link_for_source( 'themisdb-support-portal', 'support_ticket', $ticket_id )
+			: null;
 
         include THEMISDB_SUPPORT_PLUGIN_DIR . 'templates/admin-ticket-view.php';
     }

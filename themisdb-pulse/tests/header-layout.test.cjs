@@ -16,6 +16,12 @@ test('header remains one row and native menu/search work at every breakpoint', a
             for (const path of ['', '?s=voice']) {
                 const response = await page.goto(new URL(path, baseURL).href);
                 assert.equal(response.status(), 200);
+                if (!path) {
+                    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true,
+                        `Homepage overflows at ${width}px`);
+                    const subtitle = await page.locator('.tv3-blog-grid-section .tv3-docs-grid-subtitle').innerText();
+                    assert.doesNotMatch(subtitle, /Graph Navigation|Mehr erfahren|Suche Abmelden/);
+                }
                 const layout = await page.locator('.site-header').evaluate(header => {
                     const row = header.querySelector('.tv3-header-row');
                     const bounds = row.getBoundingClientRect();

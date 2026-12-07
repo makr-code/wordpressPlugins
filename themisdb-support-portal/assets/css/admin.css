@@ -46,6 +46,27 @@
     margin: 16px 0;
 }
 
+.themisdb-support-github-card p {
+    margin: 0 0 12px;
+}
+
+.themisdb-support-github-pr-form,
+.themisdb-support-github-sync-form {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid #dcdcde;
+}
+
+.themisdb-support-github-pr-form label {
+    display: block;
+    margin-bottom: 4px;
+    font-weight: 600;
+}
+
+.themisdb-support-github-pr-form input {
+    max-width: 100%;
+}
+
 .themisdb-support-filter-form {
     display: flex;
     align-items: center;
@@ -399,4 +420,38 @@
     padding: 8px 12px;
     border-radius: 4px;
     font-size: 13px;
+}
+
+@media screen and (max-width: 782px) {
+    .themisdb-support-admin-filters {
+        clear: both;
+        width: 100%;
+        align-items: stretch;
+        box-sizing: border-box;
+    }
+
+    .themisdb-support-filter-form {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        width: 100%;
+        gap: 8px;
+    }
+
+    .themisdb-support-filter-form select,
+    .themisdb-support-filter-form .button {
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+
+    .themisdb-support-ticket-count-total {
+        margin-left: 0;
+    }
+
+    .themisdb-support-github-card .button,
+    .themisdb-support-github-pr-form input {
+        width: 100%;
+        box-sizing: border-box;
+        white-space: normal;
+    }
 }

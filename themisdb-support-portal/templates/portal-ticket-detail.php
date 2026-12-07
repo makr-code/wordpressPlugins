@@ -52,4 +52,17 @@ if (!defined('ABSPATH')) {
             </div>
         <?php endforeach; ?>
     </div>
+
+	<?php if ( ! in_array( $ticket['status'], array( 'resolved', 'closed' ), true ) ) : ?>
+		<form class="themisdb-support-ticket-reply-form" data-ticket-id="<?php echo esc_attr( (int) $ticket['id'] ); ?>">
+			<label for="themisdb-support-reply-message-<?php echo esc_attr( (int) $ticket['id'] ); ?>">
+				<?php esc_html_e( 'Auf dieses Ticket antworten', 'themisdb-support-portal' ); ?>
+			</label>
+			<textarea id="themisdb-support-reply-message-<?php echo esc_attr( (int) $ticket['id'] ); ?>" name="message" rows="5" maxlength="10000" required></textarea>
+			<button type="submit" class="themisdb-support-btn themisdb-support-btn-primary">
+				<?php esc_html_e( 'Antwort senden', 'themisdb-support-portal' ); ?>
+			</button>
+			<div class="themisdb-support-ticket-reply-messages" aria-live="polite"></div>
+		</form>
+	<?php endif; ?>
 </div>

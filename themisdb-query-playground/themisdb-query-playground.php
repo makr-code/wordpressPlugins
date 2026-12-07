@@ -249,16 +249,12 @@ class ThemisDB_Query_Playground {
             true
         );
         
-        // Theme-first presentation: ThemisDB themes own frontend visuals.
-        $theme_controls_presentation =
-            wp_style_is('themisdb-style', 'enqueued') ||
-            wp_style_is('themisdb-style', 'registered') ||
-            wp_style_is('lis-a-style', 'enqueued') ||
-            wp_style_is('lis-a-style', 'registered');
+        // Plugins own base presentation; themes may override it through scoped CSS.
+
 
         $should_enqueue_plugin_style = apply_filters(
             'themisdb_query_playground_enqueue_frontend_style',
-            ! $theme_controls_presentation
+            true
         );
 
         if ($should_enqueue_plugin_style) {
@@ -419,13 +415,14 @@ class ThemisDB_Query_Playground {
             return;
         }
         
-        // Use wp_unslash instead of stripslashes for WordPress best practices
-        // We don't sanitize the query as it needs to preserve SQL/AQL syntax
-        // The database client should handle injection prevention
-        $query = isset($_POST['query']) ? wp_unslash($_POST['query']) : '';
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Arbitrary query syntax cannot be text-sanitized without changing its meaning.
+        $query = isset($_POST['query']) && is_string($_POST['query'])
+            ? wp_unslash($_POST['query'])
+            : '';
         
-        if (empty($query)) {
-            wp_send_json_error(array('message' => 'Query cannot be empty'));
+        $query = trim($query);
+        if ($query === '' || strlen($query) > 20000) {
+            wp_send_json_error(array('message' => 'Query must contain between 1 and 20000 characters'));
             return;
         }
         
@@ -452,10 +449,10 @@ class ThemisDB_Query_Playground {
                 'execution_time' => round($execution_time, 2),
                 'query' => $query,
             ));
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
+            error_log('ThemisDB Query Playground: ' . $e->getMessage());
             wp_send_json_error(array(
-                'message' => $e->getMessage(),
-                'query' => $query,
+                'message' => 'Query execution failed.',
             ));
         }
     }
@@ -479,16 +476,109 @@ class ThemisDB_Query_Playground {
      * Check if query is a write operation
      */
     private function is_write_query($query) {
-        $write_keywords = array('INSERT', 'UPDATE', 'DELETE', 'DROP', 'CREATE', 'ALTER', 'TRUNCATE');
-        $upper_query = strtoupper(trim($query));
-        
-        foreach ($write_keywords as $keyword) {
-            if (strpos($upper_query, $keyword) === 0) {
+        $query = $this->strip_query_literals_and_comments((string) $query);
+        if (trim($query) === '') {
+            return true;
+        }
+
+        $statements = preg_split('/;/', $query, -1, PREG_SPLIT_NO_EMPTY);
+        if (!is_array($statements) || empty($statements)) {
+            return true;
+        }
+
+        $read_operations = array('SELECT', 'SHOW', 'DESCRIBE', 'DESC', 'MATCH', 'RETURN');
+        $write_keywords = array(
+            'ALTER', 'ATTACH', 'CALL', 'COPY', 'CREATE', 'DELETE', 'DETACH', 'DROP',
+            'EXECUTE', 'GRANT', 'INSERT', 'LOAD', 'MERGE', 'PRAGMA', 'REINDEX',
+            'RENAME', 'REPLACE', 'REVOKE', 'REMOVE', 'SET', 'TRUNCATE', 'UPDATE',
+            'UPSERT', 'VACUUM',
+        );
+
+        foreach ($statements as $statement) {
+            if (!preg_match('/\A\s*([A-Z]+)/i', $statement, $matches)) {
+                return true;
+            }
+
+            $operation = strtoupper($matches[1]);
+            if ($operation === 'EXPLAIN') {
+                if (!preg_match('/\A\s*EXPLAIN(?:\s+\w+)*\s+(SELECT|SHOW|DESCRIBE|DESC|MATCH)\b/i', $statement, $explain_matches)) {
+                    return true;
+                }
+                $operation = strtoupper($explain_matches[1]);
+            }
+
+            if ($operation === 'WITH') {
+                $write_pattern = '/\b(' . implode('|', array_map('preg_quote', $write_keywords)) . ')\b/i';
+                if (preg_match($write_pattern, $statement)) {
+                    return true;
+                }
+                continue;
+            }
+
+            if (!in_array($operation, $read_operations, true)) {
                 return true;
             }
         }
-        
+
         return false;
+    }
+
+    /**
+     * Remove comments and literal contents without changing statement structure.
+     *
+     * @param string $query Raw query.
+     * @return string
+     */
+    private function strip_query_literals_and_comments($query) {
+        $length = strlen($query);
+        $stripped = '';
+
+        for ($offset = 0; $offset < $length; $offset++) {
+            $char = $query[$offset];
+            $next = $offset + 1 < $length ? $query[$offset + 1] : '';
+
+            if ($char === "'" || $char === '"' || $char === '`') {
+                $quote = $char;
+                $stripped .= ' ';
+                for ($offset++; $offset < $length; $offset++) {
+                    if ($query[$offset] === '\\' && $offset + 1 < $length) {
+                        $offset++;
+                        continue;
+                    }
+                    if ($query[$offset] !== $quote) {
+                        continue;
+                    }
+                    if ($offset + 1 < $length && $query[$offset + 1] === $quote) {
+                        $offset++;
+                        continue;
+                    }
+                    break;
+                }
+                continue;
+            }
+
+            if ($char === '-' && $next === '-') {
+                while ($offset < $length && $query[$offset] !== "\n") {
+                    $offset++;
+                }
+                $stripped .= ' ';
+                continue;
+            }
+
+            if ($char === '/' && $next === '*') {
+                $offset += 2;
+                while ($offset + 1 < $length && !($query[$offset] === '*' && $query[$offset + 1] === '/')) {
+                    $offset++;
+                }
+                $offset++;
+                $stripped .= ' ';
+                continue;
+            }
+
+            $stripped .= $char;
+        }
+
+        return $stripped;
     }
     
     /**

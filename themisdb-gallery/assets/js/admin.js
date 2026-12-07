@@ -167,7 +167,7 @@
                 data: {
                     action: 'themisdb_gallery_import_image',
                     nonce: themisdbGalleryAdmin.nonce,
-                    image_data: JSON.stringify(imageData),
+                    result_id: imageData.result_id,
                     post_id: postId
                 },
                 success: function(response) {

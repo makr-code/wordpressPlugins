@@ -36,6 +36,7 @@
             headers: {
                 'Content-Type': 'application/json',
                 'X-WP-Nonce':   cfg.nonce,
+                'X-TDET-Visitor': cfg.visitorToken,
             },
             body:      JSON.stringify({ post_id: postId, event: event }),
             keepalive: true,

@@ -34,6 +34,14 @@ Version: **3.5.0** | Requires WordPress: **7.1+** | PHP: **7.4+**
 - **Breiteres Layout** — Content: 800px, Wide: 1200px
 - **Robuste Sicherheit** — WP-Versionsinfo aus `<head>` entfernt, ABSPATH-Check
 
+## Verantwortungsgrenze Plugin / Theme
+
+Pulse besitzt ausschließlich Layout, Design Tokens, typografische und
+responsive Darstellung. Support-Anmeldung, Portal-Einbettung, Kontakt-Tickets,
+Recovery, Warenkorb- und Lizenzlogik bleiben in ihren Plugins. Header und
+Templates delegieren Login über `[themisdb_support_login_button]` statt ein
+zweites Overlay oder eigene AJAX-Geschäftslogik bereitzustellen.
+
 ---
 
 ## Was ist neu in v3?
@@ -257,9 +265,15 @@ und Support-Wrappers. Diese Variablen werden aus den aktuellen `--tv3-*`-
 Farbwerten abgeleitet. Plugin-CSS wird nicht mehr durch Theme-Erkennung
 unterdrueckt; ohne Pulse gelten die eigenstaendigen Plugin-Defaults.
 
+Der Preisbereich der Hauptseite ergaenzt redaktionelle Pricing-Karten durch
+`[themisdb_product_link]` aus dem Order-Plugin als direkten Lizenzshop-Einstieg.
+Die redaktionellen Demo-/Informationskarten sind keine Katalogangebote.
+
 Der Lizenzeinstieg ist `/products/`. Der Header verwendet
 `[themisdb_cart_button]` fuer das Warenkorbsymbol; Warenkorb und Checkout
 laufen in einem gemeinsamen plugin-eigenen Overlay, nicht auf separaten Seiten.
+Das Theme gleicht den Header-Warenkorb an die Menue-Symbolbuttons an:
+44 x 44 px, dezenter Hintergrund, Rahmen und 10-px-Rundung.
 `/support/` bleibt das Kundenportal. Shortcodes, Overlay-Verhalten und
 die Farbvariablen sind in der
 [Order-Dokumentation](../themisdb-order-request/README.md#wordpress-einbindung-eigener-shop-und-supportportal)
@@ -270,7 +284,11 @@ Pulse bezieht Support-Assets und lokalisierte Meldungen ueber
 `themisdb_support_enqueue_frontend_assets()` direkt vom Plugin, statt seine
 Konfiguration zu duplizieren. Automatische Portal-Einbettungen bleiben beim
 Plugin; der Theme-Content-Filter dient nur noch als Legacy-Fallback. Spezielle
-Support-Seitenvorlagen und das kontextbezogene Login-Overlay bleiben erhalten.
+Support-Seitenvorlagen und der Legacy-Fallback fuer das Login bleiben erhalten.
+Der Header-Anmeldebutton verwendet bei aktivem Support-Plugin
+`[themisdb_support_login_button]`: Das Plugin liefert den gemeinsamen
+Lizenz-Login-Dialog auf allen Seiten. Das historische Theme-Login-Overlay
+wird dann nicht zusaetzlich geladen oder gerendert.
 Der Auftragsdialog im Support-Hub gehoert ebenfalls dem Plugin; Pulse
 aktiviert seinen alten Handler nur ohne die entsprechende Plugin-Kennung.
 

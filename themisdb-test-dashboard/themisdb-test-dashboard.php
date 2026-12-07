@@ -76,11 +76,7 @@ if (class_exists('ThemisDB_Plugin_Updater')) {
  * Enqueue plugin styles and scripts
  */
 function themisdb_test_dashboard_enqueue_assets() {
-    $theme_controls_presentation =
-        wp_style_is('themisdb-style', 'enqueued') ||
-        wp_style_is('themisdb-style', 'registered') ||
-        wp_style_is('lis-a-style', 'enqueued') ||
-        wp_style_is('lis-a-style', 'registered');
+
 
     // Enqueue Chart.js from CDN
     wp_enqueue_script(
@@ -93,7 +89,7 @@ function themisdb_test_dashboard_enqueue_assets() {
     
     $should_enqueue_frontend_style = apply_filters(
         'themisdb_test_dashboard_enqueue_frontend_style',
-        !$theme_controls_presentation
+        true
     );
 
     if ($should_enqueue_frontend_style) {
@@ -177,9 +173,9 @@ add_shortcode('themisdb_test_dashboard', 'themisdb_test_dashboard_shortcode');
 function themisdb_test_dashboard_fetch_data() {
     check_ajax_referer('themisdb_test_dashboard_nonce', 'nonce');
     
-    $view = sanitize_text_field($_POST['view'] ?? 'overview');
-    $period = intval($_POST['period'] ?? 30);
-    $repo = sanitize_text_field($_POST['repo'] ?? get_option('themisdb_test_dashboard_repo', 'makr-code/wordpressPlugins'));
+    $view = sanitize_key(isset($_POST['view']) && is_string($_POST['view']) ? $_POST['view'] : 'overview');
+    $period = max(1, min(365, absint($_POST['period'] ?? 30)));
+    $repo = (string) get_option('themisdb_test_dashboard_repo', 'makr-code/wordpressPlugins');
     
     // Check transient cache
     $cache_key = 'themisdb_test_dashboard_' . md5($view . $period . $repo);

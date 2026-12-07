@@ -35,9 +35,19 @@ $config          = json_decode( file_get_contents( $theme_directory . '/theme.js
 pulse_layout_check( is_array( $config ), 'Theme configuration is valid JSON' );
 pulse_layout_check( in_array( 'content-header', array_column( $config['templateParts'], 'name' ), true ), 'Shared content header is registered for the Site Editor' );
 pulse_layout_check( realpath( get_stylesheet_directory() ) === realpath( $theme_directory ), 'Pulse is the active theme under test' );
+pulse_layout_check( 'copilot' === themisdb_v3_detect_ai_author_brand( 'GitHub Copilot', 'github-copilot' ), 'Known AI coauthors resolve to a supported brand' );
+pulse_layout_check( '' === themisdb_v3_detect_ai_author_brand( 'Human Editor', 'editor' ), 'Human authors do not receive an AI avatar brand' );
 
 foreach ( array( 'header', 'header-frontpage' ) as $slug ) {
     $header_blocks = parse_blocks( file_get_contents( $theme_directory . '/parts/' . $slug . '.html' ) );
+    pulse_layout_check(
+        false !== strpos( file_get_contents( $theme_directory . '/parts/' . $slug . '.html' ), '[themisdb_support_login_button]' ),
+        "$slug delegates login behavior to the Support plugin"
+    );
+    pulse_layout_check(
+        false === strpos( file_get_contents( $theme_directory . '/parts/' . $slug . '.html' ), '#tv3-login-overlay' ),
+        "$slug has no theme-owned login overlay"
+    );
     $groups        = pulse_find_blocks( $header_blocks, 'core/group' );
     $rows          = array_values( array_filter( $groups, function ( $block ) {
         return isset( $block['attrs']['className'] ) && 'tv3-header-row' === $block['attrs']['className'];

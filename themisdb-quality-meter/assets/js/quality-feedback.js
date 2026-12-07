@@ -5,7 +5,7 @@
  *   [data-aqm='…']   – Plugin (aqm/v1)
  *   [data-qf='…']    – Theme-Legacy (themisdb/v1) – rückwärtskompatibel
  *
- * Slider-Anzahl ist beliebig skalierbar: jedes .tv3-qm-slider[data-key] Element
+ * Slider-Anzahl ist beliebig skalierbar: jedes .aqm-slider[data-key] Element
  * wird automatisch erkannt – kein Hardcoding der Kriterien im JS.
  */
 ( function () {
@@ -15,17 +15,17 @@
 
     /** Zeigt einen kurzen Toast; bevorzugt im Widget, sonst am Body. */
     function showToast( widget, msg ) {
-        var toast = widget.querySelector( '.tv3-qm-toast, .aqm-toast' );
+        var toast = widget.querySelector( '.aqm-toast, .aqm-toast' );
         if ( ! toast ) {
             toast = document.createElement( 'div' );
-            toast.className = 'tv3-qm-toast aqm-toast';
+            toast.className = 'aqm-toast';
             document.body.appendChild( toast );
         }
         toast.textContent = msg;
-        toast.classList.add( 'tv3-qm-toast--visible' );
+        toast.classList.add( 'aqm-toast--visible' );
         clearTimeout( toast._aqmTimer );
         toast._aqmTimer = setTimeout( function () {
-            toast.classList.remove( 'tv3-qm-toast--visible' );
+            toast.classList.remove( 'aqm-toast--visible' );
         }, 2200 );
     }
 
@@ -42,8 +42,8 @@
      */
     function updateBar( row, aiVal, userVal, hasUserFb ) {
         var combined = hasUserFb ? Math.round( aiVal * 0.6 + userVal * 0.4 ) : aiVal;
-        var bar      = row.querySelector( '.tv3-qm-bar' );
-        var valSpan  = row.querySelector( '.tv3-qm-val' );
+        var bar      = row.querySelector( '.aqm-bar' );
+        var valSpan  = row.querySelector( '.aqm-val' );
         if ( bar ) {
             bar.style.width      = combined + '%';
             bar.style.background = hslColor( combined );
@@ -61,7 +61,7 @@
             method:  'POST',
             headers: {
                 'Content-Type': 'application/json',
-                'X-WP-Nonce':   config.nonce,
+                'X-AQM-Nonce':  config.nonce,
             },
             body: body,
         } )
@@ -79,14 +79,14 @@
     // ── Reset ────────────────────────────────────────────────────────────────
 
     function resetFeedback( widget, config ) {
-        var sliders = widget.querySelectorAll( '.tv3-qm-slider' );
+        var sliders = widget.querySelectorAll( '.aqm-slider' );
 
         // Slider auf KI-Wert zurücksetzen
         sliders.forEach( function ( slider ) {
             var aiVal   = parseInt( slider.getAttribute( 'data-ai' ), 10 );
             slider.value = aiVal;
             slider.removeAttribute( 'data-active' );
-            var row = slider.closest( '.tv3-qm-row, .aqm-row' );
+            var row = slider.closest( '.aqm-row, .aqm-row' );
             if ( row ) {
                 updateBar( row, aiVal, aiVal, false );
             }
@@ -104,9 +104,9 @@
 
         saveFeedback( config, payload, function () {
             // Legacy-Theme: Feedback-Hinweis zurücksetzen
-            var note = widget.querySelector( '.tv3-qm-feedback-note' );
+            var note = widget.querySelector( '.aqm-feedback-note' );
             if ( note ) {
-                note.className = 'tv3-qm-feedback-note';
+                note.className = 'aqm-feedback-note';
                 note.innerHTML = 'Schieberegler: Ihre Bewertung';
             }
             showToast( widget, 'Bewertung zurückgesetzt.' );
@@ -127,13 +127,13 @@
         var debounceTimer = null;
 
         // ── Slider-Events ──────────────────────────────────────────────────
-        widget.querySelectorAll( '.tv3-qm-slider' ).forEach( function ( slider ) {
+        widget.querySelectorAll( '.aqm-slider' ).forEach( function ( slider ) {
             var aiVal = parseInt( slider.getAttribute( 'data-ai' ), 10 );
 
             // Live-Preview während des Ziehens
             slider.addEventListener( 'input', function () {
                 var userVal = parseInt( slider.value, 10 );
-                var row     = slider.closest( '.tv3-qm-row, .aqm-row' );
+                var row     = slider.closest( '.aqm-row, .aqm-row' );
                 if ( row ) {
                     updateBar( row, aiVal, userVal, true );
                 }
@@ -145,7 +145,7 @@
                 clearTimeout( debounceTimer );
                 debounceTimer = setTimeout( function () {
                     var payload = {};
-                    widget.querySelectorAll( '.tv3-qm-slider' ).forEach( function ( s ) {
+                    widget.querySelectorAll( '.aqm-slider' ).forEach( function ( s ) {
                         var key = s.getAttribute( 'data-key' );
                         if ( key ) {
                             payload[ key ] = parseInt( s.value, 10 );
@@ -154,12 +154,12 @@
 
                     saveFeedback( config, payload, function () {
                         // Legacy-Theme: Feedback-Hinweis aktualisieren
-                        var note = widget.querySelector( '.tv3-qm-feedback-note' );
+                        var note = widget.querySelector( '.aqm-feedback-note' );
                         if ( note ) {
-                            note.className = 'tv3-qm-feedback-note tv3-qm-feedback-active';
+                            note.className = 'aqm-feedback-note aqm-feedback-active';
                             note.innerHTML = 'Ihre Bewertung ist eingeflossen '
-                                + '<button class="tv3-qm-reset aqm-reset" type="button" aria-label="Bewertung zurücksetzen">↺</button>';
-                            var innerBtn = note.querySelector( '.tv3-qm-reset' );
+                                + '<button class="aqm-reset" type="button" aria-label="Bewertung zurücksetzen">↺</button>';
+                            var innerBtn = note.querySelector( '.aqm-reset' );
                             if ( innerBtn ) {
                                 innerBtn.addEventListener( 'click', function () {
                                     resetFeedback( widget, config );
@@ -173,7 +173,7 @@
         } );
 
         // ── Reset-Button ────────────────────────────────────────────────────
-        widget.querySelectorAll( '.tv3-qm-reset, .aqm-reset' ).forEach( function ( btn ) {
+        widget.querySelectorAll( '.aqm-reset, .aqm-reset' ).forEach( function ( btn ) {
             btn.addEventListener( 'click', function () {
                 resetFeedback( widget, config );
             } );
@@ -184,7 +184,7 @@
 
     function boot() {
         // Plugin-Wrapper (data-aqm) + Theme-Legacy (data-qf)
-        document.querySelectorAll( '[data-aqm], .tv3-quality-meta[data-qf]' )
+        document.querySelectorAll( '[data-aqm], .aqm-widget[data-qf]' )
             .forEach( initWidget );
     }
 

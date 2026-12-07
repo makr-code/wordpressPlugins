@@ -178,6 +178,23 @@ class ThemisDB_Order_Support_Ticket_Manager {
     }
 
     public static function create_github_issue_for_ticket($ticket_id, $force = false) {
+		if ( class_exists( 'ThemisDB_GitHub_Bridge' ) ) {
+			$result = ThemisDB_GitHub_Bridge::instance()->create_order_support_issue( intval( $ticket_id ) );
+			if ( is_wp_error( $result ) ) {
+				return array(
+					'success' => false,
+					'message' => $result->get_error_message(),
+				);
+			}
+
+			return array(
+				'success'      => true,
+				'issue_number' => intval( $result['issue_number'] ?? 0 ),
+				'issue_url'    => (string) ( $result['issue_url'] ?? '' ),
+				'message'      => __( 'GitHub-Issue erfolgreich erstellt oder verknuepft.', 'themisdb-order-request' ),
+			);
+		}
+
         global $wpdb;
 
         $table = self::get_table_name();
@@ -302,6 +319,21 @@ class ThemisDB_Order_Support_Ticket_Manager {
     }
 
     public static function refresh_github_issue_status($ticket_id) {
+		if ( class_exists( 'ThemisDB_GitHub_Bridge' ) ) {
+			$result = ThemisDB_GitHub_Bridge::instance()->sync_order_ticket( intval( $ticket_id ) );
+			if ( is_wp_error( $result ) ) {
+				return array(
+					'success' => false,
+					'message' => $result->get_error_message(),
+				);
+			}
+			return array(
+				'success' => true,
+				'state'   => (string) ( $result['pr_state'] ?? '' ),
+				'message' => __( 'GitHub-Aktivitaet wurde mit dem Ticket synchronisiert.', 'themisdb-order-request' ),
+			);
+		}
+
         global $wpdb;
 
         $table = self::get_table_name();
@@ -410,6 +442,37 @@ class ThemisDB_Order_Support_Ticket_Manager {
     }
 
     public static function refresh_github_issue_statuses_batch($args = array()) {
+		if ( class_exists( 'ThemisDB_GitHub_Bridge' ) ) {
+			$bridge  = ThemisDB_GitHub_Bridge::instance();
+			$tickets = self::get_tickets(
+				array(
+					'status' => '',
+					'limit'  => max( 1, min( 200, intval( $args['limit'] ?? 25 ) ) ),
+					'offset' => 0,
+				)
+			);
+			$result  = array(
+				'processed' => 0,
+				'updated'   => 0,
+				'failed'    => 0,
+				'skipped'   => 0,
+			);
+			foreach ( $tickets as $ticket ) {
+				$sync = $bridge->sync_order_ticket( intval( $ticket['id'] ) );
+				++$result['processed'];
+				if ( is_wp_error( $sync ) ) {
+					if ( $sync->get_error_code() === 'link_not_found' ) {
+						++$result['skipped'];
+					} else {
+						++$result['failed'];
+					}
+				} else {
+					++$result['updated'];
+				}
+			}
+			return $result;
+		}
+
         global $wpdb;
 
         $defaults = array(

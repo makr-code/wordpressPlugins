@@ -33,6 +33,7 @@ class AQM_Shortcode {
     // -------------------------------------------------------------------------
 
     public static function render( array $atts = array() ): string {
+        AQM_Rest::ensure_visitor_cookie();
         $post_id = get_the_ID();
         if ( ! $post_id ) {
             return '';
@@ -81,14 +82,14 @@ class AQM_Shortcode {
             $label   = esc_html( $meta['label'] ?? $key );
 
             $row = sprintf(
-                '<div class="tv3-qm-row aqm-row" data-criterion="%1$s">
-  <span class="tv3-qm-label">%2$s<span class="tv3-qm-ai-hint"> · %3$d</span></span>
-  <span class="tv3-qm-bars">
-    <span class="tv3-qm-bar-wrap"><span class="tv3-qm-bar" style="width:%3$d%%"></span></span>
-    <input type="range" class="tv3-qm-slider" min="0" max="100"
+                '<div class="aqm-row" data-criterion="%1$s">
+  <span class="aqm-label">%2$s<span class="aqm-ai-hint"> · %3$d</span></span>
+  <span class="aqm-bars">
+    <span class="aqm-bar-wrap"><span class="aqm-bar" style="width:%3$d%%"></span></span>
+    <input type="range" class="aqm-slider" min="0" max="100"
            value="%3$d" data-ai="%4$d" data-key="%1$s">
   </span>
-  <span class="tv3-qm-val">%3$d</span>
+  <span class="aqm-val">%3$d</span>
 </div>',
                 esc_attr( $key ),
                 $label,
@@ -111,14 +112,14 @@ class AQM_Shortcode {
 
         // Summary-Block.
         $summary_html = $summary
-            ? sprintf( '<p class="tv3-qm-summary aqm-summary">%s</p>', $summary )
+            ? sprintf( '<p class="aqm-summary">%s</p>', $summary )
             : '';
 
         $feedback_hint = sprintf(
             /* translators: %d = Anzahl Stimmen */
             _n(
-                '<span class="tv3-qm-feedback-info aqm-feedback-info">%d Leserstimme einfließen.</span>',
-                '<span class="tv3-qm-feedback-info aqm-feedback-info">%d Leserstimmen einfließen.</span>',
+                '<span class="aqm-feedback-info">%d Leserstimme einfließen.</span>',
+                '<span class="aqm-feedback-info">%d Leserstimmen einfließen.</span>',
                 $uf_count,
                 'aqm'
             ),
@@ -126,12 +127,12 @@ class AQM_Shortcode {
         );
 
         $html = sprintf(
-            '<div class="tv3-quality-meta aqm-widget" data-aqm=\'%1$s\'>
-  <h4 class="tv3-qm-title aqm-title">%2$s</h4>
+            '<div class="aqm-widget" data-aqm=\'%1$s\'>
+  <h4 class="aqm-title">%2$s</h4>
   %3$s%4$s%5$s
-  <div class="tv3-qm-reset-wrap aqm-reset-wrap">
-    <button class="tv3-qm-reset aqm-reset" type="button">%6$s</button>
-    <span class="tv3-qm-toast aqm-toast"></span>
+  <div class="aqm-reset-wrap">
+    <button class="aqm-reset" type="button">%6$s</button>
+    <span class="aqm-toast"></span>
   </div>
 </div>',
             esc_attr( $config ),

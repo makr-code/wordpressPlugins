@@ -19,18 +19,19 @@ if (!defined('ABSPATH')) {
  */
 class ThemisDB_Support_Database {
 
-    const DB_VERSION = '1.1.0';
+    const DB_VERSION = '1.3.0';
 
     /**
      * Called on plugins_loaded – runs a schema upgrade if needed.
      */
-    public static function init() {
-        $installed_version = get_option('themisdb_support_db_version', '0');
-        if (version_compare($installed_version, self::DB_VERSION, '<')) {
-            self::create_tables();
-            update_option('themisdb_support_db_version', self::DB_VERSION);
-        }
-    }
+	public static function init() {
+		$installed_version = get_option( 'themisdb_support_db_version', '0' );
+		if ( version_compare( $installed_version, self::DB_VERSION, '<' ) ) {
+			if ( self::create_tables() ) {
+				update_option( 'themisdb_support_db_version', self::DB_VERSION );
+			}
+		}
+	}
 
     /**
      * Create or update the support portal database tables.
@@ -86,9 +87,12 @@ class ThemisDB_Support_Database {
             author_email varchar(255) NOT NULL DEFAULT '',
             message longtext NOT NULL,
             is_admin_reply tinyint(1) NOT NULL DEFAULT 0,
+            is_internal tinyint(1) NOT NULL DEFAULT 0,
+            external_ref varchar(191) DEFAULT NULL,
             created_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
             PRIMARY KEY  (id),
-            KEY ticket_id (ticket_id)
+            KEY ticket_id (ticket_id),
+            UNIQUE KEY ticket_external_ref (ticket_id, external_ref)
         ) $charset_collate;";
 
         $sql .= "\nCREATE TABLE $table_customer_accounts (
@@ -115,6 +119,7 @@ class ThemisDB_Support_Database {
         $sql .= "\nCREATE TABLE $table_customer_sessions (
             id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
             customer_account_id bigint(20) unsigned NOT NULL,
+            license_id bigint(20) unsigned DEFAULT NULL,
             session_token_hash char(64) NOT NULL,
             session_nonce char(64) NOT NULL,
             expires_at datetime NOT NULL,
@@ -163,8 +168,37 @@ class ThemisDB_Support_Database {
             KEY sent_at (sent_at)
         ) $charset_collate;";
 
-        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
-        dbDelta($sql);
+		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+		dbDelta( $sql );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed plugin-owned schema migration.
+		$columns    = (array) $wpdb->get_col( "SHOW COLUMNS FROM `$table_messages`" );
+		$migrations = array(
+			'is_internal'  => 'tinyint(1) NOT NULL DEFAULT 0',
+			'external_ref' => 'varchar(191) DEFAULT NULL',
+		);
+		foreach ( $migrations as $column => $definition ) {
+			if ( in_array( $column, $columns, true ) ) {
+				continue;
+			}
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Allowlisted migration column definitions.
+			$result = $wpdb->query( "ALTER TABLE `$table_messages` ADD COLUMN `$column` $definition" );
+			if ( false === $result ) {
+				return false;
+			}
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed plugin-owned schema inspection.
+		$indexes = (array) $wpdb->get_col( "SHOW INDEX FROM `$table_messages` WHERE Key_name = 'ticket_external_ref'" );
+		if ( empty( $indexes ) ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed unique index migration.
+			$result = $wpdb->query( "ALTER TABLE `$table_messages` ADD UNIQUE KEY ticket_external_ref (ticket_id, external_ref)" );
+			if ( false === $result ) {
+				return false;
+			}
+		}
+
+		return true;
     }
 
     /**

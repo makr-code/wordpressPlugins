@@ -347,6 +347,25 @@
     color: #2271b1;
 }
 
+.themisdb-template-grid {
+    display: grid;
+    grid-template-columns: minmax(260px, 1fr) minmax(520px, 3fr);
+    gap: 20px;
+    align-items: start;
+}
+
+.themisdb-template-list-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.themisdb-bulk-action-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 12px 0;
+}
+
 .themisdb-module-tile--ok {
     border-left-color: #2a7f62;
 }
@@ -371,4 +390,46 @@
 
 .themisdb-module-tile--alert .themisdb-module-count {
     color: #b32d2e;
+}
+
+@media screen and (max-width: 782px) {
+    .themisdb-template-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
+    }
+
+    .themisdb-template-grid > .card,
+    .themisdb-template-grid .form-table,
+    .themisdb-template-grid .regular-text,
+    .themisdb-template-grid .large-text {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
+    }
+
+    .nav-tab-wrapper {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        max-width: 100%;
+        border-bottom: 0;
+    }
+
+    .nav-tab-wrapper .nav-tab {
+        float: none;
+        margin: 0;
+    }
+
+    .themisdb-bulk-action-bar {
+        flex-wrap: wrap;
+        align-items: stretch;
+        width: 100%;
+    }
+
+    .themisdb-bulk-action-bar select,
+    .themisdb-bulk-action-bar .button {
+        max-width: 100%;
+        white-space: normal;
+    }
 }

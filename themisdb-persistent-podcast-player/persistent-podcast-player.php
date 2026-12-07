@@ -1168,15 +1168,15 @@ JS;
      * Enqueue assets
      */
     public function enqueue_assets() {
-        $theme_controls_presentation =
-            wp_style_is('themisdb-style', 'enqueued') ||
-            wp_style_is('themisdb-style', 'registered') ||
-            wp_style_is('lis-a-style', 'enqueued') ||
-            wp_style_is('lis-a-style', 'registered');
+
+        $style_file = PPP_PLUGIN_DIR . 'assets/css/player.css';
+        $script_file = PPP_PLUGIN_DIR . 'assets/js/player.js';
+        $style_version = file_exists($style_file) ? (string) filemtime($style_file) : PPP_VERSION;
+        $script_version = file_exists($script_file) ? (string) filemtime($script_file) : PPP_VERSION;
 
         $should_enqueue_frontend_style = apply_filters(
             'themisdb_persistent_podcast_player_enqueue_frontend_style',
-            !$theme_controls_presentation
+            true
         );
 
         if ($should_enqueue_frontend_style) {
@@ -1184,7 +1184,7 @@ JS;
                 'ppp-player-style',
                 PPP_PLUGIN_URL . 'assets/css/player.css',
                 array(),
-                PPP_VERSION
+                $style_version
             );
         }
         
@@ -1193,7 +1193,7 @@ JS;
             'ppp-player-script',
             PPP_PLUGIN_URL . 'assets/js/player.js',
             array('jquery'),
-            PPP_VERSION,
+            $script_version,
             true
         );
         

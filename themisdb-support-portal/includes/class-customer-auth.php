@@ -6,84 +6,114 @@ if (!defined('ABSPATH')) {
 
 class ThemisDB_Support_Customer_Auth {
 
-    public static function authenticate_with_license_file($file_content) {
-        $data = json_decode((string) $file_content, true);
+	public static function authenticate_with_license_file( $file_content ) {
+		$data = json_decode( (string) $file_content, true );
 
-        if (!$data || !isset($data['license_key'])) {
-            return array(
-                'success' => false,
-                'error' => __('Ungültiges Lizenzdatei-Format', 'themisdb-support-portal'),
-            );
-        }
+		if ( ! is_array( $data ) || ! isset( $data['license_key'] ) || ! is_string( $data['license_key'] ) ) {
+			return array(
+				'success' => false,
+				'error'   => __( 'Ungültiges Lizenzdatei-Format', 'themisdb-support-portal' ),
+			);
+		}
 
-        if (!self::validate_license_key_format((string) $data['license_key'])) {
-            return array(
-                'success' => false,
-                'error' => __('Ungültiger Lizenzschlüssel', 'themisdb-support-portal'),
-            );
-        }
+		if ( ! self::validate_license_key_format( (string) $data['license_key'] ) ) {
+			return array(
+				'success' => false,
+				'error'   => __( 'Ungültiger Lizenzschlüssel', 'themisdb-support-portal' ),
+			);
+		}
 
-        if (!empty($data['expiry_date'])) {
-            $expiry = strtotime((string) $data['expiry_date']);
-            if ($expiry !== false && $expiry < time()) {
-                return array(
-                    'success' => false,
-                    'error' => __('Lizenz ist abgelaufen', 'themisdb-support-portal'),
-                );
-            }
-        }
+		$license = self::verify_license_signature( $data );
+		if ( ! $license ) {
+			return array(
+				'success' => false,
+				'error'   => __( 'Lizenzsignatur ist ungültig', 'themisdb-support-portal' ),
+			);
+		}
 
-        if (empty($data['signature']) || !self::verify_license_signature($data)) {
-            return array(
-                'success' => false,
-                'error' => __('Lizenzsignatur ist ungültig', 'themisdb-support-portal'),
-            );
-        }
+		$customer       = self::valid_license_customer( (int) $license['id'] );
+		$customer_email = isset( $data['customer_email'] ) && is_string( $data['customer_email'] )
+			? sanitize_email( $data['customer_email'] )
+			: '';
+		if ( ! $customer || ! $customer_email || 0 !== strcasecmp( $customer_email, $customer['customer_email'] ) ) {
+			return array(
+				'success' => false,
+				'error'   => __( 'Lizenz oder Kundenzuordnung ist ungültig', 'themisdb-support-portal' ),
+			);
+		}
 
-        $customer_email = isset($data['customer_email']) ? sanitize_email((string) $data['customer_email']) : '';
-        if (empty($customer_email)) {
-            return array(
-                'success' => false,
-                'error' => __('Keine Kunden-E-Mail in der Lizenzdatei gefunden', 'themisdb-support-portal'),
-            );
-        }
+		$payload = array(
+			'customer_email'    => $customer['customer_email'],
+			'customer_name'     => $customer['customer_name'],
+			'customer_company'  => $customer['customer_company'],
+			'support_tier'      => $customer['product_edition'],
+			'primary_license_id' => (int) $license['id'],
+		);
 
-        $payload = array(
-            'customer_email' => $customer_email,
-            'customer_name' => isset($data['customer_name']) ? sanitize_text_field((string) $data['customer_name']) : '',
-            'customer_company' => isset($data['customer_company']) ? sanitize_text_field((string) $data['customer_company']) : '',
-            'support_tier' => isset($data['product_edition']) ? sanitize_text_field((string) $data['product_edition']) : '',
-            'primary_license_id' => isset($data['license_id']) ? absint($data['license_id']) : null,
-        );
+		$account = ThemisDB_Support_Customer_Account_Repository::create_or_update_from_license( $payload );
+		if ( ! $account || 'active' !== $account['account_status'] ) {
+			return array(
+				'success' => false,
+				'error'   => __( 'Kundenkonto konnte nicht angelegt werden', 'themisdb-support-portal' ),
+			);
+		}
 
-        $account = ThemisDB_Support_Customer_Account_Repository::create_or_update_from_license($payload);
-        if (!$account) {
-            return array(
-                'success' => false,
-                'error' => __('Kundenkonto konnte nicht angelegt werden', 'themisdb-support-portal'),
-            );
-        }
+		$session = ThemisDB_Support_Customer_Session_Manager::create_session( (int) $account['id'], (int) $license['id'] );
+		if ( ! $session ) {
+			return array(
+				'success' => false,
+				'error'   => __( 'Kundensitzung konnte nicht erstellt werden', 'themisdb-support-portal' ),
+			);
+		}
 
-        $session = ThemisDB_Support_Customer_Session_Manager::create_session((int) $account['id']);
-        if (!$session) {
-            return array(
-                'success' => false,
-                'error' => __('Kundensitzung konnte nicht erstellt werden', 'themisdb-support-portal'),
-            );
-        }
+		ThemisDB_Support_Customer_Account_Repository::touch_last_login( (int) $account['id'] );
 
-        ThemisDB_Support_Customer_Account_Repository::touch_last_login((int) $account['id']);
-
-        return array(
-            'success' => true,
-            'customer_account_id' => (int) $account['id'],
-            'session_id' => (int) $session['id'],
-        );
-    }
+		return array(
+			'success'             => true,
+			'customer_account_id' => (int) $account['id'],
+			'session_id'          => (int) $session['id'],
+		);
+	}
 
     public static function logout_customer() {
         return ThemisDB_Support_Customer_Session_Manager::destroy_session();
     }
+
+	/**
+	 * Resolve an active license and its customer exclusively from stored order data.
+	 *
+	 * @param int $license_id License row primary key.
+	 * @return array|null Active license and customer data.
+	 */
+	public static function valid_license_customer( $license_id ) {
+		global $wpdb;
+
+		$license_id = absint( $license_id );
+		if ( ! $license_id ) {
+			return null;
+		}
+		$licenses = $wpdb->prefix . 'themisdb_licenses';
+		$orders   = $wpdb->prefix . 'themisdb_orders';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$row = $wpdb->get_row(
+			$wpdb->prepare(
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed internal table names.
+				"SELECT l.id, l.license_key, l.license_status, l.expiry_date, l.product_edition, o.customer_email, o.customer_name, o.customer_company FROM `$licenses` l INNER JOIN `$orders` o ON o.id = l.order_id WHERE l.id = %d LIMIT 1",
+				$license_id
+			),
+			ARRAY_A
+		);
+		if ( ! $row || 'active' !== $row['license_status'] || empty( $row['customer_email'] ) ) {
+			return null;
+		}
+		if ( ! empty( $row['expiry_date'] ) ) {
+			$expiry = strtotime( (string) $row['expiry_date'] );
+			if ( false === $expiry || $expiry < time() ) {
+				return null;
+			}
+		}
+		return $row;
+	}
 
     private static function validate_license_key_format($license_key) {
         if (!is_string($license_key) || strpos($license_key, 'THEMIS-') !== 0) {
@@ -106,7 +136,7 @@ class ThemisDB_Support_Customer_Auth {
     private static function verify_license_signature(array $license_data) {
         global $wpdb;
 
-        if (empty($license_data['license_key']) || empty($license_data['signature'])) {
+		if ( empty( $license_data['license_key'] ) || empty( $license_data['signature'] ) || ! is_string( $license_data['signature'] ) ) {
             return false;
         }
 
@@ -129,6 +159,6 @@ class ThemisDB_Support_Customer_Auth {
         $data_to_sign = $license['license_key'] . $license['product_edition'] . $license['customer_id'] . $license['created_at'];
         $expected = hash_hmac('sha256', $data_to_sign, wp_salt('auth'));
 
-        return hash_equals($expected, (string) $license_data['signature']);
+        return hash_equals($expected, $license_data['signature']) ? $license : false;
     }
 }

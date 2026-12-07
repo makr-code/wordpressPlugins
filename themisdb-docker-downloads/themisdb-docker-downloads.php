@@ -148,16 +148,12 @@ function themisdb_docker_downloads_enqueue_scripts() {
         return;
     }
 
-    // Theme-first presentation: ThemisDB themes own frontend visuals.
-    $theme_controls_presentation =
-        wp_style_is('themisdb-style', 'enqueued') ||
-        wp_style_is('themisdb-style', 'registered') ||
-        wp_style_is('lis-a-style', 'enqueued') ||
-        wp_style_is('lis-a-style', 'registered');
+    // Plugins own base presentation; themes may override it through scoped CSS.
+
 
     $should_enqueue_plugin_style = apply_filters(
         'themisdb_docker_downloads_enqueue_frontend_style',
-        ! $theme_controls_presentation
+        true
     );
     
     if ($should_enqueue_plugin_style) {

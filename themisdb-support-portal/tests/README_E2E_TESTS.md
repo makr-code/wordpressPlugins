@@ -9,6 +9,7 @@ E-Mail-Versand oder externe Requests:
 
 ```powershell
 & C:\xampp\php\php.exe .\themisdb-support-portal\tests\integration-test.php C:\xampp\htdocs\wordpress\wp-load.php
+& C:\xampp\php\php.exe .\themisdb-support-portal\tests\recovery.test.php
 node --test .\themisdb-support-portal\tests\browser.test.cjs
 ```
 
@@ -23,6 +24,13 @@ abgefangenen, synthetischen Hub ohne Theme: verschachtelte Tabs, Tastatur,
 Sprunglinks, Auftragsdialog, Dateilesefehler, CSS-Isolation und mobile Breiten.
 AJAX der synthetischen Seiten wird abgefangen, nicht an WordPress gesendet.
 Die Tests brauchen das bereits im Repository verwendete Playwright.
+Die Recovery-Suite verwendet ausschliesslich synthetische Bestellungen,
+Lizenzdateien, Mail-, Options- und Datenbank-Doubles. Sie prueft Tokenablauf,
+Einmalverbrauch, Nonce, Drosselung, Speicher-/Mailfehler und zwischenzeitlich
+veraenderte Berechtigungen. Der Browser prueft Passwortreset-Link,
+Recovery-Formular und Fehlerantworten mit abgefangenem AJAX sowie die
+echte Bestaetigungs-/Downloadausgabe mit synthetischen Daten. Kein echter
+Passwortreset, Lizenzversand oder Zahlungsvorgang wird ausgeloest.
 Abweichende Pfade sind ueber `PHP_BINARY`, `WORDPRESS_BOOTSTRAP` und
 `WORDPRESS_URL` konfigurierbar.
 

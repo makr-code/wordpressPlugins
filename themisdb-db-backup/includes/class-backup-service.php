@@ -313,6 +313,7 @@ class ThemisDB_DB_Backup_Service {
         fwrite($fh, "-- ThemisDB DB Backup\n");
         fwrite($fh, '-- Created at UTC: ' . gmdate('c') . "\n");
         fwrite($fh, "SET NAMES utf8mb4;\n");
+        fwrite($fh, "SET SESSION sql_mode = 'NO_ENGINE_SUBSTITUTION,NO_AUTO_VALUE_ON_ZERO';\n");
         fwrite($fh, "SET FOREIGN_KEY_CHECKS=0;\n\n");
 
         foreach ($tables as $table) {

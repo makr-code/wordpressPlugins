@@ -261,10 +261,47 @@ class ThemisDB_Order_Admin {
         );
     }
     
-    /**
-     * Register settings
-     */
+	/**
+	 * Ensure the general License API key differs from the administrative secret.
+	 *
+	 * @param mixed $value Submitted API key.
+	 * @return string
+	 */
+	public function sanitize_license_api_key( $value ) {
+		$value        = sanitize_text_field( (string) $value );
+		$admin_secret = (string) get_option( 'themisdb_license_admin_secret', '' );
+		if ( '' !== $value && '' !== $admin_secret && hash_equals( $value, $admin_secret ) ) {
+			add_settings_error( 'themisdb_order_settings', 'license_api_key_equal', __( 'License API Key und Admin Secret muessen unterschiedlich sein.', 'themisdb-order-request' ) );
+			return '';
+		}
+		return $value;
+	}
+
+	/**
+	 * Ensure the administrative License API secret differs from the general key.
+	 *
+	 * @param mixed $value Submitted admin secret.
+	 * @return string
+	 */
+	public function sanitize_license_admin_secret( $value ) {
+		$value   = sanitize_text_field( (string) $value );
+		$api_key = (string) get_option( 'themisdb_license_api_key', '' );
+		if ( '' !== $value && '' !== $api_key && hash_equals( $value, $api_key ) ) {
+			add_settings_error( 'themisdb_order_settings', 'license_admin_secret_equal', __( 'Admin Secret und License API Key muessen unterschiedlich sein.', 'themisdb-order-request' ) );
+			return '';
+		}
+		return $value;
+	}
+
+	/**
+	 * Register settings.
+	 */
     public function register_settings() {
+        register_setting('themisdb_order_settings', 'themisdb_payment_providers', array(
+            'type' => 'array',
+            'sanitize_callback' => array('ThemisDB_Payment_Providers', 'sanitize_settings'),
+            'show_in_rest' => false,
+        ));
         register_setting('themisdb_order_settings', 'themisdb_order_epserver_url');
         register_setting('themisdb_order_settings', 'themisdb_order_epserver_api_key');
         register_setting('themisdb_order_settings', 'themisdb_order_email_from');
@@ -275,8 +312,24 @@ class ThemisDB_Order_Admin {
         register_setting('themisdb_order_settings', 'themisdb_order_legal_privacy_url');
         register_setting('themisdb_order_settings', 'themisdb_order_legal_withdrawal_url');
         register_setting('themisdb_order_settings', 'themisdb_order_legal_version');
-        register_setting('themisdb_order_settings', 'themisdb_license_api_key');
-        register_setting('themisdb_order_settings', 'themisdb_license_admin_secret');
+		register_setting(
+			'themisdb_order_settings',
+			'themisdb_license_api_key',
+			array(
+				'type'              => 'string',
+				'sanitize_callback' => array( $this, 'sanitize_license_api_key' ),
+				'show_in_rest'      => false,
+			)
+		);
+		register_setting(
+			'themisdb_order_settings',
+			'themisdb_license_admin_secret',
+			array(
+				'type'              => 'string',
+				'sanitize_callback' => array( $this, 'sanitize_license_admin_secret' ),
+				'show_in_rest'      => false,
+			)
+		);
         register_setting('themisdb_order_settings', 'themisdb_license_renewal_reminder_days');
         register_setting('themisdb_order_settings', 'themisdb_license_default_term_days');
         register_setting('themisdb_order_settings', 'themisdb_license_allow_auto_renewal');
@@ -284,11 +337,6 @@ class ThemisDB_Order_Admin {
         register_setting('themisdb_order_settings', 'themisdb_affiliate_cookie_days');
         register_setting('themisdb_order_settings', 'themisdb_b2b_default_invoice_due_days');
         register_setting('themisdb_order_settings', 'themisdb_reporting_marketing_spend_json');
-        register_setting('themisdb_order_settings', 'themisdb_support_github_enabled');
-        register_setting('themisdb_order_settings', 'themisdb_support_github_token');
-        register_setting('themisdb_order_settings', 'themisdb_support_github_repository');
-        register_setting('themisdb_order_settings', 'themisdb_support_github_labels');
-        register_setting('themisdb_order_settings', 'themisdb_support_github_manual_refresh_cooldown');
         register_setting('themisdb_order_settings', 'themisdb_order_page_url', array(
             'sanitize_callback' => array($this, 'sanitize_order_page_reference'),
         ));
@@ -622,7 +670,8 @@ document.addEventListener("DOMContentLoaded", function() {
         tab.addEventListener("click", function(e) {
             e.preventDefault();
             var paneId = this.getAttribute("data-pane");
-            var container = this.closest(".themisdb-detail-tabs").nextElementSibling;
+            var tabList = this.closest(".themisdb-detail-tabs");
+            var container = tabList ? tabList.nextElementSibling : null;
             
             if (!container) return;
 
@@ -645,8 +694,8 @@ document.addEventListener("DOMContentLoaded", function() {
         });
 
         // Activate first tab by default
-        if (this.parentElement.querySelector(".themisdb-detail-tab.active") === null) {
-            var firstTab = this.parentElement.querySelector(".themisdb-detail-tab");
+        if (tab.parentElement.querySelector(".themisdb-detail-tab.active") === null) {
+            var firstTab = tab.parentElement.querySelector(".themisdb-detail-tab");
             if (firstTab) {
                 firstTab.click();
             }
@@ -917,6 +966,9 @@ document.addEventListener("DOMContentLoaded", function() {
             'sepa' => __('SEPA', 'themisdb-order-request'),
             'credit_card' => __('Kreditkarte', 'themisdb-order-request'),
             'paypal' => __('PayPal', 'themisdb-order-request'),
+            'stripe' => __('Stripe', 'themisdb-order-request'),
+            'wero' => __('Wero', 'themisdb-order-request'),
+            'sparkasse' => __('Sparkasse / S-Händlerservice', 'themisdb-order-request'),
         );
 
         $method = sanitize_key((string) $method);
@@ -6949,7 +7001,7 @@ document.addEventListener("DOMContentLoaded", function() {
      */
     private function render_bulk_action_bar($field_name, $actions, $button_label) {
         ?>
-        <div style="display:flex; gap:8px; align-items:center; margin:12px 0;">
+        <div class="themisdb-bulk-action-bar">
             <select name="<?php echo esc_attr($field_name); ?>">
                 <option value=""><?php esc_html_e('Workflow wählen', 'themisdb-order-request'); ?></option>
                 <?php foreach ($actions as $value => $label): ?>
@@ -8214,6 +8266,7 @@ document.addEventListener("DOMContentLoaded", function() {
                 <!-- Integration Tab -->
                 <?php $this->render_detail_tab_pane('integration', ($active_tab === 'integration')); ?>
                 <section id="settings-integration">
+                    <?php ThemisDB_Payment_Providers::render_settings(); ?>
                     <h2><?php esc_html_e('epServer Integration', 'themisdb-order-request'); ?></h2>
                     <?php
                     $order_page_id = $this->resolve_page_id_from_option('themisdb_order_page_url');
@@ -8416,7 +8469,7 @@ document.addEventListener("DOMContentLoaded", function() {
                             <input type="password" id="themisdb_license_admin_secret" name="themisdb_license_admin_secret"
                                    value="<?php echo esc_attr(get_option('themisdb_license_admin_secret')); ?>"
                                    class="regular-text" autocomplete="new-password" />
-                            <p class="description"><?php echo wp_kses( __('Additional secret required for admin endpoints (renew, revoke). Sent as <code>X-ThemisDB-Admin-Secret</code> header.', 'themisdb-order-request'), array( 'code' => array() ) ); ?></p>
+                            <p class="description"><?php echo wp_kses( __('Mandatory separate secret for administrative endpoints (renew, revoke, cancel). Sent as <code>X-ThemisDB-Admin-Secret</code>. Admin requests fail closed while this value is empty.', 'themisdb-order-request'), array( 'code' => array() ) ); ?></p>
                         </td>
                     </tr>
                     <tr>
@@ -8482,48 +8535,14 @@ document.addEventListener("DOMContentLoaded", function() {
                         </td>
                     </tr>
                     <tr>
-                        <th><label for="themisdb_support_github_enabled"><?php esc_html_e('Support Ticket -> GitHub Sync', 'themisdb-order-request'); ?></label></th>
+                        <th><?php esc_html_e('GitHub-Integration', 'themisdb-order-request'); ?></th>
                         <td>
-                            <label>
-                                <input type="checkbox" id="themisdb_support_github_enabled" name="themisdb_support_github_enabled" value="1" <?php checked(get_option('themisdb_support_github_enabled', '0'), '1'); ?> />
-                                <?php esc_html_e('Bei Bedarf GitHub-Issues aus Support-Tickets erzeugen.', 'themisdb-order-request'); ?>
-                            </label>
-                        </td>
-                    </tr>
-                    <tr>
-                        <th><label for="themisdb_support_github_repository"><?php esc_html_e('GitHub Repository', 'themisdb-order-request'); ?></label></th>
-                        <td>
-                            <input type="text" id="themisdb_support_github_repository" name="themisdb_support_github_repository"
-                                   value="<?php echo esc_attr(get_option('themisdb_support_github_repository', '')); ?>"
-                                   class="regular-text" placeholder="owner/repo" />
-                            <p class="description"><?php esc_html_e('Format: owner/repo. Beispiel: makr-code/wordpressPlugins', 'themisdb-order-request'); ?></p>
-                        </td>
-                    </tr>
-                    <tr>
-                        <th><label for="themisdb_support_github_token"><?php esc_html_e('GitHub Token', 'themisdb-order-request'); ?></label></th>
-                        <td>
-                            <input type="password" id="themisdb_support_github_token" name="themisdb_support_github_token"
-                                   value="<?php echo esc_attr(get_option('themisdb_support_github_token', '')); ?>"
-                                   class="regular-text" autocomplete="new-password" />
-                            <p class="description"><?php esc_html_e('Empfohlen: Fine-grained PAT mit Permission Issues: Read and write.', 'themisdb-order-request'); ?></p>
-                        </td>
-                    </tr>
-                    <tr>
-                        <th><label for="themisdb_support_github_labels"><?php esc_html_e('Standard Labels', 'themisdb-order-request'); ?></label></th>
-                        <td>
-                            <input type="text" id="themisdb_support_github_labels" name="themisdb_support_github_labels"
-                                   value="<?php echo esc_attr(get_option('themisdb_support_github_labels', 'support,themisdb')); ?>"
-                                   class="regular-text" />
-                            <p class="description"><?php esc_html_e('Kommagetrennte Labels, z.B. support,themisdb,customer', 'themisdb-order-request'); ?></p>
-                        </td>
-                    </tr>
-                    <tr>
-                        <th><label for="themisdb_support_github_manual_refresh_cooldown"><?php esc_html_e('Manueller Refresh Cooldown (Sekunden)', 'themisdb-order-request'); ?></label></th>
-                        <td>
-                            <input type="number" id="themisdb_support_github_manual_refresh_cooldown" name="themisdb_support_github_manual_refresh_cooldown"
-                                   value="<?php echo esc_attr(get_option('themisdb_support_github_manual_refresh_cooldown', '30')); ?>"
-                                   min="5" max="300" step="1" class="small-text" />
-                            <p class="description"><?php esc_html_e('Sperrzeit zwischen zwei manuellen "Auto-Refresh jetzt ausfuehren" Klicks.', 'themisdb-order-request'); ?></p>
+                            <p><?php esc_html_e('Ticket-, Issue-, PR- und Rueckkanal-Konfiguration wird zentral in der GitHub Bridge verwaltet.', 'themisdb-order-request'); ?></p>
+                            <?php if ( class_exists( 'ThemisDB_GitHub_Bridge' ) ) : ?>
+                                <a href="<?php echo esc_url(admin_url('options-general.php?page=themisdb-github-bridge')); ?>" class="button">
+                                    <?php esc_html_e('GitHub Bridge oeffnen', 'themisdb-order-request'); ?>
+                                </a>
+                            <?php endif; ?>
                         </td>
                     </tr>
                     <tr>
@@ -8646,9 +8665,10 @@ document.addEventListener("DOMContentLoaded", function() {
                 <p><?php esc_html_e('Vorlagen steuern die PDF-Erzeugung fuer Rechnung, AGB, Rueckruf und Zahlungsaufforderung. Platzhalter im Format {{variable_name}}.', 'themisdb-order-request'); ?></p>
             </div>
 
-            <div style="display:grid;grid-template-columns:minmax(260px,1fr) minmax(520px,3fr);gap:20px;align-items:start;">
+            <div class="themisdb-template-grid">
                 <div class="card" style="max-width:none;">
                     <h2><?php esc_html_e('Vorlagenliste', 'themisdb-order-request'); ?></h2>
+                    <div class="themisdb-template-list-scroll">
                     <table class="widefat striped">
                         <thead>
                             <tr>
@@ -8672,6 +8692,7 @@ document.addEventListener("DOMContentLoaded", function() {
                             <?php endforeach; ?>
                         </tbody>
                     </table>
+                    </div>
                 </div>
 
                 <div class="card" style="max-width:none;">

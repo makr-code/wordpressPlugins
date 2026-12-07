@@ -108,6 +108,7 @@ den eigenen Checkout, die Admin-Zahlungsverarbeitung und den epServer-Statusabgl
 & C:\xampp\php\php.exe .\themisdb-order-request\tests\payment.test.php
 & C:\xampp\php\php.exe .\themisdb-order-request\tests\order-items.test.php
 & C:\xampp\php\php.exe .\themisdb-order-request\tests\checkout.test.php
+& C:\xampp\php\php.exe .\themisdb-order-request\tests\cart.test.php
 ```
 
 Diese Tests fuehren die echten Manager-/Checkoutmethoden mit synthetischen
@@ -115,16 +116,82 @@ In-Memory-Doubles aus. Sie laden WordPress nicht, versenden keine E-Mails und
 kontaktieren weder Zahlungsanbieter noch epServer. Geprueft werden auch
 Lizenz- und Merchandise-Bestellungen fuer alle drei Zahlungsmethoden.
 
+Der native Checkout prueft die Speicherung von Zahlungsmethode,
+Rechtsdaten, Vertrag, Zahlung und Lizenz, bevor Abschlussmails und das
+Erfolgsereignis ausgeloest werden. Bei Fehlern bleibt die Sessionzuordnung
+erhalten. Die Zahlungsmethode wird in der Zahlung gespeichert, nicht in
+einem zusaetzlichen Bestellfeld; bei einem offenen Wiederholungsversuch
+zeigt die Zusammenfassung die vorhandene Methode an. Ein erneuter Versuch
+verwendet eine vorhandene Zahlung nur bei
+passendem Betrag (Centvergleich), Waehrung, Methode, Vertrag und offenem
+Status. Abweichende oder mehrere Zahlungen verlangen einen manuellen Abgleich.
+Mailfehler nach erfolgreicher Speicherung werden als solche angezeigt;
+die Bestellung soll deswegen nicht erneut abgesendet werden.
+
+Warenkorb-Aenderungen speichern Auswahl und Gesamtbetrag in einem
+geprueften Order-Update; Fehler der anschliessenden Positionssynchronisierung
+werden ebenfalls weitergegeben. Entfernen/Leeren zeigen Fehler an, statt
+einen erfolgreichen UI-Zustand vorzutäuschen. Beim Leeren werden nur
+Entwuerfe geloescht. Bereits `pending` gespeicherte Auftraege werden lediglich
+aus der Session geloest, damit Teilverarbeitungen mit Vertrag oder Zahlung
+nicht durch den Warenkorb geloescht werden.
+
+Auch diese Checkout-/Positionsschritte sind keine gemeinsame Transaktion:
+Teilweise gespeicherte Vertraege, Positionen oder Zahlungen werden nicht
+automatisch zurueckgerollt. Ein fehlgeschlagener Positionsabgleich kann einen
+manuellen Abgleich erfordern. Die Tests sichern die sichtbare Fehlermeldung
+und gezielte Wiederholungen, nicht Exactly-once unter parallelen Sessions.
+
 Zahlungsverifizierung, Bestellstatus, Lizenzaktivierung und Mailversand sind
 keine gemeinsame Transaktion. Ist die Zahlung gespeichert, aber die weitere
 Verarbeitung fehlgeschlagen, bleibt sie `verified`; Logs und Adminfehler
 verlangen einen manuellen Abgleich. Ein erneuter Callback repariert diese
 Folgen nicht automatisch. Echte parallele Datenbankprozesse, Supportrechte
 und externe Provider wurden mit diesen Doubles nicht Ende-zu-Ende getestet.
+Der separate [isolierte Kundenweg](../tests/e2e/README.md) prueft inzwischen
+die interne Bestaetigung, Lizenzanmeldung und Ticketerstellung mit echter
+Testdatenbank; produktiver Mailversand und externe Provider bleiben ungeprueft.
 Die historische WooCommerce-Bruecke ist kein aktiver Integrationspfad
 (siehe unten); der eigene Shop benoetigt WooCommerce nicht.
 
 ### WordPress-Einbindung: eigener Shop und Supportportal
+
+#### Zahlungsanbieter: technische Vorbereitung
+
+Unter **Order-Einstellungen > Integration > Zahlungsanbieter vorbereiten**
+werden Stripe, PayPal und S-Haendlerservice/Worldline vorbereitet.
+Kreditkarte ist Worldline zugeordnet, nicht automatisch Stripe.
+Sparkasse ist dabei die Bezeichnung des Haendlerdienstes, keine eigenstaendige
+Zahlungsart. Wero wird separat angezeigt; eine Anbieter-/Vertragsfreigabe
+ist noch zu bestaetigen und wird nicht aus der Worldline-Zuordnung abgeleitet.
+
+Die Konfiguration speichert ausschliesslich Haendler-/Account-ID und den
+Namen einer Umgebungsvariable mit Praefix `THEMISDB_PAYMENT_`.
+Keine Passwoerter, API-Schluessel oder Token in diese Felder eintragen.
+Die Referenz wird derzeit weder aufgeloest noch fuer Requests verwendet.
+Live-Modus ist nicht freischaltbar; die Vorbereitung bleibt Sandbox.
+
+Es gibt noch keine Provideradapter, Callback-/Webhook-Endpunkte oder
+externen Zahlungsaufrufe. `ThemisDB_Payment_Providers::start_payment()`
+liefert ausdruecklich `WP_Error`, auch bei vollstaendiger Konfiguration.
+Kreditkarte, Sparkasse und Wero bleiben im Checkout deaktiviert und werden
+auch serverseitig abgelehnt. Die bisherigen Stripe-/PayPal-Auswahlen bleiben
+als ausdruecklich beschrifteter Zahlungswunsch erhalten, erzeugen aber nur
+ausstehende interne Zahlungen, keine Provider-Session oder Abbuchung.
+
+Fuer die spaetere Umsetzung sind je Anbieter zuerst das konkrete API-Produkt,
+Sandbox-Vertrag und freigeschaltete Zahlungsarten festzulegen. Danach:
+gehosteter Checkout (keine Kartendaten in WordPress), stabile Idempotenzschluessel,
+gespeicherte Provider-Transaktionsreferenzen, authentifizierte/signierte
+Callbacks mit Replay-Schutz sowie Abgleich von Bestellung, Betrag und Waehrung.
+Eine Browser-Rueckleitung darf niemals eine Zahlung verifizieren; ausschliesslich
+gepruefte Providerbelege duerfen den bestehenden Verifizierungspfad aufrufen.
+Diese Anforderungen sind noch kein implementierter Adaptervertrag.
+
+```powershell
+& C:\xampp\php\php.exe .\themisdb-order-request\tests\payment-providers.test.php
+& C:\xampp\php\php.exe .\themisdb-order-request\tests\payment-providers-wp.test.php C:\xampp\htdocs\wordpress\wp-load.php
+```
 
 WooCommerce ist ausschliesslich Ideengeber. Es ist weder Voraussetzung noch
 vorgesehener Integrationspartner. Das Order-Plugin laedt und initialisiert die
@@ -147,6 +214,13 @@ Schulungen gehoeren nicht zu diesem Produktkonfigurator.
 |-------|-----------|----------|
 | `/products/` | `[themisdb_product_detail]` | Lizenzkonfigurator und Produktuebergabe an das Overlay |
 | `/support/` | `[themisdb_support_hub]` | Kundenportal inkl. Order-/Vertragsbereichen |
+
+`[themisdb_product_link]` liefert einen Link zum Lizenzkonfigurator unter
+Beruecksichtigung von `themisdb_product_page_url`. Pulse zeigt ihn im
+Preisbereich der Hauptseite zusaetzlich zu redaktionellen Pricing-Karten.
+Diese Karten bleiben Informationsinhalte und werden nicht als echte
+Katalogpreise ausgegeben. Produktlinks im Warenkorb-Frame wechseln in das
+Hauptfenster; auch „Edition aendern“ fuehrt zur Produktauswahl, nicht zur Kasse.
 
 `[themisdb_cart_button]` liefert ein zugreifbar beschriftetes Warenkorbsymbol.
 Pulse bindet es im Header ein; andere Themes koennen denselben Shortcode
@@ -218,6 +292,7 @@ Plugins enthalten keine Abhaengigkeit von Pulse-Variablen.
 node --test .\themisdb-order-request\tests\presentation.test.cjs
 node --test .\themisdb-order-request\tests\overlay.test.cjs
 & C:\xampp\php\php.exe .\themisdb-order-request\tests\overlay.test.php
+& C:\xampp\php\php.exe .\themisdb-order-request\tests\cart-selection.test.php
 ```
 
 Die Browserpruefung testet Plugin-Defaults ohne Theme, die Begrenzung generischer
@@ -226,6 +301,9 @@ bei 1440, 390 und 320 Pixeln. Sie legt keine Seiten an und bestellt nichts.
 Die Overlay-Browserpruefung oeffnet den echten leeren Warenkorb; explizite
 Produktauswahlen werden im Test abgefangen, um keine echten Entwuerfe
 anzulegen. Isolierte PHP-Doubles pruefen Frame-Routing und Lizenzgrenzen.
+Weitere Browserfixtures testen Kundendatenspeicherung und die dauerhaft
+sichtbare Abschlussmeldung mit abgefangenen AJAX-Antworten. Auch diese
+Pruefung erzeugt keine Bestellung, Zahlung oder E-Mail.
 
 ### Historische WooCommerce-Bruecke: isolierte Regression
 

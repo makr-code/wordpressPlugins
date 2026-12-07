@@ -18,13 +18,14 @@ class ThemisDB_Support_Customer_Session_Manager {
         return $wpdb->prefix . 'themisdb_customer_sessions';
     }
 
-    public static function create_session($customer_account_id) {
-        global $wpdb;
+	public static function create_session( $customer_account_id, $license_id ) {
+		global $wpdb;
 
-        $customer_account_id = absint($customer_account_id);
-        if ($customer_account_id <= 0) {
-            return false;
-        }
+		$customer_account_id = absint( $customer_account_id );
+		$license_id          = absint( $license_id );
+		if ( $customer_account_id <= 0 || $license_id <= 0 ) {
+			return false;
+		}
 
         $token = wp_generate_password(64, false, false);
         $nonce = wp_generate_password(64, false, false);
@@ -35,7 +36,8 @@ class ThemisDB_Support_Customer_Session_Manager {
         $inserted = $wpdb->insert(
             self::table_name(),
             array(
-                'customer_account_id' => $customer_account_id,
+				'customer_account_id' => $customer_account_id,
+				'license_id'          => $license_id,
                 'session_token_hash' => $token_hash,
                 'session_nonce' => $nonce,
                 'expires_at' => $expires_at,
@@ -44,7 +46,7 @@ class ThemisDB_Support_Customer_Session_Manager {
                 'user_agent' => self::get_user_agent(),
                 'created_at' => $now,
             ),
-            array('%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s')
+            array('%d', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s')
         );
 
         if (false === $inserted) {
@@ -55,7 +57,8 @@ class ThemisDB_Support_Customer_Session_Manager {
 
         return array(
             'id' => (int) $wpdb->insert_id,
-            'customer_account_id' => $customer_account_id,
+			'customer_account_id' => $customer_account_id,
+			'license_id'          => $license_id,
             'token' => $token,
             'nonce' => $nonce,
             'expires_at' => $expires_at,
@@ -88,7 +91,7 @@ class ThemisDB_Support_Customer_Session_Manager {
             ARRAY_A
         );
 
-        if (!$session) {
+        if (!$session || empty($session['license_id'])) {
             return null;
         }
 

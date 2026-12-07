@@ -725,27 +725,88 @@ class ThemisDB_SupportPortal_Ticket_Manager {
         return $message_id;
     }
 
-    /**
-     * Retrieve all messages for a ticket, ordered chronologically.
-     *
-     * @param int $ticket_id
-     * @return array
-     */
-    public static function get_messages($ticket_id) {
+		/**
+		 * Add an integration/system message without customer notification.
+		 *
+		 * @param int         $ticket_id   Ticket ID.
+		 * @param string      $message     HTML-safe integration message.
+		 * @param string|null $external_ref Unique GitHub event reference.
+		 * @return int|false
+		 */
+		public static function add_integration_message( $ticket_id, $message, $external_ref = null ) {
+			global $wpdb;
+
+			$external_ref = null === $external_ref ? null : sanitize_text_field( $external_ref );
+			$table        = $wpdb->prefix . 'themisdb_support_messages';
+			if ( null !== $external_ref ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Deduplication query uses a fixed plugin table.
+				$existing_id = $wpdb->get_var(
+					$wpdb->prepare(
+						// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed plugin-owned table name.
+						"SELECT id FROM `$table` WHERE ticket_id = %d AND external_ref = %s LIMIT 1",
+						intval( $ticket_id ),
+						$external_ref
+					)
+				);
+				if ( $existing_id ) {
+					return 0;
+				}
+			}
+
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Insert belongs to the ticket message domain.
+			$result = $wpdb->insert(
+				$table,
+				array(
+					'ticket_id'      => intval( $ticket_id ),
+					'author_name'    => self::SYSTEM_AUTHOR_NAME,
+					'author_email'   => self::SYSTEM_AUTHOR_EMAIL,
+					'message'        => wp_kses_post( $message ),
+					'is_admin_reply' => 1,
+					'is_internal'    => 1,
+					'external_ref'   => $external_ref,
+				)
+			);
+			if ( ! $result && null !== $external_ref ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Retry race is resolved against the unique external reference.
+				$existing_id = $wpdb->get_var(
+					$wpdb->prepare(
+						// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed plugin-owned table name.
+						"SELECT id FROM `$table` WHERE ticket_id = %d AND external_ref = %s LIMIT 1",
+						intval( $ticket_id ),
+						$external_ref
+					)
+				);
+				return $existing_id ? 0 : false;
+			}
+
+			return $result ? intval( $wpdb->insert_id ) : false;
+		}
+
+		/**
+		 * Retrieve all messages for a ticket, ordered chronologically.
+		 *
+		 * @param int  $ticket_id        Ticket ID.
+		 * @param bool $include_internal Whether internal integration messages are requested.
+		 * @return array
+		 */
+        public static function get_messages( $ticket_id, $include_internal = true ) {
         global $wpdb;
 
-        $table = $wpdb->prefix . 'themisdb_support_messages';
+        $table           = $wpdb->prefix . 'themisdb_support_messages';
+        $internal_filter = $include_internal ? '' : ' AND is_internal = 0';
 
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed table with a prepared ticket ID and allowlisted visibility clause.
         $results = $wpdb->get_results(
             $wpdb->prepare(
-                "SELECT * FROM `$table` WHERE ticket_id = %d ORDER BY created_at ASC",
+                // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed plugin-owned table and allowlisted internal filter.
+                "SELECT * FROM `$table` WHERE ticket_id = %d $internal_filter ORDER BY created_at ASC",
                 $ticket_id
             ),
             ARRAY_A
         );
 
         return $results ?: array();
-    }
+        }
 
     /**
      * Detect whether a message row is a system history entry.

@@ -26,7 +26,94 @@ Ein einzelner `[themisdb_support_hub]`-Block verbindet dort Support,
 Bestellungen und Vertraege, soweit die zugehoerigen Pluginmodule verfuegbar sind.
 Bereits eingebettete Portale nicht doppeln. Der Hub verwendet bei aktivem
 Checkoutmodul denselben Warenkorbdialog statt eines zweiten Bestelloverlays.
+Pulse rendert den Seiteninhalt; wenn auf `/support/` kein Support-Shortcode
+enthalten ist, fuegt das Plugin den Hub automatisch hinzu. Auf anderen
+konfigurierten Supportseiten bleibt der bisherige Portal-Fallback erhalten.
+Ein im Site Editor gespeichertes Template muss ebenfalls einen Post-Content-Block
+enthalten oder den gewuenschten Plugin-Shortcode selbst ausgeben.
 Separate Warenkorb- und Bestellseiten sind nicht erforderlich.
+Pulse erkennt ausserdem die fruehere gespeicherte Support-Ganzseitenhuelle:
+Header und Footer werden nur bei der Ausgabe entfernt und der einzelne alte
+Portalblock wird zum Hub. Benutzerinhalte bleiben gespeichert; eine bereits
+im Seiteninhalt vorhandene Support-Blogsektion wird nicht nochmals ausgegeben.
+
+### Anmelden im Header
+
+`[themisdb_support_login_button]` liefert den Anmeldebutton und das zugehoerige
+Plugin-Overlay. Pulse verwendet diesen Button fuer seine Header-Anmeldung
+auf allen Seiten, nicht nur auf `/support/`. Bei angemeldeten WordPress-
+Benutzern wird stattdessen der Abmeldelink ausgegeben.
+
+Das Overlay verwendet dasselbe Formular und dieselbe Lizenzdatei-Pruefung
+wie `[themisdb_support_login]`. Ein bereits auf der Seite vorhandenes
+Anmeldeformular wird fuer die Dauer des Dialogs dorthin verschoben und beim
+Schliessen wiederhergestellt; Formular-IDs, Dateiauswahl und Handler werden
+nicht dupliziert. Escape, Backdrop und Schliessen geben den Fokus an den
+ausloesenden Button zurueck. Das Theme liefert nur die Farbpalette; Formular,
+Dialog, Basis-CSS und Bedienung gehoeren dem Support-Plugin.
+
+### Zugang wiederherstellen
+
+Im gemeinsamen Anmeldeformular stehen **Passwort vergessen?** und
+**Lizenzdatei verloren?** zur Verfuegung, auch im Header-Overlay.
+Der Passwortlink verwendet den nativen WordPress-Reset einschliesslich
+seiner bestehenden E-Mail-/Tokenpruefung und fuehrt danach nach `/support/`.
+Er gilt nur fuer WordPress-Konten. Reine Kunden-Sessions mit Lizenzdatei
+haben kein WordPress-Passwort, das hier zurueckgesetzt werden koennte.
+
+Zur Lizenzwiederherstellung werden Bestellnummer und die bereits hinterlegte
+Kunden-E-Mail benoetigt. Das Order-Plugin muss verfuegbar sein.
+Nur Datenbankbestellungen im Status `confirmed`/`active` mit aktiver,
+nicht abgelaufener Lizenz und gespeicherter Lizenzdatei kommen infrage.
+Der Link wird ausschliesslich an die gespeicherte Adresse geschickt:
+keine freie Empfaengerwahl, keine neue Lizenz, keine Statusaenderung und
+keine automatische Anmeldung oder Kontouebernahme.
+
+Ein zufaelliger 256-Bit-Link gilt 30 Minuten. Gespeichert wird nur sein Hash
+mit der Zuordnung zu Bestellung, Lizenz und Empfaengeradresse. Ein GET
+zeigt lediglich eine Bestaetigungsseite ohne externe Assets; erst der
+nonce-gepruefte POST verbraucht den Link per atomarem Datenbankvergleich
+und startet den Download. Status, Ablauf und Adresse werden erneut geprueft.
+Ein Mail-Linkscanner verbraucht den Link durch blosses Oeffnen nicht.
+Ausgelaufene Datensaetze werden per WP-Cron geloescht; die Ablaufpruefung
+gilt auch bei verspaeteter Cron-Ausfuehrung. Der Downloadstart ist einmalig,
+keine Garantie fuer einen abgeschlossenen Dateitransfer; bei Abbruch einen
+neuen Link anfordern.
+
+Das Anfrageformular gibt fuer unbekannte oder unpassende Bestellungen
+dieselbe bedingte Rueckmeldung aus wie fuer gueltige Anfragen. Mail- und
+Speicherfehler werden ohne E-Mail/Token im PHP-Fehlerlog protokolliert.
+Pro E-Mail und Quell-IP gelten jeweils maximal fuenf Anfragen pro Stunde.
+Diese Transient-basierte Drosselung ist kein verteilter atomarer
+Missbrauchsschutz; fuer oeffentlichen Betrieb zusaetzlich Rate-Limits
+am Webserver/Proxy vorsehen. Es werden keine Forwarded-IP-Header vertraut.
+Recovery-URLs und Formulardaten duerfen nicht in Analytics-/Proxylogs
+uebernommen werden; produktiv HTTPS verwenden. Der Link ist ein
+vertraulicher Zugriffsnachweis.
+
+Ein funktionierender WordPress-Mailtransport (ggf. SMTP) ist Voraussetzung.
+Die Annahme durch `wp_mail()` beweist keine Zustellung; Spamordner pruefen
+und fehlende Zustellung ueber den Support klaeren. Bei Verdacht auf Diebstahl
+oder Weitergabe der Lizenzdatei genuegt eine Kopie nicht: Sperrung und
+Neuausstellung muessen separat manuell geprueft werden.
+
+**Ohne Zugriff auf E-Mail oder Bestellnummer:** Der Kontaktlink fuehrt zur
+manuellen Supportpruefung (anpassbar mit
+`themisdb_support_recovery_contact_url`). Mitarbeiter gleichen Bestell-/
+Rechnungsnachweise und hinterlegte Kundendaten ueber bestehende Kanaele ab.
+Keine Adressaenderung und keinen Lizenzversand allein aufgrund einer
+oeffentlichen Anfrage freigeben; Entscheidung nachvollziehbar dokumentieren.
+Keine Passwoerter oder vollstaendigen Lizenzdateien im Kontaktformular
+anfordern. Dies ist ein manueller Vorgang, kein automatisierter Identitaetscheck.
+
+```powershell
+& C:\xampp\php\php.exe .\themisdb-support-portal\tests\recovery.test.php
+node --test .\themisdb-support-portal\tests\browser.test.cjs
+```
+
+Die PHP-Tests verwenden Options-/Mail-/Datenbank-Doubles; Browseranfragen
+zur Wiederherstellung werden abgefangen. Es werden keine echten
+Wiederherstellungs-E-Mails oder Passwortresets versendet.
 
 Layout, Login und Interaktion gehoeren dem Plugin. Das Theme passt die
 Palette ueber `--themisdb-ui-primary`, `--themisdb-ui-primary-hover`,

@@ -25,31 +25,36 @@ if (!defined('ABSPATH')) {
  *       Renders only the license file login form.
  */
 class ThemisDB_Support_Shortcodes {
+    private $login_overlay_requested = false;
 
     public function __construct() {
         add_shortcode('themisdb_support_portal', array($this, 'portal_shortcode'));
         add_shortcode('themisdb_support_login',  array($this, 'login_shortcode'));
+        add_shortcode('themisdb_support_login_button', array($this, 'login_button_shortcode'));
+        add_action('wp_footer', array($this, 'render_login_overlay'), 30);
         add_shortcode('themisdb_support_hub',     array($this, 'hub_shortcode'));
 
         // AJAX handler for new ticket submission
-        add_action('wp_ajax_themisdb_support_new_ticket',        array($this, 'handle_new_ticket'));
-        add_action('wp_ajax_nopriv_themisdb_support_new_ticket', array($this, 'handle_new_ticket_denied'));
+        add_action('wp_ajax_themisdb_support_new_ticket', array($this, 'handle_new_ticket'));
+		add_action( 'wp_ajax_nopriv_themisdb_support_new_ticket', array( $this, 'handle_new_ticket' ) );
 
         // AJAX handler for fetching a single ticket detail
         add_action('wp_ajax_themisdb_support_get_ticket', array($this, 'handle_get_ticket'));
+		add_action( 'wp_ajax_nopriv_themisdb_support_get_ticket', array( $this, 'handle_get_ticket' ) );
+		add_action( 'wp_ajax_themisdb_support_ticket_reply', array( $this, 'handle_ticket_reply' ) );
+		add_action( 'wp_ajax_nopriv_themisdb_support_ticket_reply', array( $this, 'handle_ticket_reply' ) );
 
         // AJAX handlers for contract lifecycle self-service
-        add_action('wp_ajax_themisdb_lifecycle_request',     array($this, 'handle_lifecycle_request'));
-        add_action('wp_ajax_themisdb_lifecycle_list',        array($this, 'handle_lifecycle_list'));
+        add_action('wp_ajax_themisdb_lifecycle_request', array($this, 'handle_lifecycle_request'));
+		add_action( 'wp_ajax_nopriv_themisdb_lifecycle_request', array( $this, 'handle_lifecycle_request' ) );
+        add_action('wp_ajax_themisdb_lifecycle_list', array($this, 'handle_lifecycle_list'));
+		add_action( 'wp_ajax_nopriv_themisdb_lifecycle_list', array( $this, 'handle_lifecycle_list' ) );
 
         // Standalone lifecycle portal shortcode
         add_shortcode('themisdb_lifecycle_portal', array($this, 'lifecycle_portal_shortcode'));
 
         // Unified customer cockpit (ARCHITECTUR.md §8.5)
         add_shortcode('themisdb_cockpit', array($this, 'cockpit_shortcode'));
-
-        add_filter('themisdb_v3_hero_context_links', array($this, 'filter_hub_context_links'), 10, 2);
-        add_filter('themisdb_v3_support_splitbutton_items', array($this, 'filter_support_splitbutton_items'), 10, 1);
     }
 
     /**
@@ -247,7 +252,20 @@ class ThemisDB_Support_Shortcodes {
             return false;
         }
 
-        return has_shortcode( (string) $post->post_content, 'themisdb_support_hub' );
+        $content = (string) $post->post_content;
+        $is_hub = has_shortcode( $content, 'themisdb_support_hub' );
+        if ( ! $is_hub && shortcode_exists( 'themisdb_support_hub' ) ) {
+            $explicit_tags = array( 'themisdb_support_portal', 'themisdb_support_login', 'themisdb_support_login_button', 'themisdb_lifecycle_portal', 'themisdb_cockpit' );
+            $is_hub = themisdb_support_should_render_frontend_ui( $post );
+            foreach ( $explicit_tags as $tag ) {
+                if ( has_shortcode( $content, $tag ) ) {
+                    $is_hub = false;
+                    break;
+                }
+            }
+        }
+
+        return (bool) apply_filters( 'themisdb_support_hub_page_context', $is_hub, $post );
     }
 
     // -------------------------------------------------------------------------
@@ -302,10 +320,37 @@ class ThemisDB_Support_Shortcodes {
     }
 
     /**
-     * Standalone login-form shortcode (useful to embed on a custom login page).
+     * Shared login trigger for headers and other plugin entry points.
      *
      * @return string
      */
+    public function login_button_shortcode($atts = array()) {
+        themisdb_support_enqueue_frontend_assets();
+        if (is_user_logged_in()) {
+            return '<a class="themisdb-support-login-button wp-block-button__link wp-element-button themisdb-support-btn themisdb-support-btn-primary" href="' .
+                esc_url(wp_logout_url(home_url('/'))) . '">' . esc_html__('Abmelden', 'themisdb-support-portal') . '</a>';
+        }
+        $this->login_overlay_requested = true;
+        return '<button type="button" class="themisdb-support-login-button wp-block-button__link wp-element-button themisdb-support-btn themisdb-support-btn-primary" data-themisdb-support-login-open aria-haspopup="dialog" aria-controls="themisdb-support-login-dialog">' .
+            esc_html__('Anmelden', 'themisdb-support-portal') . '</button>';
+    }
+
+    public function render_login_overlay() {
+        if (!$this->login_overlay_requested) {
+            return;
+        }
+        ?>
+        <dialog id="themisdb-support-login-dialog" class="themisdb-support-login-dialog" aria-labelledby="themisdb-support-login-title">
+            <div class="themisdb-support-login-dialog-header">
+                <h2 id="themisdb-support-login-title"><?php esc_html_e('Support-Anmeldung', 'themisdb-support-portal'); ?></h2>
+                <button type="button" data-themisdb-support-login-close aria-label="<?php esc_attr_e('Schliessen', 'themisdb-support-portal'); ?>">&times;</button>
+            </div>
+            <div data-themisdb-support-login-content></div>
+            <template data-themisdb-support-login-template><?php echo $this->login_shortcode(array()); ?></template>
+        </dialog>
+        <?php
+    }
+
     public function login_shortcode($atts) {
         list($atts, $payload) = $this->prepare_shortcode_context('themisdb_support_login', $atts, array());
         $payload = array_merge($payload, array(
@@ -405,16 +450,15 @@ class ThemisDB_Support_Shortcodes {
         ?>
         <div class="themisdb-support-hub-wrap">
             <div class="themisdb-support-hub-breadcrumbs">
-                <div class="wp-block-group alignfull tv3-breadcrumbs-shell" data-tv3-breadcrumbs-shell="true">
-                    <div class="tv3-breadcrumbs-inner" data-tv3-breadcrumbs-inner="true">
-                        <?php if (shortcode_exists('themisdb_v3_breadcrumbs')) { echo do_shortcode('[themisdb_v3_breadcrumbs]'); } ?>
-                        <?php if (shortcode_exists('themisdb_v3_hero_context_nav')) { echo do_shortcode('[themisdb_v3_hero_context_nav limit="8"]'); } ?>
-                    </div>
-                </div>
+                <nav class="themisdb-support-breadcrumbs" aria-label="<?php echo esc_attr__('Brotkrumennavigation', 'themisdb-support-portal'); ?>">
+                    <a href="<?php echo esc_url(home_url('/')); ?>"><?php esc_html_e('Startseite', 'themisdb-support-portal'); ?></a>
+                    <span aria-hidden="true">/</span>
+                    <span aria-current="page"><?php esc_html_e('Support', 'themisdb-support-portal'); ?></span>
+                </nav>
             </div>
 
-            <article class="tv3-feature-tabs themisdb-support-hub-tabs" data-themisdb-dashboard-tabs>
-                <div class="themisdb-support-hub-tabs__toolbar tv3-card-toolbar-row">
+            <article class="themisdb-support-tabs themisdb-support-hub-tabs" data-themisdb-dashboard-tabs>
+                <div class="themisdb-support-hub-tabs__toolbar themisdb-support-tabs-toolbar">
                     <div class="wp-block-buttons">
                         <div class="wp-block-button">
                             <a class="wp-block-button__link wp-element-button" href="#themisdb-support-hub-tab-overview"><?php esc_html_e('Übersicht', 'themisdb-support-portal'); ?></a>
@@ -429,25 +473,25 @@ class ThemisDB_Support_Shortcodes {
                 </div>
 
                 <div class="themisdb-support-hub-tabs__tabs">
-                    <nav class="tv3-feature-tabs__nav" role="tablist" aria-label="<?php echo esc_attr__('Support-Bereiche', 'themisdb-support-portal'); ?>">
-                        <button type="button" id="themisdb-support-hub-tab-overview" class="tv3-feature-tabs__link tv3-feature-tabs__link--active" role="tab" aria-selected="true" aria-controls="themisdb-support-hub-panel-overview"><?php esc_html_e('Übersicht', 'themisdb-support-portal'); ?></button>
+                    <nav class="themisdb-support-tabs__nav" role="tablist" aria-label="<?php echo esc_attr__('Support-Bereiche', 'themisdb-support-portal'); ?>">
+                        <button type="button" id="themisdb-support-hub-tab-overview" class="themisdb-support-tabs__link themisdb-support-tabs__link--active" role="tab" aria-selected="true" aria-controls="themisdb-support-hub-panel-overview"><?php esc_html_e('Übersicht', 'themisdb-support-portal'); ?></button>
                         <?php foreach ($visible_tabs as $tab) : ?>
                             <?php if ('overview' === $tab['key']) { continue; } ?>
-                            <button type="button" id="themisdb-support-hub-tab-<?php echo esc_attr($tab['key']); ?>" class="tv3-feature-tabs__link" role="tab" aria-selected="false" tabindex="-1" aria-controls="themisdb-support-hub-panel-<?php echo esc_attr($tab['key']); ?>"><?php echo esc_html($tab['label']); ?></button>
+                            <button type="button" id="themisdb-support-hub-tab-<?php echo esc_attr($tab['key']); ?>" class="themisdb-support-tabs__link" role="tab" aria-selected="false" tabindex="-1" aria-controls="themisdb-support-hub-panel-<?php echo esc_attr($tab['key']); ?>"><?php echo esc_html($tab['label']); ?></button>
                         <?php endforeach; ?>
                     </nav>
 
                     <div class="themisdb-support-hub-tabs__panels">
-                        <section class="tv3-feature-tabs__panel" role="tabpanel" tabindex="0" aria-labelledby="themisdb-support-hub-tab-overview" id="themisdb-support-hub-panel-overview">
-                            <div class="tv3-feature-tabs__layout">
+                        <section class="themisdb-support-tabs__panel" role="tabpanel" tabindex="0" aria-labelledby="themisdb-support-hub-tab-overview" id="themisdb-support-hub-panel-overview">
+                            <div class="themisdb-support-tabs__layout">
                                 <div>
-                                    <h2 class="tv3-feature-tabs__h3"><?php esc_html_e('Kundenüberblick', 'themisdb-support-portal'); ?></h2>
-                                    <p class="tv3-feature-tabs__text"><?php esc_html_e('Erste Grundstruktur: Profil, Status und direkte Sprünge in die Fachbereiche.', 'themisdb-support-portal'); ?></p>
-                                    <div class="tv3-feature-tabs__list">
+                                    <h2 class="themisdb-support-tabs__h3"><?php esc_html_e('Kundenüberblick', 'themisdb-support-portal'); ?></h2>
+                                    <p class="themisdb-support-tabs__text"><?php esc_html_e('Erste Grundstruktur: Profil, Status und direkte Sprünge in die Fachbereiche.', 'themisdb-support-portal'); ?></p>
+                                    <div class="themisdb-support-tabs__list">
                                         <?php if (!empty($visible_areas)) : ?>
                                             <?php foreach (array_slice($visible_areas, 0, 4) as $area) : ?>
-                                                <div class="tv3-feature-tabs__list-item">
-                                                    <span class="tv3-feature-tabs__check">•</span>
+                                                <div class="themisdb-support-tabs__list-item">
+                                                    <span class="themisdb-support-tabs__check">•</span>
                                                     <span><?php echo esc_html($area['label']); ?></span>
                                                 </div>
                                             <?php endforeach; ?>
@@ -455,21 +499,21 @@ class ThemisDB_Support_Shortcodes {
                                     </div>
                                 </div>
 
-                                <div class="tv3-feature-tabs__benchmark-box">
-                                    <div class="tv3-feature-tabs__benchmark-title"><?php esc_html_e('Account-Profil', 'themisdb-support-portal'); ?></div>
+                                <div class="themisdb-support-tabs__benchmark-box">
+                                    <div class="themisdb-support-tabs__benchmark-title"><?php esc_html_e('Account-Profil', 'themisdb-support-portal'); ?></div>
                                     <?php echo $this->render_hub_profile_card($customer_context, $license_info, $support_benefit_info, $status_summary, $is_authenticated); ?>
                                 </div>
                             </div>
                         </section>
 
                         <?php if ($can_view_support) : ?>
-                            <section class="tv3-feature-tabs__panel tv3-feature-tabs__panel--hidden" role="tabpanel" tabindex="0" aria-labelledby="themisdb-support-hub-tab-support" id="themisdb-support-hub-panel-support" hidden>
-                                <div class="tv3-feature-tabs__layout">
+                            <section class="themisdb-support-tabs__panel themisdb-support-tabs__panel--hidden" role="tabpanel" tabindex="0" aria-labelledby="themisdb-support-hub-tab-support" id="themisdb-support-hub-panel-support" hidden>
+                                <div class="themisdb-support-tabs__layout">
                                     <div>
-                                        <h2 class="tv3-feature-tabs__h3"><?php esc_html_e('Support', 'themisdb-support-portal'); ?></h2>
-                                        <p class="tv3-feature-tabs__text"><?php esc_html_e('Grundstruktur für den Support-Bereich.', 'themisdb-support-portal'); ?></p>
+                                        <h2 class="themisdb-support-tabs__h3"><?php esc_html_e('Support', 'themisdb-support-portal'); ?></h2>
+                                        <p class="themisdb-support-tabs__text"><?php esc_html_e('Grundstruktur für den Support-Bereich.', 'themisdb-support-portal'); ?></p>
                                     </div>
-                                    <div class="tv3-feature-tabs__benchmark-box">
+                                    <div class="themisdb-support-tabs__benchmark-box">
                                         <?php echo do_shortcode('[themisdb_support_portal]'); ?>
                                     </div>
                                 </div>
@@ -477,13 +521,13 @@ class ThemisDB_Support_Shortcodes {
                         <?php endif; ?>
 
                         <?php if ($can_view_license_portal && shortcode_exists('themisdb_license_portal')) : ?>
-                            <section class="tv3-feature-tabs__panel tv3-feature-tabs__panel--hidden" role="tabpanel" tabindex="0" aria-labelledby="themisdb-support-hub-tab-licenses" id="themisdb-support-hub-panel-licenses" hidden>
-                                <div class="tv3-feature-tabs__layout">
+                            <section class="themisdb-support-tabs__panel themisdb-support-tabs__panel--hidden" role="tabpanel" tabindex="0" aria-labelledby="themisdb-support-hub-tab-licenses" id="themisdb-support-hub-panel-licenses" hidden>
+                                <div class="themisdb-support-tabs__layout">
                                     <div>
-                                        <h2 class="tv3-feature-tabs__h3"><?php esc_html_e('Lizenzen', 'themisdb-support-portal'); ?></h2>
-                                        <p class="tv3-feature-tabs__text"><?php esc_html_e('Grundstruktur für die Lizenzverwaltung.', 'themisdb-support-portal'); ?></p>
+                                        <h2 class="themisdb-support-tabs__h3"><?php esc_html_e('Lizenzen', 'themisdb-support-portal'); ?></h2>
+                                        <p class="themisdb-support-tabs__text"><?php esc_html_e('Grundstruktur für die Lizenzverwaltung.', 'themisdb-support-portal'); ?></p>
                                     </div>
-                                    <div class="tv3-feature-tabs__benchmark-box">
+                                    <div class="themisdb-support-tabs__benchmark-box">
                                         <?php echo do_shortcode('[themisdb_license_portal]'); ?>
                                     </div>
                                 </div>
@@ -491,13 +535,13 @@ class ThemisDB_Support_Shortcodes {
                         <?php endif; ?>
 
                         <?php if ($can_view_orders && (shortcode_exists('themisdb_order_flow') || shortcode_exists('themisdb_my_orders') || shortcode_exists('themisdb_my_contracts'))) : ?>
-                            <section class="tv3-feature-tabs__panel tv3-feature-tabs__panel--hidden" role="tabpanel" tabindex="0" aria-labelledby="themisdb-support-hub-tab-orders" id="themisdb-support-hub-panel-orders" hidden>
-                                <div class="tv3-feature-tabs__layout">
+                            <section class="themisdb-support-tabs__panel themisdb-support-tabs__panel--hidden" role="tabpanel" tabindex="0" aria-labelledby="themisdb-support-hub-tab-orders" id="themisdb-support-hub-panel-orders" hidden>
+                                <div class="themisdb-support-tabs__layout">
                                     <div>
-                                        <h2 class="tv3-feature-tabs__h3"><?php esc_html_e('Aufträge', 'themisdb-support-portal'); ?></h2>
-                                        <p class="tv3-feature-tabs__text"><?php esc_html_e('Neue Aufträge und bestehende Vorgänge in einer klaren Tab-Struktur.', 'themisdb-support-portal'); ?></p>
+                                        <h2 class="themisdb-support-tabs__h3"><?php esc_html_e('Aufträge', 'themisdb-support-portal'); ?></h2>
+                                        <p class="themisdb-support-tabs__text"><?php esc_html_e('Neue Aufträge und bestehende Vorgänge in einer klaren Tab-Struktur.', 'themisdb-support-portal'); ?></p>
                                     </div>
-                                    <div class="tv3-feature-tabs__benchmark-box">
+                                    <div class="themisdb-support-tabs__benchmark-box">
                                         <div class="wp-block-buttons">
                                             <?php if (shortcode_exists('themisdb_order_flow')) : ?>
                                                 <div class="wp-block-button">
@@ -532,13 +576,13 @@ class ThemisDB_Support_Shortcodes {
                         <?php endif; ?>
 
                         <?php if ($can_view_b2b && shortcode_exists('themisdb_b2b_portal')) : ?>
-                            <section class="tv3-feature-tabs__panel tv3-feature-tabs__panel--hidden" role="tabpanel" tabindex="0" aria-labelledby="themisdb-support-hub-tab-b2b" id="themisdb-support-hub-panel-b2b" hidden>
-                                <div class="tv3-feature-tabs__layout">
+                            <section class="themisdb-support-tabs__panel themisdb-support-tabs__panel--hidden" role="tabpanel" tabindex="0" aria-labelledby="themisdb-support-hub-tab-b2b" id="themisdb-support-hub-panel-b2b" hidden>
+                                <div class="themisdb-support-tabs__layout">
                                     <div>
-                                        <h2 class="tv3-feature-tabs__h3"><?php esc_html_e('B2B', 'themisdb-support-portal'); ?></h2>
-                                        <p class="tv3-feature-tabs__text"><?php esc_html_e('Grundstruktur für das B2B-Portal.', 'themisdb-support-portal'); ?></p>
+                                        <h2 class="themisdb-support-tabs__h3"><?php esc_html_e('B2B', 'themisdb-support-portal'); ?></h2>
+                                        <p class="themisdb-support-tabs__text"><?php esc_html_e('Grundstruktur für das B2B-Portal.', 'themisdb-support-portal'); ?></p>
                                     </div>
-                                    <div class="tv3-feature-tabs__benchmark-box">
+                                    <div class="themisdb-support-tabs__benchmark-box">
                                         <?php echo do_shortcode('[themisdb_b2b_portal]'); ?>
                                     </div>
                                 </div>
@@ -546,13 +590,13 @@ class ThemisDB_Support_Shortcodes {
                         <?php endif; ?>
 
                         <?php if ($can_manage) : ?>
-                            <section class="tv3-feature-tabs__panel tv3-feature-tabs__panel--hidden" role="tabpanel" tabindex="0" aria-labelledby="themisdb-support-hub-tab-admin" id="themisdb-support-hub-panel-admin" hidden>
-                                <div class="tv3-feature-tabs__layout">
+                            <section class="themisdb-support-tabs__panel themisdb-support-tabs__panel--hidden" role="tabpanel" tabindex="0" aria-labelledby="themisdb-support-hub-tab-admin" id="themisdb-support-hub-panel-admin" hidden>
+                                <div class="themisdb-support-tabs__layout">
                                     <div>
-                                        <h2 class="tv3-feature-tabs__h3"><?php esc_html_e('Administration', 'themisdb-support-portal'); ?></h2>
-                                        <p class="tv3-feature-tabs__text"><?php esc_html_e('Klarer Einstieg in die Verwaltungsfunktionen.', 'themisdb-support-portal'); ?></p>
+                                        <h2 class="themisdb-support-tabs__h3"><?php esc_html_e('Administration', 'themisdb-support-portal'); ?></h2>
+                                        <p class="themisdb-support-tabs__text"><?php esc_html_e('Klarer Einstieg in die Verwaltungsfunktionen.', 'themisdb-support-portal'); ?></p>
                                     </div>
-                                    <div class="tv3-feature-tabs__benchmark-box">
+                                    <div class="themisdb-support-tabs__benchmark-box">
                                         <div class="wp-block-buttons">
                                             <div class="wp-block-button">
                                                 <a class="wp-block-button__link wp-element-button" href="<?php echo esc_url(admin_url('index.php')); ?>"><?php esc_html_e('WordPress-Dashboard öffnen', 'themisdb-support-portal'); ?></a>
@@ -648,16 +692,6 @@ class ThemisDB_Support_Shortcodes {
     }
 
     /**
-     * Reject ticket submission for unauthenticated users.
-     */
-    public function handle_new_ticket_denied() {
-        check_ajax_referer('themisdb_support_nonce', 'nonce');
-        wp_send_json_error(array(
-            'message' => __('Bitte melden Sie sich mit Ihrer Lizenzdatei an.', 'themisdb-support-portal'),
-        ));
-    }
-
-    /**
      * Return ticket details for the inline detail view.
      */
     public function handle_get_ticket() {
@@ -680,7 +714,7 @@ class ThemisDB_Support_Shortcodes {
             wp_send_json_error(array('message' => __('Zugriff verweigert', 'themisdb-support-portal')));
         }
 
-        $messages        = ThemisDB_SupportPortal_Ticket_Manager::get_messages($ticket_id);
+        $messages        = ThemisDB_SupportPortal_Ticket_Manager::get_messages($ticket_id, false);
         $status_labels   = ThemisDB_SupportPortal_Ticket_Manager::get_status_labels();
         $priority_labels = ThemisDB_SupportPortal_Ticket_Manager::get_priority_labels();
 
@@ -690,6 +724,57 @@ class ThemisDB_Support_Shortcodes {
 
         wp_send_json_success(array('html' => $html));
     }
+
+	/**
+	 * Add a customer reply to a ticket owned by the current customer.
+	 */
+	public function handle_ticket_reply() {
+		check_ajax_referer( 'themisdb_support_nonce', 'nonce' );
+
+		if ( ! ThemisDB_Support_License_Auth::current_user_has_license() ) {
+			wp_send_json_error( array( 'message' => __( 'Zugriff verweigert', 'themisdb-support-portal' ) ) );
+		}
+
+		$ticket_id = isset( $_POST['ticket_id'] ) ? absint( $_POST['ticket_id'] ) : 0;
+		$message   = isset( $_POST['message'] ) && is_string( $_POST['message'] )
+			? sanitize_textarea_field( wp_unslash( $_POST['message'] ) )
+			: '';
+		$ticket    = ThemisDB_SupportPortal_Ticket_Manager::get_ticket( $ticket_id );
+		$context   = $this->get_current_customer_context();
+
+		if ( ! $ticket ) {
+			wp_send_json_error( array( 'message' => __( 'Ticket nicht gefunden', 'themisdb-support-portal' ) ) );
+		}
+		if ( ! current_user_can( 'manage_options' ) && ! $this->current_customer_owns_ticket( $ticket, $context ) ) {
+			wp_send_json_error( array( 'message' => __( 'Zugriff verweigert', 'themisdb-support-portal' ) ) );
+		}
+		if ( in_array( $ticket['status'], array( 'resolved', 'closed' ), true ) ) {
+			wp_send_json_error( array( 'message' => __( 'Dieses Ticket ist geschlossen.', 'themisdb-support-portal' ) ) );
+		}
+		if ( '' === trim( $message ) || strlen( $message ) > 10000 ) {
+			wp_send_json_error( array( 'message' => __( 'Bitte eine gültige Nachricht eingeben.', 'themisdb-support-portal' ) ) );
+		}
+
+		$message_id = ThemisDB_SupportPortal_Ticket_Manager::add_message(
+			$ticket_id,
+			array(
+				'author_name'    => $this->get_current_customer_display_name( $context ),
+				'author_email'   => $this->get_current_customer_email( $context ),
+				'message'        => $message,
+				'is_admin_reply' => false,
+			)
+		);
+		if ( ! $message_id ) {
+			wp_send_json_error( array( 'message' => __( 'Antwort konnte nicht gespeichert werden.', 'themisdb-support-portal' ) ) );
+		}
+
+		wp_send_json_success(
+			array(
+				'message_id' => (int) $message_id,
+				'message'    => __( 'Ihre Antwort wurde hinzugefügt.', 'themisdb-support-portal' ),
+			)
+		);
+	}
 
     // -------------------------------------------------------------------------
     // Renderers
@@ -738,8 +823,28 @@ class ThemisDB_Support_Shortcodes {
                 </form>
 
                 <div class="themisdb-support-login-footer">
+                    <p><a href="<?php echo esc_url(wp_lostpassword_url(home_url('/support/'))); ?>"><?php esc_html_e('Passwort vergessen?', 'themisdb-support-portal'); ?></a></p>
+                    <p><?php esc_html_e('Der Passwortreset gilt für Ihr WordPress-Konto. Die Lizenzanmeldung benötigt kein Passwort.', 'themisdb-support-portal'); ?></p>
+                    <details class="themisdb-support-recovery">
+                        <summary><?php esc_html_e('Lizenzdatei verloren?', 'themisdb-support-portal'); ?></summary>
+                        <?php if (ThemisDB_Support_Access_Recovery::available()) : ?>
+                        <p><?php esc_html_e('Fordern Sie mit Ihrer Bestellnummer und der hinterlegten Kunden-E-Mail einen einmaligen Downloadlink an. Nur gültige, aktive Lizenzen können wiederhergestellt werden.', 'themisdb-support-portal'); ?></p>
+                        <noscript><p><?php esc_html_e('Für die automatische Lizenzwiederherstellung ist JavaScript erforderlich. Alternativ kontaktieren Sie den Support.', 'themisdb-support-portal'); ?></p></noscript>
+                        <form class="themisdb-support-recovery-form" method="post">
+                            <p><label><?php esc_html_e('Kunden-E-Mail', 'themisdb-support-portal'); ?><input type="email" name="email" required autocomplete="email"></label></p>
+                            <p><label><?php esc_html_e('Bestellnummer', 'themisdb-support-portal'); ?><input type="text" name="order_number" required maxlength="100" autocomplete="off"></label></p>
+                            <button type="submit" class="themisdb-support-btn themisdb-support-btn-primary"><?php esc_html_e('Wiederherstellungslink anfordern', 'themisdb-support-portal'); ?></button>
+                            <div class="themisdb-support-recovery-messages" role="status" aria-live="polite"></div>
+                        </form>
+                        <?php else : ?>
+                        <p><?php esc_html_e('Automatische Lizenzwiederherstellung ist derzeit nicht verfügbar.', 'themisdb-support-portal'); ?></p>
+                        <?php endif; ?>
+                        <p><?php esc_html_e('Kein Zugriff auf die E-Mail-Adresse oder keine Bestellnummer? Kontaktieren Sie den Support zur manuellen Berechtigungsprüfung. Senden Sie niemals Passwörter oder vollständige Lizenzdateien im Kontaktformular.', 'themisdb-support-portal'); ?>
+                            <a href="<?php echo esc_url(apply_filters('themisdb_support_recovery_contact_url', home_url('/contact/'))); ?>"><?php esc_html_e('Support kontaktieren', 'themisdb-support-portal'); ?></a>
+                        </p>
+                    </details>
                     <p><?php esc_html_e('Sie haben noch keine Lizenz?', 'themisdb-support-portal'); ?>
-                        <a href="<?php echo esc_url(home_url('/')); ?>" target="_blank">
+                        <a href="<?php echo esc_url(home_url('/products/')); ?>">
                             <?php esc_html_e('Jetzt erwerben', 'themisdb-support-portal'); ?>
                         </a>
                     </p>
@@ -761,6 +866,12 @@ class ThemisDB_Support_Shortcodes {
 
         $status_labels   = ThemisDB_SupportPortal_Ticket_Manager::get_status_labels();
         $priority_labels = ThemisDB_SupportPortal_Ticket_Manager::get_priority_labels();
+        $status_counts   = array_fill_keys( array_keys( $status_labels ), 0 );
+        foreach ( $tickets as $ticket ) {
+            if ( isset( $status_counts[ $ticket['status'] ] ) ) {
+                $status_counts[ $ticket['status'] ] += 1;
+            }
+        }
 
         // Retrieve license info for display
         $license_info = $this->get_current_user_license_info($customer_context);
@@ -906,15 +1017,36 @@ class ThemisDB_Support_Shortcodes {
                     </span>
                 </div>
 
-                <?php if (empty($tickets)): ?>
+                <?php if ( empty( $tickets ) ) : ?>
                     <div class="themisdb-support-empty">
                         <span class="dashicons dashicons-clipboard"></span>
                         <p><?php esc_html_e('Sie haben noch keine Support-Tickets erstellt.', 'themisdb-support-portal'); ?></p>
                     </div>
-                <?php else: ?>
+                <?php else : ?>
+                    <div class="themisdb-support-ticket-tools" aria-label="<?php echo esc_attr__('Tickets filtern und suchen', 'themisdb-support-portal'); ?>">
+                        <div class="themisdb-support-ticket-status-cards">
+                            <button type="button" class="themisdb-support-ticket-status-card is-active" data-themisdb-ticket-status="">
+                                <strong><?php echo esc_html( (string) count( $tickets ) ); ?></strong>
+                                <span><?php esc_html_e('Alle', 'themisdb-support-portal'); ?></span>
+                            </button>
+                            <?php foreach ($status_labels as $status => $label) : ?>
+                                <button type="button" class="themisdb-support-ticket-status-card" data-themisdb-ticket-status="<?php echo esc_attr($status); ?>">
+                                    <strong><?php echo esc_html( (string) $status_counts[ $status ] ); ?></strong>
+                                    <span><?php echo esc_html($label); ?></span>
+                                </button>
+                            <?php endforeach; ?>
+                        </div>
+                        <label class="themisdb-support-ticket-search">
+                            <span class="screen-reader-text"><?php esc_html_e('Tickets durchsuchen', 'themisdb-support-portal'); ?></span>
+                            <input type="search" id="themisdb-support-ticket-search" placeholder="<?php echo esc_attr__('Ticketnummer oder Betreff suchen…', 'themisdb-support-portal'); ?>" autocomplete="off">
+                        </label>
+                    </div>
                     <div class="themisdb-support-ticket-list">
-                        <?php foreach ($tickets as $ticket): ?>
-                            <div class="themisdb-support-ticket-row themisdb-support-status-<?php echo esc_attr($ticket['status']); ?>">
+                        <?php foreach ($tickets as $ticket) : ?>
+                            <div class="themisdb-support-ticket-row themisdb-support-status-<?php echo esc_attr($ticket['status']); ?>"
+                                data-themisdb-ticket-row
+                                data-status="<?php echo esc_attr( $ticket['status'] ); ?>"
+                                data-search="<?php echo esc_attr( strtolower( $ticket['ticket_number'] . ' ' . $ticket['subject'] ) ); ?>">
                                 <div class="themisdb-support-ticket-meta">
                                     <span class="themisdb-support-ticket-number">
                                         <?php echo esc_html($ticket['ticket_number']); ?>
@@ -925,20 +1057,24 @@ class ThemisDB_Support_Shortcodes {
                                 </div>
                                 <div class="themisdb-support-ticket-main">
                                     <a href="#" class="themisdb-support-ticket-subject themisdb-view-ticket"
-                                        data-ticket-id="<?php echo esc_attr($ticket['id']); ?>">
+                                        data-ticket-id="<?php echo esc_attr( $ticket['id'] ); ?>">
                                         <?php echo esc_html($ticket['subject']); ?>
                                     </a>
                                 </div>
                                 <div class="themisdb-support-ticket-badges">
                                     <span class="themisdb-support-badge themisdb-support-status-badge themisdb-support-status-<?php echo esc_attr($ticket['status']); ?>">
-                                        <?php echo esc_html(isset($status_labels[$ticket['status']]) ? $status_labels[$ticket['status']] : $ticket['status']); ?>
+                                        <?php echo esc_html(isset($status_labels[ $ticket['status'] ]) ? $status_labels[ $ticket['status'] ] : $ticket['status']); ?>
                                     </span>
                                     <span class="themisdb-support-badge themisdb-support-priority-badge themisdb-support-priority-<?php echo esc_attr($ticket['priority']); ?>">
-                                        <?php echo esc_html(isset($priority_labels[$ticket['priority']]) ? $priority_labels[$ticket['priority']] : $ticket['priority']); ?>
+                                        <?php echo esc_html(isset($priority_labels[ $ticket['priority'] ]) ? $priority_labels[ $ticket['priority'] ] : $ticket['priority']); ?>
                                     </span>
                                 </div>
                             </div>
                         <?php endforeach; ?>
+                    </div>
+                    <div class="themisdb-support-ticket-filter-empty" hidden>
+                        <span class="dashicons dashicons-search"></span>
+                        <p><?php esc_html_e('Keine Tickets entsprechen der aktuellen Suche.', 'themisdb-support-portal'); ?></p>
                     </div>
                 <?php endif; ?>
             </div>
@@ -1481,21 +1617,7 @@ class ThemisDB_Support_Shortcodes {
         $customer_context = $this->get_current_customer_context();
 
         // Resolve license ID from order plugin
-        $license_id = 0;
-        if (class_exists('ThemisDB_License_Manager') && !empty($customer_context['user_id'])) {
-            $lid = get_user_meta((int) $customer_context['user_id'], 'themisdb_license_id', true);
-            if ($lid) {
-                $license_id = intval($lid);
-            } else {
-                $license_key = $this->get_current_customer_license_key($customer_context);
-                if ($license_key) {
-                    $lic = ThemisDB_License_Manager::get_license_by_key($license_key);
-                    if (!empty($lic['id'])) {
-                        $license_id = intval($lic['id']);
-                    }
-                }
-            }
-        }
+        $license_id = $this->get_current_customer_license_id($customer_context);
 
         if ($license_id <= 0) {
             wp_send_json_error(array('message' => __('Keine zugehoerige Lizenz gefunden.', 'themisdb-support-portal')));
@@ -1553,21 +1675,7 @@ class ThemisDB_Support_Shortcodes {
         }
 
         $customer_context = $this->get_current_customer_context();
-        $license_id = 0;
-        if (class_exists('ThemisDB_License_Manager') && !empty($customer_context['user_id'])) {
-            $lid = get_user_meta((int) $customer_context['user_id'], 'themisdb_license_id', true);
-            if ($lid) {
-                $license_id = intval($lid);
-            } else {
-                $lk = $this->get_current_customer_license_key($customer_context);
-                if ($lk) {
-                    $lic = ThemisDB_License_Manager::get_license_by_key($lk);
-                    if (!empty($lic['id'])) {
-                        $license_id = intval($lic['id']);
-                    }
-                }
-            }
-        }
+        $license_id = $this->get_current_customer_license_id($customer_context);
 
         if ($license_id <= 0) {
             wp_send_json_success(array('requests' => array()));
@@ -1769,6 +1877,29 @@ class ThemisDB_Support_Shortcodes {
         return '';
     }
 
+	/**
+	 * Resolve the active license associated with the current customer context.
+	 *
+	 * @param array $context Customer context.
+	 * @return int
+	 */
+	private function get_current_customer_license_id( array $context ) {
+		$license_id = ! empty( $context['primary_license_id'] ) ? (int) $context['primary_license_id'] : 0;
+		$user_id    = ! empty( $context['user_id'] ) ? (int) $context['user_id'] : 0;
+
+		if ( ! $license_id && $user_id ) {
+			$license_id = (int) get_user_meta( $user_id, 'themisdb_license_id', true );
+		}
+		if ( $license_id || ! class_exists( 'ThemisDB_License_Manager' ) ) {
+			return $license_id;
+		}
+
+		$license_key = $this->get_current_customer_license_key( $context );
+		$license     = $license_key ? ThemisDB_License_Manager::get_license_by_key( $license_key ) : null;
+
+		return $license && ! empty( $license['id'] ) ? (int) $license['id'] : 0;
+	}
+
     /**
      * @param array $context
      * @return string
@@ -1960,66 +2091,66 @@ class ThemisDB_Support_Shortcodes {
 
         ob_start();
         ?>
-        <article class="tv3-feature-tabs themisdb-support-hub-dashboard" data-themisdb-dashboard-tabs>
-            <nav class="tv3-feature-tabs__nav" role="tablist" aria-label="<?php echo esc_attr__('Dashboard', 'themisdb-support-portal'); ?>">
-                <button type="button" id="themisdb-dashboard-tab-overview" class="tv3-feature-tabs__link tv3-feature-tabs__link--active" role="tab" aria-selected="true" aria-controls="themisdb-dashboard-panel-overview"><?php esc_html_e('Übersicht', 'themisdb-support-portal'); ?></button>
-                <button type="button" id="themisdb-dashboard-tab-profile" class="tv3-feature-tabs__link" role="tab" aria-selected="false" aria-controls="themisdb-dashboard-panel-profile" tabindex="-1"><?php esc_html_e('Profil', 'themisdb-support-portal'); ?></button>
-                <button type="button" id="themisdb-dashboard-tab-activity" class="tv3-feature-tabs__link" role="tab" aria-selected="false" aria-controls="themisdb-dashboard-panel-activity" tabindex="-1"><?php esc_html_e('Aktivität', 'themisdb-support-portal'); ?></button>
-                <button type="button" id="themisdb-dashboard-tab-access" class="tv3-feature-tabs__link" role="tab" aria-selected="false" aria-controls="themisdb-dashboard-panel-access" tabindex="-1"><?php esc_html_e('Zugriff', 'themisdb-support-portal'); ?></button>
+        <article class="themisdb-support-tabs themisdb-support-hub-dashboard" data-themisdb-dashboard-tabs>
+            <nav class="themisdb-support-tabs__nav" role="tablist" aria-label="<?php echo esc_attr__('Dashboard', 'themisdb-support-portal'); ?>">
+                <button type="button" id="themisdb-dashboard-tab-overview" class="themisdb-support-tabs__link themisdb-support-tabs__link--active" role="tab" aria-selected="true" aria-controls="themisdb-dashboard-panel-overview"><?php esc_html_e('Übersicht', 'themisdb-support-portal'); ?></button>
+                <button type="button" id="themisdb-dashboard-tab-profile" class="themisdb-support-tabs__link" role="tab" aria-selected="false" aria-controls="themisdb-dashboard-panel-profile" tabindex="-1"><?php esc_html_e('Profil', 'themisdb-support-portal'); ?></button>
+                <button type="button" id="themisdb-dashboard-tab-activity" class="themisdb-support-tabs__link" role="tab" aria-selected="false" aria-controls="themisdb-dashboard-panel-activity" tabindex="-1"><?php esc_html_e('Aktivität', 'themisdb-support-portal'); ?></button>
+                <button type="button" id="themisdb-dashboard-tab-access" class="themisdb-support-tabs__link" role="tab" aria-selected="false" aria-controls="themisdb-dashboard-panel-access" tabindex="-1"><?php esc_html_e('Zugriff', 'themisdb-support-portal'); ?></button>
             </nav>
 
             <div class="themisdb-support-hub-dashboard-panels">
 
-            <section class="tv3-feature-tabs__panel" role="tabpanel" tabindex="0" aria-labelledby="themisdb-dashboard-tab-overview" id="themisdb-dashboard-panel-overview">
-                <div class="tv3-feature-tabs__layout">
+            <section class="themisdb-support-tabs__panel" role="tabpanel" tabindex="0" aria-labelledby="themisdb-dashboard-tab-overview" id="themisdb-dashboard-panel-overview">
+                <div class="themisdb-support-tabs__layout">
                     <div>
-                        <h2 class="tv3-feature-tabs__h3"><?php esc_html_e('Kundenüberblick', 'themisdb-support-portal'); ?></h2>
-                        <p class="tv3-feature-tabs__text"><?php esc_html_e('Relevante Kundendaten, aktuelle Vorgänge und direkte Einstiege in einem kompakten Business-Dashboard.', 'themisdb-support-portal'); ?></p>
-                        <div class="tv3-feature-tabs__list">
-                            <div class="tv3-feature-tabs__list-item">
-                                <span class="tv3-feature-tabs__check">•</span>
+                        <h2 class="themisdb-support-tabs__h3"><?php esc_html_e('Kundenüberblick', 'themisdb-support-portal'); ?></h2>
+                        <p class="themisdb-support-tabs__text"><?php esc_html_e('Relevante Kundendaten, aktuelle Vorgänge und direkte Einstiege in einem kompakten Business-Dashboard.', 'themisdb-support-portal'); ?></p>
+                        <div class="themisdb-support-tabs__list">
+                            <div class="themisdb-support-tabs__list-item">
+                                <span class="themisdb-support-tabs__check">•</span>
                                 <span><?php esc_html_e('Profil, Support-Status und letzte Aktivität auf einen Blick.', 'themisdb-support-portal'); ?></span>
                             </div>
-                            <div class="tv3-feature-tabs__list-item">
-                                <span class="tv3-feature-tabs__check">•</span>
+                            <div class="themisdb-support-tabs__list-item">
+                                <span class="themisdb-support-tabs__check">•</span>
                                 <span><?php esc_html_e('Kurzüberblick über offene Tickets, Aufträge und Lifecycle-Anträge.', 'themisdb-support-portal'); ?></span>
                             </div>
-                            <div class="tv3-feature-tabs__list-item tv3-feature-tabs__list-item--last">
-                                <span class="tv3-feature-tabs__check">•</span>
+                            <div class="themisdb-support-tabs__list-item themisdb-support-tabs__list-item--last">
+                                <span class="themisdb-support-tabs__check">•</span>
                                 <span><?php esc_html_e('Direkte Sprungmarken zu Support, Aufträgen und B2B.', 'themisdb-support-portal'); ?></span>
                             </div>
                         </div>
                     </div>
 
-                    <div class="tv3-feature-tabs__benchmark-box">
-                        <div class="tv3-feature-tabs__benchmark-title"><?php esc_html_e('Status-Signal', 'themisdb-support-portal'); ?></div>
-                        <div class="tv3-feature-tabs__benchmark-list">
-                            <div class="tv3-feature-tabs__benchmark-row">
-                                <div class="tv3-feature-tabs__benchmark-name"><?php esc_html_e('Tickets', 'themisdb-support-portal'); ?></div>
-                                <div class="tv3-feature-tabs__benchmark-track"><div class="tv3-feature-tabs__benchmark-fill tv3-feature-tabs__benchmark-fill--primary" style="width: <?php echo esc_attr(min(100, count($tickets) * 20)); ?>%;"></div></div>
+                    <div class="themisdb-support-tabs__benchmark-box">
+                        <div class="themisdb-support-tabs__benchmark-title"><?php esc_html_e('Status-Signal', 'themisdb-support-portal'); ?></div>
+                        <div class="themisdb-support-tabs__benchmark-list">
+                            <div class="themisdb-support-tabs__benchmark-row">
+                                <div class="themisdb-support-tabs__benchmark-name"><?php esc_html_e('Tickets', 'themisdb-support-portal'); ?></div>
+                                <div class="themisdb-support-tabs__benchmark-track"><div class="themisdb-support-tabs__benchmark-fill themisdb-support-tabs__benchmark-fill--primary" style="width: <?php echo esc_attr(min(100, count($tickets) * 20)); ?>%;"></div></div>
                             </div>
-                            <div class="tv3-feature-tabs__benchmark-row">
-                                <div class="tv3-feature-tabs__benchmark-name"><?php esc_html_e('Bestellungen', 'themisdb-support-portal'); ?></div>
-                                <div class="tv3-feature-tabs__benchmark-track"><div class="tv3-feature-tabs__benchmark-fill tv3-feature-tabs__benchmark-fill--secondary" style="width: <?php echo esc_attr(min(100, count($orders) * 25)); ?>%;"></div></div>
+                            <div class="themisdb-support-tabs__benchmark-row">
+                                <div class="themisdb-support-tabs__benchmark-name"><?php esc_html_e('Bestellungen', 'themisdb-support-portal'); ?></div>
+                                <div class="themisdb-support-tabs__benchmark-track"><div class="themisdb-support-tabs__benchmark-fill themisdb-support-tabs__benchmark-fill--secondary" style="width: <?php echo esc_attr(min(100, count($orders) * 25)); ?>%;"></div></div>
                             </div>
-                            <div class="tv3-feature-tabs__benchmark-row">
-                                <div class="tv3-feature-tabs__benchmark-name"><?php esc_html_e('Lifecycle', 'themisdb-support-portal'); ?></div>
-                                <div class="tv3-feature-tabs__benchmark-track"><div class="tv3-feature-tabs__benchmark-fill tv3-feature-tabs__benchmark-fill--tertiary" style="width: <?php echo esc_attr(min(100, count($lifecycle) * 25)); ?>%;"></div></div>
+                            <div class="themisdb-support-tabs__benchmark-row">
+                                <div class="themisdb-support-tabs__benchmark-name"><?php esc_html_e('Lifecycle', 'themisdb-support-portal'); ?></div>
+                                <div class="themisdb-support-tabs__benchmark-track"><div class="themisdb-support-tabs__benchmark-fill themisdb-support-tabs__benchmark-fill--tertiary" style="width: <?php echo esc_attr(min(100, count($lifecycle) * 25)); ?>%;"></div></div>
                             </div>
                         </div>
                         <?php if ($is_authenticated) : ?>
-                            <p class="tv3-feature-tabs__copy" style="margin-top:1rem;"><?php echo esc_html__('Angemeldet', 'themisdb-support-portal'); ?><?php echo '' !== $health_level ? ' · ' . esc_html(ucfirst($health_level)) : ''; ?></p>
+                            <p class="themisdb-support-tabs__copy" style="margin-top:1rem;"><?php echo esc_html__('Angemeldet', 'themisdb-support-portal'); ?><?php echo '' !== $health_level ? ' · ' . esc_html(ucfirst($health_level)) : ''; ?></p>
                         <?php else : ?>
-                            <p class="tv3-feature-tabs__copy" style="margin-top:1rem;"><?php esc_html_e('Anmeldung erforderlich', 'themisdb-support-portal'); ?></p>
+                            <p class="themisdb-support-tabs__copy" style="margin-top:1rem;"><?php esc_html_e('Anmeldung erforderlich', 'themisdb-support-portal'); ?></p>
                         <?php endif; ?>
                     </div>
                 </div>
             </section>
 
-            <section class="tv3-feature-tabs__panel tv3-feature-tabs__panel--hidden" role="tabpanel" tabindex="0" aria-labelledby="themisdb-dashboard-tab-profile" id="themisdb-dashboard-panel-profile" hidden>
-                <div class="tv3-feature-tabs__layout">
-                    <div class="tv3-feature-tabs__codebox">
-                        <div class="tv3-feature-tabs__code-title"><?php esc_html_e('Account-Profil', 'themisdb-support-portal'); ?></div>
+            <section class="themisdb-support-tabs__panel themisdb-support-tabs__panel--hidden" role="tabpanel" tabindex="0" aria-labelledby="themisdb-dashboard-tab-profile" id="themisdb-dashboard-panel-profile" hidden>
+                <div class="themisdb-support-tabs__layout">
+                    <div class="themisdb-support-tabs__codebox">
+                        <div class="themisdb-support-tabs__code-title"><?php esc_html_e('Account-Profil', 'themisdb-support-portal'); ?></div>
                         <dl>
                             <?php foreach ($rows as $row) : ?>
                                 <dt><?php echo esc_html((string) $row['label']); ?></dt>
@@ -2028,37 +2159,37 @@ class ThemisDB_Support_Shortcodes {
                         </dl>
                     </div>
 
-                    <div class="tv3-feature-tabs__benchmark-box">
-                        <div class="tv3-feature-tabs__benchmark-title"><?php esc_html_e('Geschäftsdaten', 'themisdb-support-portal'); ?></div>
-                        <ul class="tv3-feature-tabs__metrics">
-                            <li class="tv3-feature-tabs__metric">
-                                <div class="tv3-feature-tabs__metric-head"><span class="tv3-feature-tabs__metric-label"><?php esc_html_e('Kontostatus', 'themisdb-support-portal'); ?></span></div>
-                                <div class="tv3-feature-tabs__metric-gain"><?php echo esc_html(ucfirst($account_status ?: __('Nicht gesetzt', 'themisdb-support-portal'))); ?></div>
+                    <div class="themisdb-support-tabs__benchmark-box">
+                        <div class="themisdb-support-tabs__benchmark-title"><?php esc_html_e('Geschäftsdaten', 'themisdb-support-portal'); ?></div>
+                        <ul class="themisdb-support-tabs__metrics">
+                            <li class="themisdb-support-tabs__metric">
+                                <div class="themisdb-support-tabs__metric-head"><span class="themisdb-support-tabs__metric-label"><?php esc_html_e('Kontostatus', 'themisdb-support-portal'); ?></span></div>
+                                <div class="themisdb-support-tabs__metric-gain"><?php echo esc_html(ucfirst($account_status ?: __('Nicht gesetzt', 'themisdb-support-portal'))); ?></div>
                             </li>
-                            <li class="tv3-feature-tabs__metric">
-                                <div class="tv3-feature-tabs__metric-head"><span class="tv3-feature-tabs__metric-label"><?php esc_html_e('Support-Tier', 'themisdb-support-portal'); ?></span></div>
-                                <div class="tv3-feature-tabs__metric-gain"><?php echo esc_html($support_tier ? ucfirst($support_tier) : __('Nicht gesetzt', 'themisdb-support-portal')); ?></div>
+                            <li class="themisdb-support-tabs__metric">
+                                <div class="themisdb-support-tabs__metric-head"><span class="themisdb-support-tabs__metric-label"><?php esc_html_e('Support-Tier', 'themisdb-support-portal'); ?></span></div>
+                                <div class="themisdb-support-tabs__metric-gain"><?php echo esc_html($support_tier ? ucfirst($support_tier) : __('Nicht gesetzt', 'themisdb-support-portal')); ?></div>
                             </li>
-                            <li class="tv3-feature-tabs__metric tv3-feature-tabs__metric--last">
-                                <div class="tv3-feature-tabs__metric-head"><span class="tv3-feature-tabs__metric-label"><?php esc_html_e('Letzte Aktivität', 'themisdb-support-portal'); ?></span></div>
-                                <div class="tv3-feature-tabs__metric-gain"><?php echo esc_html($last_login_at || $session_last_seen ? ($last_login_at ?: $session_last_seen) : __('Keine Angabe', 'themisdb-support-portal')); ?></div>
+                            <li class="themisdb-support-tabs__metric themisdb-support-tabs__metric--last">
+                                <div class="themisdb-support-tabs__metric-head"><span class="themisdb-support-tabs__metric-label"><?php esc_html_e('Letzte Aktivität', 'themisdb-support-portal'); ?></span></div>
+                                <div class="themisdb-support-tabs__metric-gain"><?php echo esc_html($last_login_at || $session_last_seen ? ($last_login_at ?: $session_last_seen) : __('Keine Angabe', 'themisdb-support-portal')); ?></div>
                             </li>
                         </ul>
                     </div>
                 </div>
 
                 <?php if (!$is_authenticated) : ?>
-                    <div class="tv3-feature-tabs__layout" style="margin-top:1.5rem;">
+                    <div class="themisdb-support-tabs__layout" style="margin-top:1.5rem;">
                         <?php if (shortcode_exists('themisdb_support_login')) : ?>
-                            <div class="tv3-feature-tabs__benchmark-box">
-                                <div class="tv3-feature-tabs__benchmark-title"><?php esc_html_e('Support-Anmeldung', 'themisdb-support-portal'); ?></div>
+                            <div class="themisdb-support-tabs__benchmark-box">
+                                <div class="themisdb-support-tabs__benchmark-title"><?php esc_html_e('Support-Anmeldung', 'themisdb-support-portal'); ?></div>
                                 <a href="#themisdb-dashboard-tab-access"><?php esc_html_e('Zur Support-Anmeldung', 'themisdb-support-portal'); ?></a>
                             </div>
                         <?php endif; ?>
 
                         <?php if (shortcode_exists('themisdb_login')) : ?>
-                            <div class="tv3-feature-tabs__benchmark-box">
-                                <div class="tv3-feature-tabs__benchmark-title"><?php esc_html_e('Order-Anmeldung', 'themisdb-support-portal'); ?></div>
+                            <div class="themisdb-support-tabs__benchmark-box">
+                                <div class="themisdb-support-tabs__benchmark-title"><?php esc_html_e('Order-Anmeldung', 'themisdb-support-portal'); ?></div>
                                 <?php echo do_shortcode('[themisdb_login]'); ?>
                             </div>
                         <?php endif; ?>
@@ -2066,94 +2197,94 @@ class ThemisDB_Support_Shortcodes {
                 <?php endif; ?>
             </section>
 
-            <section class="tv3-feature-tabs__panel tv3-feature-tabs__panel--hidden" role="tabpanel" tabindex="0" aria-labelledby="themisdb-dashboard-tab-activity" id="themisdb-dashboard-panel-activity" hidden>
-                <div class="tv3-feature-tabs__layout">
-                    <div class="tv3-feature-tabs__benchmark-box">
-                        <div class="tv3-feature-tabs__benchmark-title"><?php esc_html_e('Letzte Tickets', 'themisdb-support-portal'); ?></div>
+            <section class="themisdb-support-tabs__panel themisdb-support-tabs__panel--hidden" role="tabpanel" tabindex="0" aria-labelledby="themisdb-dashboard-tab-activity" id="themisdb-dashboard-panel-activity" hidden>
+                <div class="themisdb-support-tabs__layout">
+                    <div class="themisdb-support-tabs__benchmark-box">
+                        <div class="themisdb-support-tabs__benchmark-title"><?php esc_html_e('Letzte Tickets', 'themisdb-support-portal'); ?></div>
                         <?php if (!empty($tickets)) : ?>
-                            <ul class="tv3-feature-tabs__list">
+                            <ul class="themisdb-support-tabs__list">
                                 <?php foreach (array_slice($tickets, 0, 3) as $ticket) : ?>
-                                    <li class="tv3-feature-tabs__list-item">
-                                        <span class="tv3-feature-tabs__check">•</span>
+                                    <li class="themisdb-support-tabs__list-item">
+                                        <span class="themisdb-support-tabs__check">•</span>
                                         <span><?php echo esc_html((string) ($ticket['ticket_number'] ?? '')); ?><?php echo !empty($ticket['subject']) ? ' - ' . esc_html((string) $ticket['subject']) : ''; ?></span>
                                     </li>
                                 <?php endforeach; ?>
                             </ul>
                         <?php else : ?>
-                            <p class="tv3-feature-tabs__text"><?php esc_html_e('Keine Tickets vorhanden.', 'themisdb-support-portal'); ?></p>
+                            <p class="themisdb-support-tabs__text"><?php esc_html_e('Keine Tickets vorhanden.', 'themisdb-support-portal'); ?></p>
                         <?php endif; ?>
                     </div>
 
-                    <div class="tv3-feature-tabs__benchmark-box">
-                        <div class="tv3-feature-tabs__benchmark-title"><?php esc_html_e('Letzte Bestellungen', 'themisdb-support-portal'); ?></div>
+                    <div class="themisdb-support-tabs__benchmark-box">
+                        <div class="themisdb-support-tabs__benchmark-title"><?php esc_html_e('Letzte Bestellungen', 'themisdb-support-portal'); ?></div>
                         <?php if (!empty($orders)) : ?>
-                            <ul class="tv3-feature-tabs__list">
+                            <ul class="themisdb-support-tabs__list">
                                 <?php foreach (array_slice($orders, 0, 3) as $order) : ?>
-                                    <li class="tv3-feature-tabs__list-item">
-                                        <span class="tv3-feature-tabs__check">•</span>
+                                    <li class="themisdb-support-tabs__list-item">
+                                        <span class="themisdb-support-tabs__check">•</span>
                                         <span><?php echo esc_html((string) ($order['order_number'] ?? ($order['id'] ?? ''))); ?><?php echo !empty($order['status']) ? ' - ' . esc_html(ucfirst((string) $order['status'])) : ''; ?></span>
                                     </li>
                                 <?php endforeach; ?>
                             </ul>
                         <?php else : ?>
-                            <p class="tv3-feature-tabs__text"><?php esc_html_e('Keine Bestellungen vorhanden.', 'themisdb-support-portal'); ?></p>
+                            <p class="themisdb-support-tabs__text"><?php esc_html_e('Keine Bestellungen vorhanden.', 'themisdb-support-portal'); ?></p>
                         <?php endif; ?>
                     </div>
                 </div>
 
-                <div class="tv3-feature-tabs__layout" style="margin-top:1.25rem;">
-                    <div class="tv3-feature-tabs__benchmark-box">
-                        <div class="tv3-feature-tabs__benchmark-title"><?php esc_html_e('Lifecycle-Anträge', 'themisdb-support-portal'); ?></div>
+                <div class="themisdb-support-tabs__layout" style="margin-top:1.25rem;">
+                    <div class="themisdb-support-tabs__benchmark-box">
+                        <div class="themisdb-support-tabs__benchmark-title"><?php esc_html_e('Lifecycle-Anträge', 'themisdb-support-portal'); ?></div>
                         <?php if (!empty($lifecycle)) : ?>
-                            <ul class="tv3-feature-tabs__list">
+                            <ul class="themisdb-support-tabs__list">
                                 <?php foreach (array_slice($lifecycle, 0, 3) as $request) : ?>
-                                    <li class="tv3-feature-tabs__list-item">
-                                        <span class="tv3-feature-tabs__check">•</span>
+                                    <li class="themisdb-support-tabs__list-item">
+                                        <span class="themisdb-support-tabs__check">•</span>
                                         <span><?php echo esc_html((string) ($request['type'] ?? ($request['request_type'] ?? ''))); ?><?php echo !empty($request['status']) ? ' - ' . esc_html(ucfirst((string) $request['status'])) : ''; ?></span>
                                     </li>
                                 <?php endforeach; ?>
                             </ul>
                         <?php else : ?>
-                            <p class="tv3-feature-tabs__text"><?php esc_html_e('Keine offenen Lifecycle-Anträge vorhanden.', 'themisdb-support-portal'); ?></p>
+                            <p class="themisdb-support-tabs__text"><?php esc_html_e('Keine offenen Lifecycle-Anträge vorhanden.', 'themisdb-support-portal'); ?></p>
                         <?php endif; ?>
                     </div>
 
-                    <div class="tv3-feature-tabs__benchmark-box">
-                        <div class="tv3-feature-tabs__benchmark-title"><?php esc_html_e('Hinweise', 'themisdb-support-portal'); ?></div>
+                    <div class="themisdb-support-tabs__benchmark-box">
+                        <div class="themisdb-support-tabs__benchmark-title"><?php esc_html_e('Hinweise', 'themisdb-support-portal'); ?></div>
                         <?php if (!empty($health_reasons)) : ?>
-                            <ul class="tv3-feature-tabs__list">
+                            <ul class="themisdb-support-tabs__list">
                                 <?php foreach ($health_reasons as $reason) : ?>
-                                    <li class="tv3-feature-tabs__list-item">
-                                        <span class="tv3-feature-tabs__check">•</span>
+                                    <li class="themisdb-support-tabs__list-item">
+                                        <span class="themisdb-support-tabs__check">•</span>
                                         <span><?php echo esc_html((string) $reason); ?></span>
                                     </li>
                                 <?php endforeach; ?>
                             </ul>
                         <?php else : ?>
-                            <p class="tv3-feature-tabs__text"><?php esc_html_e('Kein akuter Hinweisbedarf.', 'themisdb-support-portal'); ?></p>
+                            <p class="themisdb-support-tabs__text"><?php esc_html_e('Kein akuter Hinweisbedarf.', 'themisdb-support-portal'); ?></p>
                         <?php endif; ?>
                     </div>
                 </div>
             </section>
 
-            <section class="tv3-feature-tabs__panel tv3-feature-tabs__panel--hidden" role="tabpanel" tabindex="0" aria-labelledby="themisdb-dashboard-tab-access" id="themisdb-dashboard-panel-access" hidden>
-                <div class="tv3-feature-tabs__layout">
-                    <div class="tv3-feature-tabs__benchmark-box">
-                        <div class="tv3-feature-tabs__benchmark-title"><?php esc_html_e('Freigeschaltete Bereiche', 'themisdb-support-portal'); ?></div>
+            <section class="themisdb-support-tabs__panel themisdb-support-tabs__panel--hidden" role="tabpanel" tabindex="0" aria-labelledby="themisdb-dashboard-tab-access" id="themisdb-dashboard-panel-access" hidden>
+                <div class="themisdb-support-tabs__layout">
+                    <div class="themisdb-support-tabs__benchmark-box">
+                        <div class="themisdb-support-tabs__benchmark-title"><?php esc_html_e('Freigeschaltete Bereiche', 'themisdb-support-portal'); ?></div>
                         <?php if (!empty($visible_areas)) : ?>
-                            <div class="tv3-feature-tabs__icon-grid">
+                            <div class="themisdb-support-tabs__icon-grid">
                                 <?php foreach ($visible_areas as $area) : ?>
-                                    <div class="tv3-feature-tabs__icon-item">
-                                        <span class="tv3-feature-tabs__emoji">•</span>
-                                        <span class="tv3-feature-tabs__label"><?php echo esc_html($area['label']); ?></span>
+                                    <div class="themisdb-support-tabs__icon-item">
+                                        <span class="themisdb-support-tabs__emoji">•</span>
+                                        <span class="themisdb-support-tabs__label"><?php echo esc_html($area['label']); ?></span>
                                     </div>
                                 <?php endforeach; ?>
                             </div>
                         <?php endif; ?>
                     </div>
 
-                    <div class="tv3-feature-tabs__benchmark-box">
-                        <div class="tv3-feature-tabs__benchmark-title"><?php esc_html_e('Schnellzugriff', 'themisdb-support-portal'); ?></div>
+                    <div class="themisdb-support-tabs__benchmark-box">
+                        <div class="themisdb-support-tabs__benchmark-title"><?php esc_html_e('Schnellzugriff', 'themisdb-support-portal'); ?></div>
                         <div class="wp-block-buttons">
                             <?php foreach ($visible_areas as $area) : ?>
                             <div class="wp-block-button">
@@ -2165,9 +2296,9 @@ class ThemisDB_Support_Shortcodes {
                 </div>
 
                 <?php if ($can_manage) : ?>
-                    <div class="tv3-feature-tabs__layout" style="margin-top:1.25rem;">
-                        <div class="tv3-feature-tabs__benchmark-box">
-                            <div class="tv3-feature-tabs__benchmark-title"><?php esc_html_e('Administration', 'themisdb-support-portal'); ?></div>
+                    <div class="themisdb-support-tabs__layout" style="margin-top:1.25rem;">
+                        <div class="themisdb-support-tabs__benchmark-box">
+                            <div class="themisdb-support-tabs__benchmark-title"><?php esc_html_e('Administration', 'themisdb-support-portal'); ?></div>
                             <div class="wp-block-buttons">
                                 <div class="wp-block-button">
                                     <a class="wp-block-button__link wp-element-button" href="<?php echo esc_url(admin_url('index.php')); ?>"><?php esc_html_e('WordPress-Dashboard öffnen', 'themisdb-support-portal'); ?></a>
@@ -2181,9 +2312,9 @@ class ThemisDB_Support_Shortcodes {
                 <?php endif; ?>
 
                 <?php if (!$is_authenticated && shortcode_exists('themisdb_support_login')) : ?>
-                    <div class="tv3-feature-tabs__layout" style="margin-top:1.25rem;">
-                        <div class="tv3-feature-tabs__benchmark-box">
-                            <div class="tv3-feature-tabs__benchmark-title"><?php esc_html_e('Support-Anmeldung', 'themisdb-support-portal'); ?></div>
+                    <div class="themisdb-support-tabs__layout" style="margin-top:1.25rem;">
+                        <div class="themisdb-support-tabs__benchmark-box">
+                            <div class="themisdb-support-tabs__benchmark-title"><?php esc_html_e('Support-Anmeldung', 'themisdb-support-portal'); ?></div>
                             <?php echo do_shortcode('[themisdb_support_login]'); ?>
                         </div>
                     </div>

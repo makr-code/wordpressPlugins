@@ -1,4 +1,5 @@
 .secure/
+/vendor/
 
 # Local WordPress runtime artifacts
 wp-local-env/node_modules/

@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- Prepare a central payment-method/provider registry and sandbox-only admin
+  configuration for Stripe, PayPal and S-Haendlerservice/Worldline. Cards route
+  to Worldline; Wero provider approval remains unassigned. Store credential
+  environment-variable names only, not API secrets. Planned card/Sparkasse/Wero
+  methods are visible but disabled and rejected server-side; no external calls,
+  live activation or webhook verification are implemented.
 - License products use `/products/` and a shared cart/checkout dialog rather
   than separate cart/checkout pages. A plugin cart-button shortcode is wired
   into the Pulse header and reused by the Support hub.
@@ -24,6 +30,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   styling unrelated theme or Support elements.
 
 ### Fixed
+- Checkout aborts on legal/payment-method, contract, payment or license
+  persistence failures, retaining the cart session without submission events
+  or premature completion emails. Retries reuse one matching open payment;
+  mismatched/multiple payments require reconciliation. Notification failures
+  after persistence are explicitly reported without inviting resubmission.
+- Cart removal checks selection/total persistence and item synchronization.
+  Clear-cart retains the session on deletion errors and never deletes pending
+  orders with potentially linked business records. Client errors preserve
+  rows, restore button labels and display server messages as plain text.
+- Cart product/edit links leave the checkout frame for the configurator.
+  Pulse front-page pricing now includes the plugin's direct license-shop link.
+- Preset cart and customer-step persistence failures now surface errors rather
+  than advancing checkout. Frame summaries refresh only after a saved step;
+  submission confirmation stays visible when completed form steps are hidden.
 - Woo license entry points now require paid Woo state, an eligible gateway
   mapping, a confirmed compliant linked order and consumer withdrawal waiver.
   Merchandise, cancelled licenses, closed orders and mismatched license links

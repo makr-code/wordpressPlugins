@@ -348,24 +348,10 @@ add_action( 'init', 'themisdb_v3_register_page_taxonomies', 5 );
 add_action( 'init', 'themisdb_v3_register_pattern_categories', 6 );
 add_action( 'add_meta_boxes', 'themisdb_v3_register_announcement_meta_box', 10, 2 );
 add_action( 'save_post', 'themisdb_v3_save_announcement_meta_box', 10, 2 );
-add_action( 'save_post', 'themisdb_v3_sync_ai_coauthors_on_save', 20, 3 );
 add_action( 'wp_enqueue_scripts', 'themisdb_v3_enqueue_plugin_base_styles', 5 );
 add_action( 'wp_enqueue_scripts', 'themisdb_v3_enqueue_icons_integration', 10 );
 add_action( 'wp_footer', 'themisdb_v3_inject_icon_helper_script', 99 );
 add_filter( 'style_loader_src', 'themisdb_v3_force_theme_style_cache_bust', 10, 2 );
-add_filter( 'themisdb_front_slider_enqueue_frontend_style', 'themisdb_v3_use_theme_front_slider_styles' );
-
-/**
- * Keep the slider logic centralized in the plugin while allowing the theme to
- * apply its own visual overrides via CSS and wrapper classes.
- *
- * @param bool $should_enqueue_plugin_style Whether the plugin CSS should load.
- * @return bool
- */
-function themisdb_v3_use_theme_front_slider_styles( $should_enqueue_plugin_style ) {
-    return true;
-}
-
 /**
  * Register a dedicated announcement content type for timed top-bar updates.
  */
@@ -1071,8 +1057,7 @@ function themisdb_v3_get_frontpage_section_copy( $section, array $defaults = arr
 
         $subtitle = trim( (string) get_post_meta( $page->ID, 'tv3_section_subtitle', true ) );
         if ( '' === $subtitle ) {
-            $excerpt = trim( wp_strip_all_tags( (string) get_the_excerpt( $page->ID ) ) );
-            $subtitle = '' !== $excerpt ? $excerpt : wp_trim_words( wp_strip_all_tags( (string) get_post_field( 'post_content', $page->ID ) ), 24, '…' );
+            $subtitle = trim( wp_strip_all_tags( (string) $page->post_excerpt ) );
         }
         if ( '' !== $subtitle ) {
             $copy['subtitle'] = $subtitle;
@@ -1318,29 +1303,6 @@ function themisdb_v3_render_announcement_bar_shortcode( $atts = array() ) {
  * @param bool $linked      Whether author names should be linked.
  * @return array<int,array<string,mixed>>
  */
-function themisdb_v3_sync_ai_coauthors_on_save( int $post_id, WP_Post $post, bool $update ): void {
-    $post_id = absint( $post_id );
-    if ( $post_id <= 0 ) {
-        return;
-    }
-
-    if ( ! isset( $post->post_type ) || ! in_array( $post->post_type, array( 'post', 'page' ), true ) ) {
-        return;
-    }
-
-    $meta_key = 'tv3_ai_coauthors';
-    if ( function_exists( 'AQM_Config' ) && method_exists( 'AQM_Config', 'ai_coauthors_meta' ) ) {
-        $meta_key = AQM_Config::ai_coauthors_meta();
-    }
-
-    $model_names = get_post_meta( $post_id, $meta_key, true );
-    if ( '' === trim( (string) $model_names ) ) {
-        return;
-    }
-
-    themisdb_v3_assign_ai_coauthors_to_post( $post_id, $model_names );
-}
-
 function themisdb_v3_get_post_author_items( int $post_id, int $avatar_size = 40, bool $linked = true ): array {
     $post_id = absint( $post_id );
     if ( $post_id <= 0 ) {
@@ -1683,6 +1645,44 @@ function themisdb_v3_render_single_author_card_html( array $author, int $size = 
 }
 
 /**
+ * Detect supported AI author brands from a display name or guest-author slug.
+ *
+ * @param string $name Display name.
+ * @param string $slug Guest-author slug.
+ * @return string
+ */
+function themisdb_v3_detect_ai_author_brand( string $name, string $slug = '' ): string {
+	$value = strtolower(
+		preg_replace( '/[^a-z0-9]+/', '', sanitize_text_field( $name . ' ' . $slug ) )
+	);
+	$aliases = array(
+		'gemini'          => array( 'gemini' ),
+		'copilot'         => array( 'copilot' ),
+		'gemma4'          => array( 'gemma4' ),
+		'swarmui'         => array( 'swarmui' ),
+		'claude'          => array( 'claude', 'anthropic' ),
+		'gpt4o'           => array( 'gpt4o', 'openaigpt4o' ),
+		'llama'           => array( 'llama' ),
+		'mistral'         => array( 'mistral' ),
+		'deepseek'        => array( 'deepseek' ),
+		'dalle'           => array( 'dalle' ),
+		'stablediffusion' => array( 'stablediffusion' ),
+		'midjourney'      => array( 'midjourney' ),
+		'flux'            => array( 'blackforestflux', 'flux' ),
+	);
+
+	foreach ( $aliases as $brand => $candidates ) {
+		foreach ( $candidates as $candidate ) {
+			if ( false !== strpos( $value, $candidate ) ) {
+				return $brand;
+			}
+		}
+	}
+
+	return '';
+}
+
+/**
  * Resolve AI model names to the guest-author login names used by Co-Authors Plus.
  *
  * @param mixed $model_names Model names as string or array.
@@ -1786,101 +1786,6 @@ function themisdb_v3_resolve_ai_coauthor_logins( $model_names ): array {
     }
 
     return array_values( array_unique( $resolved ) );
-}
-
-/**
- * Persist AI model names as real Co-Authors Plus guest authors on a post.
- *
- * @param int   $post_id     Post ID.
- * @param mixed $model_names Model names as string or array.
- * @return void
- */
-function themisdb_v3_assign_ai_coauthors_to_post( int $post_id, $model_names ): void {
-    $post_id = absint( $post_id );
-    if ( $post_id <= 0 ) {
-        return;
-    }
-
-    if ( ! isset( $GLOBALS['coauthors_plus'] ) || ! is_object( $GLOBALS['coauthors_plus'] ) ) {
-        return;
-    }
-
-    $logins = themisdb_v3_resolve_ai_coauthor_logins( $model_names );
-    if ( empty( $logins ) ) {
-        return;
-    }
-
-    if ( method_exists( $GLOBALS['coauthors_plus'], 'add_coauthors' ) ) {
-        $GLOBALS['coauthors_plus']->add_coauthors( $post_id, $logins, true, 'user_login' );
-    }
-}
-
-/**
- * Detect whether an author record maps to an AI co-author brand.
- *
- * @param string $name Author display name.
- * @param string $slug Author slug.
- * @return string
- */
-function themisdb_v3_detect_ai_author_brand( string $name, string $slug = '' ): string {
-    $haystack = strtolower( trim( $name . ' ' . $slug ) );
-    if ( '' === $haystack ) {
-        return '';
-    }
-
-    if ( false !== strpos( $haystack, 'gemini' ) || false !== strpos( $haystack, 'gimini' ) || false !== strpos( $haystack, 'google-gemini' ) ) {
-        return 'gemini';
-    }
-
-    if ( false !== strpos( $haystack, 'copilot' ) || false !== strpos( $haystack, 'github-copilot' ) ) {
-        return 'copilot';
-    }
-
-    if ( false !== strpos( $haystack, 'gemma4' ) || false !== strpos( $haystack, 'gemma-4' ) || false !== strpos( $haystack, 'gemma' ) ) {
-        return 'gemma4';
-    }
-
-    if ( false !== strpos( $haystack, 'swarmui' ) || false !== strpos( $haystack, 'swarm-ui' ) ) {
-        return 'swarmui';
-    }
-
-    if ( false !== strpos( $haystack, 'claude' ) || false !== strpos( $haystack, 'anthropic' ) || false !== strpos( $haystack, 'anthropic-claude' ) ) {
-        return 'claude';
-    }
-
-    if ( false !== strpos( $haystack, 'gpt-4o' ) || false !== strpos( $haystack, 'gpt4o' ) || false !== strpos( $haystack, 'openai-gpt-4o' ) ) {
-        return 'gpt4o';
-    }
-
-    if ( false !== strpos( $haystack, 'llama' ) || false !== strpos( $haystack, 'meta-llama-3' ) ) {
-        return 'llama';
-    }
-
-    if ( false !== strpos( $haystack, 'mistral' ) || false !== strpos( $haystack, 'mistral-large' ) ) {
-        return 'mistral';
-    }
-
-    if ( false !== strpos( $haystack, 'deepseek' ) || false !== strpos( $haystack, 'r1' ) ) {
-        return 'deepseek';
-    }
-
-    if ( false !== strpos( $haystack, 'dall-e' ) || false !== strpos( $haystack, 'dalle' ) || false !== strpos( $haystack, 'openai-dall-e' ) ) {
-        return 'dalle';
-    }
-
-    if ( false !== strpos( $haystack, 'stable diffusion' ) || false !== strpos( $haystack, 'stablediffusion' ) || false !== strpos( $haystack, 'stable-diffusion' ) ) {
-        return 'stablediffusion';
-    }
-
-    if ( false !== strpos( $haystack, 'midjourney' ) ) {
-        return 'midjourney';
-    }
-
-    if ( false !== strpos( $haystack, 'flux' ) || false !== strpos( $haystack, 'blackforest' ) || false !== strpos( $haystack, 'blackforest-flux' ) ) {
-        return 'flux';
-    }
-
-    return '';
 }
 
 /**
@@ -4432,52 +4337,6 @@ function themisdb_v3_ensure_image_alt_text( $content ) {
     );
 }
 
-add_filter( 'render_block', 'themisdb_v3_adjust_header_login_button', 20, 2 );
-/**
- * Keep header login button consistent with session state on every page.
- *
- * @param string $block_content Rendered block HTML.
- * @param array  $block         Parsed block data.
- * @return string
- */
-function themisdb_v3_adjust_header_login_button( $block_content, $block ) {
-    if ( ! is_string( $block_content ) || '' === $block_content ) {
-        return $block_content;
-    }
-
-    if ( false === strpos( $block_content, 'tv3-header-login' ) ) {
-        return $block_content;
-    }
-
-    if ( ! is_array( $block ) || ! isset( $block['blockName'] ) || 'core/button' !== $block['blockName'] ) {
-        return $block_content;
-    }
-
-    $is_logged_in = is_user_logged_in();
-    $target_url   = $is_logged_in ? wp_logout_url( home_url( '/' ) ) : '#tv3-login-overlay';
-    $label        = $is_logged_in ? __( 'Abmelden', 'themisdb-v3' ) : __( 'Anmelden', 'themisdb-v3' );
-
-    $updated = preg_replace(
-        '/<a\b([^>]*?)href=("|\")(.*?)("|\")(.*?)>/i',
-        '<a$1href="' . esc_url( $target_url ) . '"$5>',
-        $block_content,
-        1
-    );
-
-    if ( ! is_string( $updated ) || '' === $updated ) {
-        $updated = $block_content;
-    }
-
-    $updated = preg_replace(
-        '/(<a\b[^>]*class=("|\")[^"\']*wp-block-button__link[^"\']*("|\")[^>]*>)(.*?)(<\/a>)/is',
-        '$1' . esc_html( $label ) . '$5',
-        $updated,
-        1
-    );
-
-    return is_string( $updated ) ? $updated : $block_content;
-}
-
 add_action( 'wp_enqueue_scripts', 'themisdb_v3_enqueue_assets' );
 
 /**
@@ -4649,6 +4508,14 @@ function themisdb_v3_enqueue_assets() {
         );
     }
 
+	$plugin_integrations_file = get_template_directory() . '/assets/css/plugin-integrations.css';
+	wp_enqueue_style(
+		'themisdb-pulse-plugin-integrations',
+		get_template_directory_uri() . '/assets/css/plugin-integrations.css',
+		array( 'themisdb-pulse-style' ),
+		file_exists( $plugin_integrations_file ) ? (string) filemtime( $plugin_integrations_file ) : THEMISDB_PULSE_VERSION
+	);
+
     $color_scheme_file     = get_template_directory() . '/assets/css/color-schemes.css';
     $color_scheme_version  = file_exists( $color_scheme_file ) ? (string) filemtime( $color_scheme_file ) : THEMISDB_PULSE_VERSION;
     $compact_meta_js_file  = get_template_directory() . '/assets/js/compact-meta-layout.js';
@@ -4661,8 +4528,6 @@ function themisdb_v3_enqueue_assets() {
     $image_lightbox_js_ver  = file_exists( $image_lightbox_js_file ) ? (string) filemtime( $image_lightbox_js_file ) : THEMISDB_PULSE_VERSION;
     $podcast_audio_js_file  = get_template_directory() . '/assets/js/podcast-audio-single.js';
     $podcast_audio_js_ver   = file_exists( $podcast_audio_js_file ) ? (string) filemtime( $podcast_audio_js_file ) : THEMISDB_PULSE_VERSION;
-    $login_overlay_js_file  = get_template_directory() . '/assets/js/login-overlay.js';
-    $login_overlay_js_ver   = file_exists( $login_overlay_js_file ) ? (string) filemtime( $login_overlay_js_file ) : THEMISDB_PULSE_VERSION;
     $live_search_js_file    = get_template_directory() . '/assets/js/live-search.js';
     $live_search_js_ver     = file_exists( $live_search_js_file ) ? (string) filemtime( $live_search_js_file ) : THEMISDB_PULSE_VERSION;
 
@@ -4752,16 +4617,6 @@ function themisdb_v3_enqueue_assets() {
             true
         );
 
-        // Quality feedback slider (nur auf Einzelseiten mit quality_meta)
-        $qf_js_file = get_template_directory() . '/assets/js/quality-feedback.js';
-        $qf_js_ver  = file_exists( $qf_js_file ) ? (string) filemtime( $qf_js_file ) : THEMISDB_PULSE_VERSION;
-        wp_enqueue_script(
-            'themisdb-v3-quality-feedback',
-            get_template_directory_uri() . '/assets/js/quality-feedback.js',
-            array(),
-            $qf_js_ver,
-            true
-        );
     }
 
     if ( is_singular() || is_home() || is_front_page() || is_archive() || is_search() ) {
@@ -4773,268 +4628,16 @@ function themisdb_v3_enqueue_assets() {
             true
         );
     }
-
-    $should_boot_support_ui = shortcode_exists( 'themisdb_support_portal' )
-        && ( themisdb_v3_has_plugin_login_overlay() || themisdb_v3_is_support_page_bridge() );
-
-    if ( themisdb_v3_has_plugin_login_overlay() ) {
-        wp_enqueue_script(
-            'themisdb-v3-login-overlay',
-            get_template_directory_uri() . '/assets/js/login-overlay.js',
-            array(),
-            $login_overlay_js_ver,
-            true
-        );
-
-        wp_localize_script(
-            'themisdb-v3-login-overlay',
-            'themisdbV3LoginOverlay',
-            array(
-                'openLabel'  => __( 'Login-Overlay oeffnen', 'themisdb-v3' ),
-                'closeLabel' => __( 'Login-Overlay schliessen', 'themisdb-v3' ),
-                'isLoggedIn' => is_user_logged_in(),
-                'supportUrl' => esc_url_raw( home_url( '/support/' ) ),
-                'logoutUrl'  => esc_url_raw( wp_logout_url( home_url( '/' ) ) ),
-            )
-        );
-
-    }
-
-    if ( $should_boot_support_ui && function_exists( 'themisdb_support_enqueue_frontend_assets' ) ) {
-        themisdb_support_enqueue_frontend_assets();
-    } elseif ( $should_boot_support_ui && ! wp_script_is( 'themisdb-support-portal-script', 'enqueued' ) && defined( 'THEMISDB_SUPPORT_PLUGIN_URL' ) ) {
-        wp_enqueue_style(
-            'themisdb-support-portal-style',
-            THEMISDB_SUPPORT_PLUGIN_URL . 'assets/css/support-portal.css',
-            array(),
-            defined( 'THEMISDB_SUPPORT_VERSION' ) ? THEMISDB_SUPPORT_VERSION : THEMISDB_PULSE_VERSION
-        );
-
-        wp_enqueue_script(
-            'themisdb-support-portal-script',
-            THEMISDB_SUPPORT_PLUGIN_URL . 'assets/js/support-portal.js',
-            array( 'jquery' ),
-            defined( 'THEMISDB_SUPPORT_VERSION' ) ? THEMISDB_SUPPORT_VERSION : THEMISDB_PULSE_VERSION,
-            true
-        );
-
-        wp_localize_script(
-            'themisdb-support-portal-script',
-            'themisdbSupport',
-            array(
-                'ajaxUrl' => admin_url( 'admin-ajax.php' ),
-                'nonce'   => wp_create_nonce( 'themisdb_support_nonce' ),
-                'strings' => array(
-                    'loading'               => __( 'Laedt...', 'themisdb-support-portal' ),
-                    'error'                 => __( 'Ein Fehler ist aufgetreten', 'themisdb-support-portal' ),
-                    'success'               => __( 'Erfolgreich gespeichert', 'themisdb-support-portal' ),
-                    'verifying'             => __( 'Lizenz wird verifiziert...', 'themisdb-support-portal' ),
-                    'submitting'            => __( 'Ticket wird uebermittelt...', 'themisdb-support-portal' ),
-                    'select_file'           => __( 'Bitte waehlen Sie eine Lizenzdatei aus', 'themisdb-support-portal' ),
-                    'auth_with_license'     => __( 'Mit Lizenz anmelden', 'themisdb-support-portal' ),
-                    'submit_ticket'         => __( 'Ticket senden', 'themisdb-support-portal' ),
-                    'fill_required_fields'  => __( 'Bitte fuellen Sie Betreff und Nachricht aus.', 'themisdb-support-portal' ),
-                ),
-            )
-        );
-    }
 }
 
-/**
- * Return whether the current page is in a support-related frontend context.
- *
- * The support portal and login UI must be scoped to support pages or pages that
- * actually render the plugin shortcodes. They must not appear on the general
- * homepage, blog listings, or other unrelated pages just because the plugin is
- * registered.
- *
- * @return bool
- */
-function themisdb_v3_is_support_ui_context() {
-    if ( is_admin() ) {
-        return false;
+add_shortcode( 'themisdb_v3_support_blog_section', 'themisdb_v3_render_support_blog_section' );
+function themisdb_v3_render_support_blog_section() {
+    $page = get_queried_object();
+    if ( $page instanceof WP_Post && has_shortcode( (string) $page->post_content, 'themisdb_v3_blog_section' ) ) {
+        return '';
     }
 
-    if ( themisdb_v3_is_support_page_bridge() ) {
-        return true;
-    }
-
-    if ( ! is_singular() ) {
-        return false;
-    }
-
-    global $post;
-    if ( ! ( $post instanceof WP_Post ) ) {
-        return false;
-    }
-
-    $slug = sanitize_title( (string) $post->post_name );
-    if ( in_array( $slug, array( 'support', 'kundenportal', 'support-portal' ), true ) ) {
-        return true;
-    }
-
-    $content = (string) $post->post_content;
-    if ( '' === $content ) {
-        return false;
-    }
-
-    foreach ( array( 'themisdb_support_portal', 'themisdb_support_login', 'themisdb_support_hub', 'themisdb_lifecycle_portal', 'themisdb_cockpit', 'themisdb_login' ) as $tag ) {
-        if ( shortcode_exists( $tag ) && has_shortcode( $content, $tag ) ) {
-            return true;
-        }
-    }
-
-    return false;
-}
-
-/**
- * Determine whether plugin-driven login overlay should be rendered.
- *
- * @return bool
- */
-function themisdb_v3_has_plugin_login_overlay() {
-    if ( ! themisdb_v3_is_support_ui_context() ) {
-        return false;
-    }
-
-    if ( themisdb_v3_current_page_uses_plugin_login_ui() ) {
-        return true;
-    }
-
-    return themisdb_v3_is_support_page_bridge();
-}
-
-/**
- * Check if current page already contains plugin-owned login/support shortcodes.
- *
- * @return bool
- */
-function themisdb_v3_current_page_uses_plugin_login_ui() {
-    if ( ! is_singular() ) {
-        return false;
-    }
-
-    global $post;
-    if ( ! ( $post instanceof WP_Post ) ) {
-        return false;
-    }
-
-    $content = (string) $post->post_content;
-    if ( '' === $content ) {
-        return false;
-    }
-
-    foreach ( array( 'themisdb_support_portal', 'themisdb_support_login', 'themisdb_login' ) as $tag ) {
-        if ( shortcode_exists( $tag ) && has_shortcode( $content, $tag ) ) {
-            return true;
-        }
-    }
-
-    return false;
-}
-
-/**
- * Return true when /support should render the plugin portal via theme bridge.
- *
- * @return bool
- */
-function themisdb_v3_is_support_page_bridge() {
-    if ( ! shortcode_exists( 'themisdb_support_portal' ) || ! is_page( 'support' ) ) {
-        return false;
-    }
-
-    $page_template = get_page_template_slug();
-    if ( empty( $page_template ) ) {
-        $page_id = get_queried_object_id();
-        if ( $page_id ) {
-            $page_template = (string) get_post_meta( $page_id, '_wp_page_template', true );
-        }
-    }
-
-    $template_name = wp_basename( (string) $page_template );
-    if ( in_array( $template_name, array( 'page-support.html', 'page-support.php' ), true ) ) {
-        return false;
-    }
-
-    return true;
-}
-
-add_filter( 'the_content', 'themisdb_v3_inject_support_portal_on_support_page', 30 );
-/**
- * Inject support portal on /support when editor content has no portal shortcode.
- *
- * @param string $content Original content.
- * @return string
- */
-function themisdb_v3_inject_support_portal_on_support_page( $content ) {
-    $content = (string) $content;
-    if ( function_exists( 'themisdb_support_maybe_embed_portal_into_page' ) ) {
-        return $content;
-    }
-
-    if ( is_admin() || ! themisdb_v3_is_support_page_bridge() ) {
-        return $content;
-    }
-
-    if ( shortcode_exists( 'themisdb_support_portal' ) && has_shortcode( $content, 'themisdb_support_portal' ) ) {
-        return $content;
-    }
-
-    return $content . "\n\n" . do_shortcode( '[themisdb_support_portal]' );
-}
-
-add_action( 'wp_footer', 'themisdb_v3_render_plugin_login_overlay', 40 );
-/**
- * Render global login overlay driven by support/order plugin shortcodes.
- */
-function themisdb_v3_render_plugin_login_overlay() {
-    if ( is_admin() || ! themisdb_v3_has_plugin_login_overlay() ) {
-        return;
-    }
-
-    $has_support_portal = shortcode_exists( 'themisdb_support_portal' );
-    $has_support_login  = shortcode_exists( 'themisdb_support_login' );
-    $has_order_login    = shortcode_exists( 'themisdb_login' );
-    $active_panel       = $has_support_portal ? 'support' : 'order';
-    $dialog_title_id    = 'tv3-login-overlay-title';
-
-    $support_shortcode = $has_support_login ? 'themisdb_support_login' : 'themisdb_support_portal';
-
-    echo '<div class="tv3-login-overlay" id="tv3-login-overlay" hidden aria-hidden="true">';
-    echo '<div class="tv3-login-overlay__backdrop" data-tv3-login-close></div>';
-    echo '<div class="tv3-login-overlay__dialog" role="dialog" aria-modal="true" aria-labelledby="' . esc_attr( $dialog_title_id ) . '">';
-    echo '<div class="tv3-login-overlay__header">';
-    echo '<h2 class="tv3-login-overlay__title" id="' . esc_attr( $dialog_title_id ) . '">' . esc_html__( 'Anmeldung', 'themisdb-v3' ) . '</h2>';
-    echo '<button type="button" class="tv3-login-overlay__close" data-tv3-login-close aria-label="' . esc_attr__( 'Schliessen', 'themisdb-v3' ) . '">x</button>';
-    echo '</div>';
-
-    if ( $has_support_portal && $has_order_login ) {
-        echo '<div class="tv3-login-overlay__tabs" role="tablist" aria-label="' . esc_attr__( 'Login-Anbieter', 'themisdb-v3' ) . '">';
-        echo '<button type="button" class="tv3-login-overlay__tab is-active" role="tab" id="tv3-login-tab-support" data-tv3-login-tab="support" aria-controls="tv3-login-panel-support" aria-selected="true" tabindex="0">' . esc_html__( 'Support-Portal', 'themisdb-v3' ) . '</button>';
-        echo '<button type="button" class="tv3-login-overlay__tab" role="tab" id="tv3-login-tab-order" data-tv3-login-tab="order" aria-controls="tv3-login-panel-order" aria-selected="false" tabindex="-1">' . esc_html__( 'Kundenkonto', 'themisdb-v3' ) . '</button>';
-        echo '</div>';
-    }
-
-    echo '<div class="tv3-login-overlay__panels">';
-
-    if ( $has_support_portal ) {
-        $is_support_active = 'support' === $active_panel;
-        echo '<section class="tv3-login-overlay__panel' . ( $is_support_active ? ' is-active' : '' ) . '" id="tv3-login-panel-support" role="tabpanel" aria-labelledby="tv3-login-tab-support" data-tv3-login-panel="support"' . ( $is_support_active ? '' : ' hidden' ) . ' aria-hidden="' . ( $is_support_active ? 'false' : 'true' ) . '">';
-        echo do_shortcode( '[' . $support_shortcode . ']' );
-        echo '</section>';
-    }
-
-    if ( $has_order_login ) {
-        $is_order_active = ! $has_support_portal && 'order' === $active_panel;
-        echo '<section class="tv3-login-overlay__panel' . ( $is_order_active ? ' is-active' : '' ) . '" id="tv3-login-panel-order" role="tabpanel" aria-labelledby="tv3-login-tab-order" data-tv3-login-panel="order"' . ( $is_order_active ? '' : ' hidden' ) . ' aria-hidden="' . ( $is_order_active ? 'false' : 'true' ) . '">';
-        echo '<script>window.themisdbOrder = window.themisdbOrder || { ajaxUrl: ' . wp_json_encode( admin_url( 'admin-ajax.php' ) ) . ' };</script>';
-        echo do_shortcode( '[themisdb_login]' );
-        echo '</section>';
-    }
-
-    echo '</div>';
-    echo '</div>';
-    echo '</div>';
+    return do_shortcode( '[themisdb_v3_blog_section limit="9" post_types="post" category="support" priority_tag="featured,recommended,frontpage-feature" excerpt_words="24" show_heading="false"]' );
 }
 
 add_filter( 'body_class', 'themisdb_v3_apply_color_scheme_body_class' );
@@ -5540,21 +5143,6 @@ function themisdb_v3_save_relationship_metabox( $post_id ) {
     }
 
     themisdb_v3_sync_bidirectional_relationships( $post_id, $old_object_ids, $object_ids, $old_post_ids, $post_ids );
-}
-
-add_filter( 'themisdb_persistent_podcast_player_html', 'themisdb_v3_hide_persistent_podcast_player', 10, 2 );
-function themisdb_v3_hide_persistent_podcast_player( $html, $payload ) {
-    return '';
-}
-
-add_filter( 'themisdb_persistent_podcast_player_enqueue_frontend_style', '__return_false' );
-
-add_action( 'wp_enqueue_scripts', 'themisdb_v3_dequeue_persistent_podcast_player_assets', 100 );
-function themisdb_v3_dequeue_persistent_podcast_player_assets() {
-    wp_dequeue_style( 'ppp-player-style' );
-    wp_deregister_style( 'ppp-player-style' );
-    wp_dequeue_script( 'ppp-player-script' );
-    wp_deregister_script( 'ppp-player-script' );
 }
 
 /**
@@ -7609,20 +7197,10 @@ function themisdb_v3_register_stats_counter_block() {
    ===================================================================== */
 
 /**
- * Register tv3_ article meta fields so the WP REST API can write them.
+ * Register theme-owned article media markup.
  */
 add_action( 'init', 'themisdb_v3_register_article_meta' );
 function themisdb_v3_register_article_meta(): void {
-    $string_field = array(
-        'type'              => 'string',
-        'single'            => true,
-        'show_in_rest'      => true,
-        'default'           => '',
-        'sanitize_callback' => 'sanitize_text_field',
-        'auth_callback'     => static function () {
-            return current_user_can( 'edit_posts' );
-        },
-    );
     $html_field = array(
         'type'              => 'string',
         'single'            => true,
@@ -7635,28 +7213,7 @@ function themisdb_v3_register_article_meta(): void {
     );
 
     foreach ( array( 'post', 'page' ) as $pt ) {
-        register_post_meta( $pt, 'tv3_quality_score',     $string_field );
-        register_post_meta( $pt, 'tv3_impact_score',      $string_field );
-        register_post_meta( $pt, 'tv3_readability_score', $string_field );
-        register_post_meta( $pt, 'tv3_fidelity_score',    $string_field );
-        register_post_meta( $pt, 'tv3_quality_summary',   $string_field );
-        register_post_meta( $pt, 'tv3_ai_coauthors',      $string_field );
         register_post_meta( $pt, 'tv3_media_html',        $html_field );
-        // Persistenter gleitender Durchschnitt aus Benutzer-Feedback (ohne Auth-Einschränkung,
-        // da Community-Werte von nicht eingeloggten Besuchern stammen können).
-        $uf_field = array(
-            'type'              => 'integer',
-            'single'            => true,
-            'show_in_rest'      => false,
-            'default'           => 0,
-            'sanitize_callback' => 'absint',
-            'auth_callback'     => '__return_true',
-        );
-        register_post_meta( $pt, 'tv3_uf_quality',     $uf_field );
-        register_post_meta( $pt, 'tv3_uf_impact',      $uf_field );
-        register_post_meta( $pt, 'tv3_uf_readability', $uf_field );
-        register_post_meta( $pt, 'tv3_uf_fidelity',    $uf_field );
-        register_post_meta( $pt, 'tv3_uf_count',       $uf_field );
     }
 }
 
@@ -7737,218 +7294,16 @@ function themisdb_v3_live_search( WP_REST_Request $request ) {
     return new WP_REST_Response( $results, 200 );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Quality Feedback REST Endpoint
-// ─────────────────────────────────────────────────────────────────────────────
-
-add_action( 'rest_api_init', 'themisdb_v3_register_quality_feedback_endpoint' );
-
-function themisdb_v3_register_quality_feedback_endpoint(): void {
-    register_rest_route( 'themisdb/v1', '/quality-feedback', array(
-        array(
-            'methods'             => WP_REST_Server::READABLE,
-            'callback'            => 'themisdb_v3_get_quality_feedback',
-            'permission_callback' => '__return_true',
-            'args'                => array(
-                'post_id' => array( 'required' => true, 'type' => 'integer', 'minimum' => 1 ),
-            ),
-        ),
-        array(
-            'methods'             => WP_REST_Server::CREATABLE,
-            'callback'            => 'themisdb_v3_save_quality_feedback',
-            'permission_callback' => '__return_true',
-            'args'                => array(
-                'post_id'     => array( 'required' => true, 'type' => 'integer', 'minimum' => 1 ),
-                'quality'     => array( 'required' => false, 'type' => 'integer', 'minimum' => 0, 'maximum' => 100 ),
-                'impact'      => array( 'required' => false, 'type' => 'integer', 'minimum' => 0, 'maximum' => 100 ),
-                'readability' => array( 'required' => false, 'type' => 'integer', 'minimum' => 0, 'maximum' => 100 ),
-                'fidelity'    => array( 'required' => false, 'type' => 'integer', 'minimum' => 0, 'maximum' => 100 ),
-            ),
-        ),
-    ) );
-}
-
 /**
- * Liest Session-Feedback für einen Post (Session-basiert via PHP-Session).
- */
-function themisdb_v3_get_quality_feedback( WP_REST_Request $req ): WP_REST_Response {
-    if ( session_status() === PHP_SESSION_NONE ) {
-        session_start();
-    }
-    $post_id = (int) $req->get_param( 'post_id' );
-    $key     = 'tv3_qf_' . $post_id;
-    $data    = isset( $_SESSION[ $key ] ) ? $_SESSION[ $key ] : null;
-    return new WP_REST_Response( array( 'feedback' => $data ), 200 );
-}
-
-/**
- * Speichert Session-Feedback für einen Post.
- */
-function themisdb_v3_save_quality_feedback( WP_REST_Request $req ): WP_REST_Response {
-    if ( session_status() === PHP_SESSION_NONE ) {
-        session_start();
-    }
-    $post_id = (int) $req->get_param( 'post_id' );
-    $key     = 'tv3_qf_' . $post_id;
-
-    $criteria = array( 'quality', 'impact', 'readability', 'fidelity' );
-    $stored   = isset( $_SESSION[ $key ] ) ? (array) $_SESSION[ $key ] : array();
-
-    // Prüfen ob diese Session bereits einen Beitrag gezählt hat (Doppelzählung vermeiden).
-    $session_counted_key = 'tv3_qf_counted_' . $post_id;
-    $already_counted     = ! empty( $_SESSION[ $session_counted_key ] );
-
-    $new_values = array();
-    foreach ( $criteria as $c ) {
-        $val = $req->get_param( $c );
-        if ( null !== $val ) {
-            $new_values[ $c ] = max( 0, min( 100, (int) $val ) );
-            $stored[ $c ]     = $new_values[ $c ];
-        }
-    }
-    $_SESSION[ $key ] = $stored;
-
-    // Gleitenden Durchschnitt in WP post meta persistieren.
-    if ( ! empty( $new_values ) && get_post( $post_id ) ) {
-        $old_count = (int) get_post_meta( $post_id, 'tv3_uf_count', true );
-        // Bei erstmaliger Session-Submission Zähler erhöhen, bei Korrektur gleich lassen.
-        $new_count = $already_counted ? max( 1, $old_count ) : $old_count + 1;
-        $meta_map  = array(
-            'quality'     => 'tv3_uf_quality',
-            'impact'      => 'tv3_uf_impact',
-            'readability' => 'tv3_uf_readability',
-            'fidelity'    => 'tv3_uf_fidelity',
-        );
-        foreach ( $new_values as $c => $val ) {
-            $meta_key = $meta_map[ $c ] ?? '';
-            if ( ! $meta_key ) {
-                continue;
-            }
-            $old_avg = (int) get_post_meta( $post_id, $meta_key, true );
-            if ( $already_counted && $old_count >= 1 ) {
-                // Korrektur: alten Beitrag dieser Session herausrechnen und neuen einsetzen.
-                $old_session_val = isset( $stored[ $c ] ) ? (int) $stored[ $c ] : $val;
-                $new_avg = (int) round( ( $old_avg * $old_count - $old_session_val + $val ) / $old_count );
-            } else {
-                $new_avg = $new_count > 1
-                    ? (int) round( ( $old_avg * $old_count + $val ) / $new_count )
-                    : $val;
-            }
-            update_post_meta( $post_id, $meta_key, max( 0, min( 100, $new_avg ) ) );
-        }
-        update_post_meta( $post_id, 'tv3_uf_count', $new_count );
-        $_SESSION[ $session_counted_key ] = true;
-    }
-
-    return new WP_REST_Response( array( 'saved' => true, 'feedback' => $stored ), 200 );
-}
-
-// Start session early if not already started.
-add_action( 'init', static function (): void {
-    if ( session_status() === PHP_SESSION_NONE && ! headers_sent() ) {
-        session_start();
-    }
-} );
-
-/**
- * Shortcode [themisdb_v3_quality_meta] – zeigt KI-Qualitätsbewertung mit interaktivem Benutzer-Feedback.
+ * Delegate quality feedback rendering to the Quality Meter plugin.
+ *
+ * @param array $atts Shortcode attributes.
+ * @return string
  */
 function themisdb_v3_render_quality_meta_shortcode( array $atts ): string {
-    $post_id = get_the_ID();
-    if ( ! $post_id ) {
-        return '';
-    }
-
-    $quality     = (string) get_post_meta( $post_id, 'tv3_quality_score', true );
-    $impact      = (string) get_post_meta( $post_id, 'tv3_impact_score', true );
-    $readability = (string) get_post_meta( $post_id, 'tv3_readability_score', true );
-    $fidelity    = (string) get_post_meta( $post_id, 'tv3_fidelity_score', true );
-    $summary     = (string) get_post_meta( $post_id, 'tv3_quality_summary', true );
-
-    $has_any_ai_score = '' !== $quality || '' !== $impact || '' !== $readability || '' !== $fidelity;
-
-    // Session-Feedback laden
-    if ( session_status() === PHP_SESSION_NONE ) {
-        session_start();
-    }
-    $session_key = 'tv3_qf_' . $post_id;
-    $user_fb     = isset( $_SESSION[ $session_key ] ) ? (array) $_SESSION[ $session_key ] : array();
-
-    /**
-     * Hilfsfunktion: Balken + interaktiver Slider.
-     *
-     * @param string $label   Label text.
-     * @param string $key     Criterion key (quality|impact|readability|fidelity).
-     * @param string $raw     KI-Score (numeric string or empty).
-     * @param array  $user_fb User session feedback.
-     * @return string HTML.
-     */
-    $score_row = static function ( string $label, string $key, string $raw, array $user_fb ): string {
-        $has_ai = '' !== $raw && is_numeric( $raw );
-        // Ohne KI-Metrik nutzen wir einen neutralen Startwert, damit das Feedback-System nutzbar bleibt.
-        $ai_val  = $has_ai ? max( 0, min( 100, (int) $raw ) ) : 50;
-        $has_ufb = isset( $user_fb[ $key ] );
-        $ufb_val = $has_ufb ? (int) $user_fb[ $key ] : $ai_val;
-
-        // Combined score: average of AI and user (50/50 when user has rated)
-        $display_val = $has_ufb ? (int) round( ( $ai_val + $ufb_val ) / 2 ) : $ai_val;
-        $hue         = (int) round( $display_val * 1.2 );
-        $color       = 'hsl(' . $hue . ',60%,42%)';
-
-        $ai_hue   = (int) round( $ai_val * 1.2 );
-        $ai_color = 'hsl(' . $ai_hue . ',60%,42%)';
-
-        return '<div class="tv3-qm-row" data-criterion="' . esc_attr( $key ) . '">'
-            . '<span class="tv3-qm-label">'
-            .   esc_html( $label )
-            .   '<span class="tv3-qm-ai-hint" title="KI-Wert: ' . $ai_val . '"> · ' . $ai_val . '</span>'
-            . '</span>'
-            . '<span class="tv3-qm-bars">'
-            .   '<span class="tv3-qm-bar-wrap">'
-            .     '<span class="tv3-qm-bar" style="width:' . $display_val . '%;background:' . $color . '"></span>'
-            .   '</span>'
-            .   '<input type="range" class="tv3-qm-slider" '
-            .          'min="0" max="100" step="1" '
-            .          'value="' . esc_attr( (string) $ufb_val ) . '" '
-            .          'data-ai="' . esc_attr( (string) $ai_val ) . '" '
-            .          'data-key="' . esc_attr( $key ) . '" '
-            .          ( $has_ufb ? 'data-active="1"' : '' ) . ' '
-            .          'aria-label="' . esc_attr( $label ) . ' Ihre Bewertung">'
-            . '</span>'
-            . '<span class="tv3-qm-val">' . $display_val . '</span>'
-            . '</div>';
-    };
-
-    $rows  = $score_row( 'Qualität',   'quality',     $quality,     $user_fb );
-    $rows .= $score_row( 'Impact',     'impact',      $impact,      $user_fb );
-    $rows .= $score_row( 'Lesbarkeit', 'readability', $readability, $user_fb );
-    $rows .= $score_row( 'Treue',      'fidelity',    $fidelity,    $user_fb );
-
-    $summary_html = '';
-    if ( $summary ) {
-        $summary_html = '<p class="tv3-qm-summary">' . esc_html( $summary ) . '</p>';
-    } elseif ( ! $has_any_ai_score ) {
-        $summary_html = '<p class="tv3-qm-summary">Für diese Seite liegen keine KI-Metriken vor. Sie können die Kriterien dennoch manuell bewerten.</p>';
-    }
-
-    $has_any_feedback = ! empty( $user_fb );
-    $feedback_note    = $has_any_feedback
-        ? '<span class="tv3-qm-feedback-note tv3-qm-feedback-active">Ihre Bewertung ist eingeflossen <button class="tv3-qm-reset" type="button" aria-label="Bewertung zurücksetzen">↺</button></span>'
-        : '<span class="tv3-qm-feedback-note">Schieberegler: Ihre Bewertung</span>';
-
-    // Inline JSON für JS
-    $js_data = wp_json_encode( array(
-        'postId'  => $post_id,
-        'restUrl' => esc_url_raw( rest_url( 'themisdb/v1/quality-feedback' ) ),
-        'nonce'   => wp_create_nonce( 'wp_rest' ),
-    ) );
-
-    return '<div class="tv3-quality-meta" data-qf=\'' . $js_data . '\'>'
-        . '<h4 class="tv3-qm-title">KI-Bewertung <span class="tv3-qm-model">gemma4</span>' . $feedback_note . '</h4>'
-        . '<div class="tv3-qm-legend"><span class="tv3-qm-leg-ki">■ KI</span><span class="tv3-qm-leg-combined">■ Kombiniert</span></div>'
-        . $rows
-        . $summary_html
-        . '</div>';
+    return class_exists( 'AQM_Shortcode' )
+        ? AQM_Shortcode::render( $atts )
+        : '';
 }
 
 /**

@@ -11,24 +11,11 @@ permissions:
   contents: read
 
 env:
-  PHP_VERSION: 7.4
-  WORDPRESS_VERSION: 6.0
+  PHP_VERSION: '8.2'
 
 jobs:
   test:
     runs-on: ubuntu-latest
-    
-    services:
-      mysql:
-        image: mysql:8.4
-        env:
-          MYSQL_DATABASE: wordpress_test
-          MYSQL_ROOT_PASSWORD: root
-        options: >-
-          --health-cmd="mysqladmin ping"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=3
     
     steps:
       - uses: actions/checkout@v4
@@ -53,40 +40,42 @@ jobs:
           tools: composer
       
       - name: Install dependencies
-        run: |
-          composer install --prefer-dist --no-progress
-          npm install --legacy-peer-deps
+        run: composer install --prefer-dist --no-progress --no-interaction
       
       - name: PHP Lint
         run: |
-          find . -name "*.php" \
-            ! -path "./vendor/*" \
-            ! -path "./node_modules/*" \
-            ! -path "./.git/*" \
-            -exec php -l {} \; | \
-            grep -v "No syntax errors" && exit 1 || exit 0
+          set -o pipefail
+          find . -type d \( -name vendor -o -name node_modules -o -name .git \) -prune -o \
+            -name '*.php' -print0 | xargs -0 -n1 php -l >/dev/null
       
-      - name: PHPCS (WordPress Coding Standards)
-        run: |
-          ./vendor/bin/phpcs --standard=WordPress --extensions=php \
-            --ignore=vendor,node_modules \
-            themisdb-support-portal/includes/ \
-            themisdb-order-request/includes/
+      - name: PHPCS (WordPress Coding Standards debt gate)
+        run: php scripts/check-phpcs-baseline.php
       
       - name: PHPUnit Tests
         run: |
           ./vendor/bin/phpunit --configuration phpunit.xml
       
-      - name: Upload Coverage to Codecov
-        uses: codecov/codecov-action@v3
-        if: always()
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          files: ./coverage.xml
-          flags: unittests
-          fail_ci_if_error: false
+          node-version: 24
+          cache: npm
+      - name: Install browser test dependencies
+        run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Isolated customer journey
+        env:
+          THEMISDB_E2E_PROJECT: themisdb-e2e-ci-${{ github.run_id }}-${{ github.run_attempt }}
+          THEMISDB_E2E_ALL_PLUGINS: 1
+        run: bash tests/e2e/run.sh
 
   build-artifacts:
-    needs: test
+    needs: [test, e2e]
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/v')
     permissions:
@@ -183,8 +172,17 @@ jobs:
           ls -lh build/*.zip 2>/dev/null || echo "(none)"
           echo "========================"
 
+      - name: Check bundle dispatch availability
+        id: dispatch-token
+        env:
+          DISPATCH_TOKEN: ${{ secrets.THEMISDB_REPO_TOKEN }}
+        run: |
+          if [ -n "$DISPATCH_TOKEN" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Notify ThemisDB repo (trigger bundle release)
-        if: ${{ secrets.THEMISDB_REPO_TOKEN != '' }}
+        if: ${{ steps.dispatch-token.outputs.available == 'true' }}
         uses: peter-evans/repository-dispatch@v3
         with:
           token: ${{ secrets.THEMISDB_REPO_TOKEN }}

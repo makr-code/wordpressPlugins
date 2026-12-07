@@ -14,7 +14,6 @@ class TDET_Tracker {
     const META_COMPLETIONS = '_themisdb_podcast_completions';
 
     const VALID_EVENTS = [ 'view', 'read', 'podcast_play', 'podcast_complete' ];
-
     private static ?self $instance = null;
 
     public static function get_instance(): self {
@@ -40,7 +39,7 @@ class TDET_Tracker {
             [
                 'methods'             => WP_REST_Server::CREATABLE,
                 'callback'            => [ $this, 'handle_track' ],
-                'permission_callback' => '__return_true', // aggregated counters only; no auth required
+                'permission_callback' => [ $this, 'check_track_permission' ],
                 'args'                => [
                     'post_id' => [
                         'required'          => true,
@@ -57,11 +56,21 @@ class TDET_Tracker {
         );
     }
 
+    public function check_track_permission( WP_REST_Request $request ): bool {
+        $nonce = (string) $request->get_header( 'X-WP-Nonce' );
+        $visitor_token = (string) $request->get_header( 'X-TDET-Visitor' );
+        $expected = self::get_request_visitor_token();
+        return (bool) wp_verify_nonce( $nonce, 'wp_rest' ) &&
+            '' !== $expected &&
+            hash_equals( $expected, $visitor_token );
+    }
+
     public function handle_track( WP_REST_Request $request ): WP_REST_Response {
         $post_id = $request->get_param( 'post_id' );
         $event   = $request->get_param( 'event' );
 
-        if ( ! get_post( $post_id ) ) {
+        $post = get_post( $post_id );
+        if ( ! $post || 'publish' !== $post->post_status ) {
             return new WP_REST_Response( [ 'error' => 'invalid_post' ], 404 );
         }
 
@@ -76,6 +85,15 @@ class TDET_Tracker {
         if ( ! $meta_key ) {
             return new WP_REST_Response( [ 'error' => 'unknown_event' ], 400 );
         }
+
+        $event_key = 'tdet_seen_' . hash(
+            'sha256',
+            self::get_request_visitor_token() . '|' . $post_id . '|' . $event
+        );
+        if ( get_transient( $event_key ) ) {
+            return new WP_REST_Response( [ 'ok' => true, 'duplicate' => true ], 200 );
+        }
+        set_transient( $event_key, 1, DAY_IN_SECONDS );
 
         $current = (int) get_post_meta( $post_id, $meta_key, true );
         update_post_meta( $post_id, $meta_key, $current + 1 );
@@ -112,9 +130,23 @@ class TDET_Tracker {
             [
                 'restUrl'    => rest_url( 'themisdb/v1/track' ),
                 'nonce'      => wp_create_nonce( 'wp_rest' ),
+                'visitorToken' => self::get_request_visitor_token(),
                 'postId'     => (int) $post_id,
                 'hasPodcast' => ! empty( get_post_meta( $post_id, 'audio_url', true ) ),
             ]
         );
+    }
+
+    private static function get_request_visitor_token(): string {
+        $ip = isset( $_SERVER['REMOTE_ADDR'] )
+            ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) )
+            : '';
+        $ua = isset( $_SERVER['HTTP_USER_AGENT'] )
+            ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) )
+            : '';
+        if ( '' === $ip || '' === $ua ) {
+            return '';
+        }
+        return hash_hmac( 'sha256', substr( $ip . '|' . $ua, 0, 255 ), wp_salt( 'nonce' ) );
     }
 }
