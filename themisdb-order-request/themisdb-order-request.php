@@ -186,20 +186,10 @@ function themisdb_order_request_init() {
     // Ensure core public pages exist independently of the active theme.
     themisdb_order_ensure_contact_page();
 
-    // Ensure new scheduled jobs are present for already-installed instances.
-    themisdb_order_request_ensure_scheduled_events();
-    
     // Load text domain for translations
     load_plugin_textdomain('themisdb-order-request', false, dirname(plugin_basename(__FILE__)) . '/languages');
 }
 add_action('plugins_loaded', 'themisdb_order_request_init');
-
-/**
- * Ensure recurring cron events exist for operational maintenance.
- */
-function themisdb_order_request_ensure_scheduled_events() {
-    wp_clear_scheduled_hook('themisdb_support_github_status_refresh');
-}
 
 /**
  * Ensure a published /contact page exists.
@@ -342,8 +332,6 @@ function themisdb_order_request_activate() {
         wp_schedule_event(time(), 'daily', 'themisdb_support_benefits_expiry_check');
     }
 
-    wp_clear_scheduled_hook('themisdb_support_github_status_refresh');
-    
     // Flush rewrite rules
     flush_rewrite_rules();
 }
@@ -368,11 +356,6 @@ function themisdb_order_request_deactivate() {
     $timestamp = wp_next_scheduled('themisdb_support_benefits_expiry_check');
     if ($timestamp) {
         wp_unschedule_event($timestamp, 'themisdb_support_benefits_expiry_check');
-    }
-
-    $timestamp = wp_next_scheduled('themisdb_support_github_status_refresh');
-    if ($timestamp) {
-        wp_unschedule_event($timestamp, 'themisdb_support_github_status_refresh');
     }
 
     $timestamp = wp_next_scheduled('themisdb_contract_lifecycle_execute');

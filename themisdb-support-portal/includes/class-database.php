@@ -242,6 +242,8 @@ class ThemisDB_Support_Database {
         $wpdb->query("DROP TABLE IF EXISTS {$wpdb->prefix}themisdb_support_tickets");
         $wpdb->query("DROP TABLE IF EXISTS {$wpdb->prefix}themisdb_customer_sessions");
         $wpdb->query("DROP TABLE IF EXISTS {$wpdb->prefix}themisdb_customer_accounts");
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Fixed plugin-owned incident table cleanup.
+        $wpdb->query("DROP TABLE IF EXISTS {$wpdb->prefix}themisdb_incident_log");
         $wpdb->query("DROP TABLE IF EXISTS {$wpdb->prefix}themisdb_mail_log");
     }
 }
