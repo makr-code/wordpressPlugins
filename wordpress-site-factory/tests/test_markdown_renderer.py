@@ -180,6 +180,35 @@ def test_nested_lists_render_without_breaking():
     assert "http://localhost/wordpress/about-page" in html
 
 
+def test_complex_inline_nested_lists_and_footnotes_are_preserved():
+    source = """
+Paragraph with **strong**, *emphasis*, ~~strike~~ and `inline-code`.
+
+- parent
+  - child
+    1. grandchild
+
+Reference[^structure]
+
+[^structure]: Footnote body.
+"""
+
+    html = docs_import.markdown_to_html(
+        source,
+        current_relative_path="pages/complex.md",
+    )
+
+    assert "<strong>strong</strong>" in html
+    assert "<em>emphasis</em>" in html
+    assert "<del>strike</del>" in html
+    assert "<code>inline-code</code>" in html
+    assert "<li>parent<ul>" in html
+    assert "<li>child<ol>" in html
+    assert 'href="#fn-structure"' in html
+    assert 'id="fn-structure"' in html
+    assert "Footnote body." in html
+
+
 def test_malformed_links_do_not_crash_rendering():
     html = docs_import.markdown_to_html(
         load_fixture("malformed_links.md"),
