@@ -354,7 +354,9 @@ class TDSS_Exporter {
 		if ( empty( $selected_post_ids ) ) {
 			$current_options = array();
 			foreach ( TDSS_State::allowed_options() as $name ) {
-				$current_options[ $name ] = get_option( $name );
+				$current_options[ $name ] = 'nav_menu_locations' === $name
+					? get_theme_mod( 'nav_menu_locations', array() )
+					: get_option( $name );
 			}
 		}
 		$old_options = (array) get_option( 'tdss_option_snapshot', array() );

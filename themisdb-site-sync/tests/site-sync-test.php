@@ -110,7 +110,7 @@ update_option(
 	array( 'post', 'attachment', 'guest-author', 'nav_menu_item' ),
 	false
 );
-update_option( 'tdss_allowed_taxonomies', array( 'category', 'post_tag', 'author' ), false );
+update_option( 'tdss_allowed_taxonomies', array( 'category', 'post_tag', 'author', 'nav_menu' ), false );
 update_option(
 	'tdss_allowed_meta_keys',
 	array(
@@ -127,8 +127,9 @@ update_option(
 	),
 	false
 );
-update_option( 'tdss_allowed_options', array( 'blogdescription', 'page_on_front' ), false );
+update_option( 'tdss_allowed_options', array( 'blogdescription', 'page_on_front', 'nav_menu_locations' ), false );
 $old_page_on_front = get_option( 'page_on_front' );
+$old_nav_menu_locations = get_theme_mod( 'nav_menu_locations', null );
 
 update_option( 'tdss_mode', 'source', false );
 $selected_post_id = wp_insert_post(
@@ -247,6 +248,30 @@ tdss_check(
 		&& array( 'nav_menu_item' ) === $menu_post_types,
 	'Taxonomy menu references include their target term as an export dependency'
 );
+$source_menu = wp_insert_term(
+	'Site Sync Source Menu ' . strtolower( wp_generate_password( 6, false, false ) ),
+	'nav_menu'
+);
+$source_menu_id = is_wp_error( $source_menu ) ? 0 : (int) $source_menu['term_id'];
+set_theme_mod( 'nav_menu_locations', array( 'primary' => $source_menu_id ) );
+update_option( 'tdss_option_snapshot', array( 'nav_menu_locations' => array() ), false );
+$nav_build = $build_method->invoke( null, 1, 2, trailingslashit( $article_storage ), array() );
+$nav_option_operation = null;
+foreach ( $nav_build['operations'] as $nav_operation ) {
+	if ( 'option.set' === ( $nav_operation['op'] ?? '' ) && 'nav_menu_locations' === ( $nav_operation['name'] ?? '' ) ) {
+		$nav_option_operation = $nav_operation;
+	}
+}
+tdss_check(
+	is_array( $nav_option_operation )
+		&& 0 === strpos( (string) ( $nav_option_operation['value']['primary'] ?? '' ), 'tdss_term:' ),
+	'Menu locations are exported from the active theme modification as term references'
+);
+if ( null === $old_nav_menu_locations ) {
+	remove_theme_mod( 'nav_menu_locations' );
+} else {
+	set_theme_mod( 'nav_menu_locations', $old_nav_menu_locations );
+}
 wp_set_current_user( 1 );
 $admin = new TDSS_Admin();
 $row_actions = $admin->post_row_actions( array(), get_post( $selected_post_id ) );
@@ -535,21 +560,47 @@ tdss_check( ! is_wp_error( $applied4 ), 'Failed revision can be retried after a 
 tdss_check( 'Delta Restored' === get_post_field( 'post_title', $post_id ), 'Restore revision updates the same post' );
 tdss_check( 0 === (int) get_post_thumbnail_id( $post_id ), 'Removed allowed metadata is reconciled on the receiver' );
 
+$receiver_menu_uuid = wp_generate_uuid4();
 tdss_release(
 	5,
 	4,
 	array(
 		array(
+			'op'          => 'term.upsert',
+			'entity_uuid' => $receiver_menu_uuid,
+			'revision'    => 5,
+			'term'        => array(
+				'taxonomy'       => 'nav_menu',
+				'name'           => 'Site Sync Receiver Menu',
+				'slug'           => 'site-sync-receiver-menu',
+				'description'    => '',
+				'parent_uuid'    => '',
+				'hierarchy_depth' => 0,
+			),
+		),
+		array(
 			'op'       => 'option.set',
 			'name'     => 'page_on_front',
 			'value'    => 'tdss_uuid:' . $post_uuid,
 			'revision' => 5,
-		)
+		),
+		array(
+			'op'       => 'option.set',
+			'name'     => 'nav_menu_locations',
+			'value'    => array( 'primary' => 'tdss_term:' . $receiver_menu_uuid ),
+			'revision' => 5,
+		),
 	)
 );
 $applied5 = TDSS_Receiver::approve_and_apply( 5 );
 tdss_check( ! is_wp_error( $applied5 ), 'Receiver applies an option delta with post UUID resolution' );
 tdss_check( $post_id === (int) get_option( 'page_on_front' ), 'Front-page option uses the mapped target post ID' );
+$receiver_menu_id = (int) get_theme_mod( 'nav_menu_locations' )['primary'];
+tdss_check(
+	$receiver_menu_id > 0
+		&& 'nav_menu' === get_term( $receiver_menu_id )->taxonomy,
+	'Receiver stores menu locations in the active theme modification'
+);
 
 $bad_package = array(
 	'schema_version' => TDSS_Package::SCHEMA,
@@ -585,6 +636,11 @@ delete_option( 'tdss_allowed_meta_keys' );
 delete_option( 'tdss_allowed_options' );
 delete_option( 'tdss_policy_version' );
 update_option( 'page_on_front', $old_page_on_front, false );
+if ( null === $old_nav_menu_locations ) {
+	remove_theme_mod( 'nav_menu_locations' );
+} else {
+	set_theme_mod( 'nav_menu_locations', $old_nav_menu_locations );
+}
 global $wpdb;
 $wpdb->query( "TRUNCATE TABLE {$wpdb->prefix}tdss_entities" );
 $wpdb->query( "TRUNCATE TABLE {$wpdb->prefix}tdss_releases" );
