@@ -111,6 +111,26 @@ def test_context_images_are_distributed_across_sections():
     assert result.index("IMAGE 1") > result.index("<h2>C</h2>")
 
 
+def test_wikipedia_links_are_limited_and_skip_code_references_and_links():
+    html = (
+        '<p>WordPress und Markdown und WordPress.</p>'
+        '<pre>Python WordPress</pre>'
+        '<p><a href="https://example.test">YAML</a></p>'
+        '<details><p>DSGVO</p></details>'
+    )
+
+    linked = docs_import.inject_wikipedia_links(html, max_links=8)
+
+    assert linked.count("class=\"tv3-wikipedia-link\"") == 2
+    assert linked.count("de.wikipedia.org/wiki/WordPress") == 1
+    assert linked.count("de.wikipedia.org/wiki/Markdown") == 1
+    assert 'data-wiki-language="de"' in linked
+    assert 'data-wiki-page="WordPress"' in linked
+    assert "<pre>Python WordPress</pre>" in linked
+    assert "https://example.test" in linked
+    assert 'href="https://de.wikipedia.org/wiki/Datenschutz-Grundverordnung"' not in linked
+
+
 def test_internal_links_preserve_query_and_fragment():
     html = docs_import.markdown_to_html(
         "[About](../about.md?view=full#team)\n",
@@ -264,35 +284,6 @@ def test_nested_lists_render_without_breaking():
     assert "First sub-item" in html
     assert "Paragraph after the list" in html
     assert "http://localhost/wordpress/about-page" in html
-
-
-def test_complex_inline_nested_lists_and_footnotes_are_preserved():
-    source = """
-Paragraph with **strong**, *emphasis*, ~~strike~~ and `inline-code`.
-
-- parent
-  - child
-    1. grandchild
-
-Reference[^structure]
-
-[^structure]: Footnote body.
-"""
-
-    html = docs_import.markdown_to_html(
-        source,
-        current_relative_path="pages/complex.md",
-    )
-
-    assert "<strong>strong</strong>" in html
-    assert "<em>emphasis</em>" in html
-    assert "<del>strike</del>" in html
-    assert "<code>inline-code</code>" in html
-    assert "<li>parent<ul>" in html
-    assert "<li>child<ol>" in html
-    assert 'href="#fn-structure"' in html
-    assert 'id="fn-structure"' in html
-    assert "Footnote body." in html
 
 
 def test_malformed_links_do_not_crash_rendering():

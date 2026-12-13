@@ -413,7 +413,7 @@
         init: function() {
             var self = this;
 
-            $(document).on('mouseenter', 'a.wikilink', function() {
+            $(document).on('mouseenter focusin', 'a.wikilink, a.tv3-wikipedia-link', function() {
                 var $link = $(this);
                 clearTimeout(self.timer);
 
@@ -422,9 +422,22 @@
                 }, 350);
             });
 
-            $(document).on('mouseleave', 'a.wikilink', function() {
+            $(document).on('mouseleave focusout', 'a.wikilink, a.tv3-wikipedia-link', function() {
                 clearTimeout(self.timer);
                 self.hideDelayed();
+            });
+
+            $(document).on('click', 'a.tv3-wikipedia-link', function(e) {
+                if (window.matchMedia('(hover: none)').matches) {
+                    e.preventDefault();
+                    self.show($(this));
+                }
+            });
+
+            $(document).on('keydown', function(e) {
+                if (e.key === 'Escape') {
+                    self.hide();
+                }
             });
 
             $(document).on('mouseenter', '.wiki-link-preview', function() {
@@ -455,13 +468,14 @@
             self.position($preview, $link);
             $preview.html('<div class="wiki-link-preview-loading">Loading preview...</div>').show();
 
-            if (self.cache[pageName]) {
-                self.render($preview, self.cache[pageName]);
+            var cacheKey = ($link.data('wiki-language') || '') + ':' + pageName;
+            if (self.cache[cacheKey]) {
+                self.render($preview, self.cache[cacheKey]);
                 return;
             }
 
-            self.fetch(pageName, function(payload) {
-                self.cache[pageName] = payload;
+            self.fetch($link, pageName, function(payload) {
+                self.cache[cacheKey] = payload;
                 self.render($preview, payload);
                 self.position($preview, $link);
             });
@@ -498,9 +512,22 @@
             $preview.css({ top: top, left: left });
         },
 
-        fetch: function(pageName, done) {
+        fetch: function($link, pageName, done) {
             var nonce = (typeof themisdbWiki !== 'undefined') ? themisdbWiki.search_nonce : '';
             var ajaxUrl = (typeof themisdbWiki !== 'undefined') ? themisdbWiki.ajaxurl : '';
+            var previewUrl = (typeof themisdbWiki !== 'undefined') ? themisdbWiki.preview_url : '';
+            var language = ($link.data('wiki-language') || '').toString().trim();
+
+            if (language && previewUrl) {
+                $.getJSON(previewUrl, { language: language, page: pageName })
+                    .done(function(payload) {
+                        done(payload);
+                    })
+                    .fail(function() {
+                        done({ title: pageName, excerpt: 'Preview unavailable.', url: $link.attr('href') || '' });
+                    });
+                return;
+            }
 
             if (!ajaxUrl) {
                 done({ title: pageName, excerpt: 'Preview unavailable.' });
@@ -541,11 +568,13 @@
 
         render: function($preview, payload) {
             var title = $('<div>').text(payload.title || '').html();
-            var excerpt = payload.excerpt || '';
+            var excerpt = $('<div>').text(payload.excerpt || '').html();
+            var url = payload.url ? $('<div>').text(payload.url).html() : '';
 
             $preview.html(
                 '<div class="wiki-link-preview-title">' + title + '</div>' +
-                '<div class="wiki-link-preview-excerpt">' + excerpt + '</div>'
+                '<div class="wiki-link-preview-excerpt">' + excerpt + '</div>' +
+                (url ? '<a class="wiki-link-preview-more" href="' + url + '" target="_blank" rel="noopener">Wikipedia öffnen</a>' : '')
             );
         }
     };

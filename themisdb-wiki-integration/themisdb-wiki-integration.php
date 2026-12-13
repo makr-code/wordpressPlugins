@@ -4,7 +4,7 @@
  * Plugin URI: https://github.com/makr-code/wordpressPlugins
  * Update URI: https://github.com/makr-code/wordpressPlugins
  * Description: Plugin for ThemisDB.
- * Version: 1.0.2
+ * Version: 1.1.0
  * Author: makr-code
  * Author URI: https://github.com/makr-code/wordpressPlugins
  * License: MIT
@@ -47,7 +47,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Plugin constants
-define('THEMISDB_WIKI_VERSION', '1.0.2');
+define('THEMISDB_WIKI_VERSION', '1.1.0');
 define('THEMISDB_WIKI_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('THEMISDB_WIKI_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('THEMISDB_WIKI_PLUGIN_FILE', __FILE__);
@@ -97,6 +97,7 @@ class ThemisDB_Wiki_Integration {
         ThemisDB_Wiki_Dashboard_Widget::init();
         add_action('admin_init', array($this, 'register_settings'));
         add_action('wp_enqueue_scripts', array($this, 'enqueue_scripts'));
+        add_action('rest_api_init', array($this, 'register_wikipedia_preview_route'));
             add_filter('script_loader_tag', array($this, 'add_crossorigin_to_cdn_scripts'), 10, 3);
         
         // Register shortcodes
@@ -194,15 +195,15 @@ class ThemisDB_Wiki_Integration {
      */
     public function enqueue_scripts() {
         global $post;
-        
-        // Only load if shortcode is present
-        if (is_a($post, 'WP_Post') && (
+
+        $has_wikipedia_links = is_a($post, 'WP_Post') && false !== strpos((string) $post->post_content, 'tv3-wikipedia-link');
+        $has_shortcodes = is_a($post, 'WP_Post') && (
             has_shortcode($post->post_content, 'themisdb_wiki') || 
             has_shortcode($post->post_content, 'themisdb_docs') ||
             has_shortcode($post->post_content, 'themisdb_wiki_nav')
-        )) {
+        );
 
-
+        if ($has_shortcodes || $has_wikipedia_links) {
             $should_enqueue_frontend_style = apply_filters(
                 'themisdb_wiki_enqueue_frontend_style',
                 true
@@ -217,19 +218,20 @@ class ThemisDB_Wiki_Integration {
                 );
             }
             
-            // Enqueue Mermaid.js for diagram rendering
-            wp_enqueue_script(
-                'mermaid-js',
-                'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js',
-                array(),
-                '10.0.0',
-                true
-            );
+            if ($has_shortcodes) {
+                wp_enqueue_script(
+                    'mermaid-js',
+                    'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js',
+                    array(),
+                    '10.0.0',
+                    true
+                );
+            }
             
             wp_enqueue_script(
                 'themisdb-wiki-script',
                 THEMISDB_WIKI_PLUGIN_URL . 'assets/js/wiki-integration.js',
-                array('jquery', 'mermaid-js'),
+                $has_shortcodes ? array('jquery', 'mermaid-js') : array('jquery'),
                 THEMISDB_WIKI_VERSION,
                 true
             );
@@ -239,8 +241,73 @@ class ThemisDB_Wiki_Integration {
                 'ajaxurl'      => admin_url('admin-ajax.php'),
                 'nonce'        => wp_create_nonce('themisdb_wiki_nonce'),
                 'search_nonce' => wp_create_nonce('themisdb_wiki_search_nonce'),
+                'preview_url'  => rest_url('themisdb/v1/wikipedia-preview'),
             ));
         }
+    }
+
+    public function register_wikipedia_preview_route() {
+        register_rest_route('themisdb/v1', '/wikipedia-preview', array(
+            'methods' => WP_REST_Server::READABLE,
+            'callback' => array($this, 'wikipedia_preview'),
+            'permission_callback' => '__return_true',
+            'args' => array(
+                'language' => array(
+                    'required' => true,
+                    'sanitize_callback' => 'sanitize_key',
+                ),
+                'page' => array(
+                    'required' => true,
+                    'sanitize_callback' => 'sanitize_text_field',
+                ),
+            ),
+        ));
+    }
+
+    public function wikipedia_preview(WP_REST_Request $request) {
+        $language = sanitize_key((string) $request->get_param('language'));
+        $page = sanitize_text_field((string) $request->get_param('page'));
+        if (!in_array($language, array('de', 'en'), true) || '' === $page) {
+            return new WP_Error('themisdb_wikipedia_invalid', 'Invalid Wikipedia reference.', array('status' => 400));
+        }
+
+        $cache_key = 'themisdb_wikipedia_' . md5($language . ':' . $page);
+        $cached = get_transient($cache_key);
+        if (false !== $cached) {
+            return rest_ensure_response($cached);
+        }
+
+        $url = add_query_arg(array(
+            'action' => 'query',
+            'format' => 'json',
+            'prop' => 'extracts',
+            'exintro' => 1,
+            'explaintext' => 1,
+            'redirects' => 1,
+            'titles' => rawurldecode($page),
+        ), 'https://' . $language . '.wikipedia.org/w/api.php');
+        $response = wp_remote_get($url, array(
+            'timeout' => 8,
+            'headers' => array('User-Agent' => 'ThemisDB-Wiki-Preview/1.1'),
+        ));
+        if (is_wp_error($response) || 200 !== (int) wp_remote_retrieve_response_code($response)) {
+            return new WP_Error('themisdb_wikipedia_unavailable', 'Wikipedia preview unavailable.', array('status' => 503));
+        }
+
+        $payload = json_decode(wp_remote_retrieve_body($response), true);
+        $pages = (array) ($payload['query']['pages'] ?? array());
+        $page_data = reset($pages);
+        if (!is_array($page_data) || isset($page_data['missing']) || '' === trim((string) ($page_data['extract'] ?? ''))) {
+            return new WP_Error('themisdb_wikipedia_missing', 'No Wikipedia summary found.', array('status' => 404));
+        }
+
+        $result = array(
+            'title' => sanitize_text_field((string) $page_data['title']),
+            'excerpt' => wp_trim_words(wp_strip_all_tags((string) $page_data['extract']), 42),
+            'url' => esc_url_raw('https://' . $language . '.wikipedia.org/wiki/' . rawurlencode((string) $page_data['title'])),
+        );
+        set_transient($cache_key, $result, DAY_IN_SECONDS);
+        return rest_ensure_response($result);
     }
     
     /**
