@@ -538,7 +538,45 @@ class TDSS_Exporter {
 			}
 		}
 		$ids = array_merge( $ids, self::attachment_ids_from_urls( (string) $post->post_content ) );
+		$ids = array_merge( $ids, self::guest_author_dependency_ids( $post ) );
 		return array_values( array_unique( array_filter( $ids ) ) );
+	}
+
+	private static function guest_author_dependency_ids( $post ) {
+		if (
+			'guest-author' === $post->post_type
+			|| ! taxonomy_exists( 'author' )
+			|| ! post_type_exists( 'guest-author' )
+			|| ! in_array( 'author', TDSS_State::allowed_taxonomies(), true )
+		) {
+			return array();
+		}
+		$terms = wp_get_object_terms( $post->ID, 'author' );
+		if ( is_wp_error( $terms ) ) {
+			return array();
+		}
+		$ids = array();
+		foreach ( (array) $terms as $term ) {
+			$login = preg_replace( '/^cap-/', '', (string) $term->slug );
+			$candidates = array_values( array_unique( array_filter( array( $login, (string) $term->slug ) ) ) );
+			foreach ( $candidates as $candidate ) {
+				$guest_ids = get_posts(
+					array(
+						'post_type'      => 'guest-author',
+						'post_status'    => 'any',
+						'posts_per_page' => 1,
+						'fields'         => 'ids',
+						'meta_key'       => 'cap-user_login',
+						'meta_value'     => $candidate,
+					)
+				);
+				if ( ! empty( $guest_ids[0] ) ) {
+					$ids[] = (int) $guest_ids[0];
+					break;
+				}
+			}
+		}
+		return array_values( array_unique( $ids ) );
 	}
 
 	private static function attachment_ids_from_urls( $content ) {

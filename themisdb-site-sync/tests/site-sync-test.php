@@ -107,13 +107,21 @@ update_option( 'tdss_receiver_revision', 0, false );
 update_option( 'tdss_expected_source_uuid', '', false );
 update_option(
 	'tdss_allowed_post_types',
-	array( 'post', 'attachment' ),
+	array( 'post', 'attachment', 'guest-author' ),
 	false
 );
-update_option( 'tdss_allowed_taxonomies', array( 'category', 'post_tag' ), false );
+update_option( 'tdss_allowed_taxonomies', array( 'category', 'post_tag', 'author' ), false );
 update_option(
 	'tdss_allowed_meta_keys',
-	array( '_thumbnail_id', '_wp_attached_file', '_wp_attachment_metadata', 'themisdb_source_path' ),
+	array(
+		'_thumbnail_id',
+		'_wp_attached_file',
+		'_wp_attachment_metadata',
+		'themisdb_source_path',
+		'cap-user_login',
+		'cap-display_name',
+		'cap-description',
+	),
 	false
 );
 update_option( 'tdss_allowed_options', array( 'blogdescription', 'page_on_front' ), false );
@@ -152,6 +160,23 @@ wp_update_post(
 	)
 );
 update_post_meta( $selected_post_id, 'themisdb_source_path', 'docs/factory/example.md' );
+$guest_author_id = 0;
+$author_term_id = 0;
+if ( post_type_exists( 'guest-author' ) && taxonomy_exists( 'author' ) ) {
+	$guest_login = 'tdss-' . strtolower( wp_generate_password( 8, false, false ) );
+	$guest_author_id = wp_insert_post(
+		array(
+			'post_type'   => 'guest-author',
+			'post_status' => 'publish',
+			'post_title'  => 'Site Sync Guest Author',
+		)
+	);
+	update_post_meta( $guest_author_id, 'cap-user_login', $guest_login );
+	update_post_meta( $guest_author_id, 'cap-display_name', 'Site Sync Guest Author' );
+	$author_term = wp_insert_term( 'cap-' . $guest_login, 'author' );
+	$author_term_id = is_wp_error( $author_term ) ? 0 : (int) $author_term['term_id'];
+	$author_term_id && wp_set_object_terms( $selected_post_id, array( $author_term_id ), 'author' );
+}
 $build_method = new ReflectionMethod( 'TDSS_Exporter', 'build_operations' );
 $build_method->setAccessible( true );
 $article_storage = TDSS_State::ensure_storage();
@@ -183,6 +208,12 @@ tdss_check(
 	in_array( $factory_attachment_uuid, array_column( $article_build['operations'], 'entity_uuid' ), true ),
 	'Factory media referenced by upload URL is included as a dependency'
 );
+if ( $guest_author_id ) {
+	tdss_check(
+		in_array( TDSS_State::post_uuid( $guest_author_id ), array_column( $article_build['operations'], 'entity_uuid' ), true ),
+		'Co-Authors guest-author entities are included as article dependencies'
+	);
+}
 wp_set_current_user( 1 );
 $admin = new TDSS_Admin();
 $row_actions = $admin->post_row_actions( array(), get_post( $selected_post_id ) );
@@ -215,6 +246,8 @@ tdss_check(
 wp_delete_post( $selected_post_id, true );
 wp_delete_post( $other_post_id, true );
 wp_delete_attachment( $factory_attachment_id, true );
+$guest_author_id && wp_delete_post( $guest_author_id, true );
+$author_term_id && wp_delete_term( $author_term_id, 'author' );
 global $wpdb;
 $wpdb->query( "TRUNCATE TABLE {$wpdb->prefix}tdss_changes" );
 update_option( 'tdss_mode', 'receiver', false );
@@ -270,6 +303,46 @@ $attachment_operation_2['source_id'] = 1003;
 $attachment_operation_2['post']['post_name'] = $slug . '-image-copy';
 $attachment_operation_2['meta']['_wp_attached_file'] = $relative_path_2;
 $attachment_operation_2['asset']['relative_path'] = $relative_path_2;
+$guest_uuid = wp_generate_uuid4();
+$guest_login = 'tdss-guest-' . strtolower( wp_generate_password( 8, false, false ) );
+$guest_term_uuid = wp_generate_uuid4();
+$guest_operation = array(
+	'op'          => 'post.upsert',
+	'entity_uuid' => $guest_uuid,
+	'source_id'   => 1004,
+	'revision'    => 1,
+	'post'        => array(
+		'post_type'     => 'guest-author',
+		'post_status'   => 'publish',
+		'post_title'    => 'Site Sync Guest E2E',
+		'post_name'     => $guest_login,
+		'post_content'  => 'Guest author description',
+		'post_excerpt'  => '',
+		'post_date_gmt' => gmdate( 'Y-m-d H:i:s' ),
+		'parent_uuid'   => '',
+		'post_mime_type' => '',
+	),
+	'meta' => array(
+		'cap-user_login'    => array( 'single' => true, 'values' => array( $guest_login ) ),
+		'cap-display_name'  => array( 'single' => true, 'values' => array( 'Site Sync Guest E2E' ) ),
+		'cap-description'   => array( 'single' => true, 'values' => array( 'Synced guest author' ) ),
+	),
+	'terms' => array(),
+	'content_references' => array(),
+);
+$guest_term_operation = array(
+	'op'          => 'term.upsert',
+	'entity_uuid' => $guest_term_uuid,
+	'revision'    => 1,
+	'term'        => array(
+		'taxonomy'       => 'author',
+		'name'           => 'Site Sync Guest E2E',
+		'slug'           => 'cap-' . $guest_login,
+		'description'    => '',
+		'parent_uuid'    => '',
+		'hierarchy_depth' => 0,
+	),
+);
 $post_operation = array(
 	'op'          => 'post.upsert',
 	'entity_uuid' => $post_uuid,
@@ -292,7 +365,16 @@ $post_operation = array(
 			'values' => array( 'tdss_uuid:' . $media_uuid ),
 		),
 	),
-	'terms' => array(),
+	'terms' => array(
+		'author' => array(
+			array(
+				'uuid'        => $guest_term_uuid,
+				'slug'        => 'cap-' . $guest_login,
+				'name'        => 'Site Sync Guest E2E',
+				'description' => '',
+			)
+		),
+	),
 	'content_references' => array(
 		array(
 			'source_id'   => 1001,
@@ -301,7 +383,7 @@ $post_operation = array(
 	),
 );
 
-$manifest1 = tdss_release( 1, 0, array( $post_operation, $attachment_operation, $attachment_operation_2 ), $assets );
+$manifest1 = tdss_release( 1, 0, array( $post_operation, $attachment_operation, $attachment_operation_2, $guest_operation, $guest_term_operation ), $assets );
 $applied1 = TDSS_Receiver::approve_and_apply( 1 );
 tdss_check( ! is_wp_error( $applied1 ), 'Receiver applies the first bootstrap delta' );
 tdss_check( 1 === (int) get_option( 'tdss_receiver_revision' ), 'Receiver advances to revision one' );
@@ -321,6 +403,23 @@ tdss_check( $thumbnail_id > 0, 'Referenced media UUID is mapped to the target at
 tdss_check(
 	false !== strpos( get_post_field( 'post_content', $post_id ), 'wp-image-' . $thumbnail_id ),
 	'Gutenberg content media IDs are rewritten to the target attachment'
+);
+$remote_guest_id = (int) $wpdb->get_var(
+	$wpdb->prepare(
+		"SELECT remote_id FROM {$wpdb->prefix}tdss_entities WHERE entity_type = 'post' AND source_uuid = %s",
+		$guest_uuid
+	)
+);
+tdss_check(
+	$remote_guest_id > 0
+		&& 'guest-author' === get_post_type( $remote_guest_id )
+		&& $guest_login === get_post_meta( $remote_guest_id, 'cap-user_login', true ),
+	'Co-Authors guest-author is imported with its canonical login metadata'
+);
+tdss_check(
+	! is_wp_error( wp_get_object_terms( $post_id, 'author' ) )
+		&& count( wp_get_object_terms( $post_id, 'author' ) ) > 0,
+	'Co-Authors author relationship is applied to the target post'
 );
 $upload = wp_upload_dir();
 tdss_check( is_file( trailingslashit( $upload['basedir'] ) . $relative_path ), 'Changed upload blob is installed' );
@@ -424,6 +523,7 @@ $second_attachment_id = (int) $wpdb->get_var(
 	)
 );
 $second_attachment_id && wp_delete_post( $second_attachment_id, true );
+wp_delete_post( $remote_guest_id, true );
 @unlink( trailingslashit( $upload['basedir'] ) . $relative_path );
 @unlink( trailingslashit( $upload['basedir'] ) . $relative_path_2 );
 @unlink( $asset_path );
