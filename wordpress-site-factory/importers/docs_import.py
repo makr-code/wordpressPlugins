@@ -1860,13 +1860,19 @@ def normalize_markdown_to_target_blocks(markdown: str, current_relative_path: st
 
     text = re.sub(r"(?s)<!--.*?-->", "", text)
     lines = text.splitlines()
+    footnotes: Dict[str, str] = {}
+    filtered_lines = []
+    for raw_line in lines:
+        footnote = re.match(r"^\s*\[\^([^\]]+)\]:\s*(.*)$", raw_line)
+        if footnote:
+            footnotes[footnote.group(1).strip()] = footnote.group(2).strip()
+        else:
+            filtered_lines.append(raw_line)
+    lines = filtered_lines
     blocks: List[Dict[str, Any]] = []
     i = 0
 
     def clean_inline(value: str) -> str:
-        value = re.sub(r"`([^`]+)`", r"\1", value)
-        value = re.sub(r"\*\*([^*]+)\*\*", r"\1", value)
-        value = re.sub(r"\*([^*]+)\*", r"\1", value)
         return value.strip()
 
     while i < len(lines):
@@ -1932,23 +1938,49 @@ def normalize_markdown_to_target_blocks(markdown: str, current_relative_path: st
             blocks.append({"type": "blockquote", "text": " ".join(quote_lines)})
             continue
 
-        if re.match(r"^[-*+]\s+", line) or re.match(r"^\d+\.\s+", line):
-            ordered = bool(re.match(r"^\d+\.\s+", line))
-            items = []
-            while i < len(lines) and (re.match(r"^[-*+]\s+", lines[i]) or re.match(r"^\d+\.\s+", lines[i])):
-                current = lines[i].strip()
-                match = re.match(r"^(?:[-*+]|\d+\.)\s+(?:\[(?P<state>[ xX])\]\s*)?(?P<content>.*)$", current)
-                if not match:
-                    i += 1
-                    continue
-                content = match.group("content").strip()
-                task_state = match.group("state")
-                if task_state is not None:
-                    items.append({"text": clean_inline(content), "checked": task_state.lower() == "x"})
-                elif content:
-                    items.append(clean_inline(content))
-                i += 1
-            blocks.append({"type": "list", "ordered": ordered, "items": [item for item in items if item]})
+        if re.match(r"^(?:\s*)(?:[-*+]|\d+\.)\s+", line):
+            def parse_list(start_index: int) -> tuple[bool, List[Dict[str, Any]], int]:
+                base_line = lines[start_index]
+                base_indent = len(base_line) - len(base_line.lstrip())
+                ordered = bool(re.match(r"^\s*\d+\.\s+", base_line))
+                parsed_items: List[Dict[str, Any]] = []
+                cursor = start_index
+                while cursor < len(lines):
+                    current = lines[cursor].rstrip()
+                    indent = len(current) - len(current.lstrip())
+                    current_ordered = bool(re.match(r"^\s*\d+\.\s+", current))
+                    if indent < base_indent:
+                        break
+                    if indent == base_indent:
+                        marker = re.match(
+                            r"^(?:[-*+]|\d+\.)\s+(?:\[(?P<state>[ xX])\]\s*)?(?P<content>.*)$",
+                            current.strip(),
+                        )
+                        if not marker or current_ordered != ordered:
+                            break
+                        item: Dict[str, Any] = {"text": clean_inline(marker.group("content").strip())}
+                        task_state = marker.group("state")
+                        if task_state is not None:
+                            item["checked"] = task_state.lower() == "x"
+                        cursor += 1
+                        if cursor < len(lines):
+                            next_line = lines[cursor].rstrip()
+                            next_indent = len(next_line) - len(next_line.lstrip())
+                            if next_indent > base_indent and re.match(r"^\s*(?:[-*+]|\d+\.)\s+", next_line):
+                                child_ordered, child_items, cursor = parse_list(cursor)
+                                item["children"] = {
+                                    "ordered": child_ordered,
+                                    "items": child_items,
+                                }
+                        parsed_items.append(item)
+                        continue
+                    if indent > base_indent:
+                        break
+                    cursor += 1
+                return ordered, parsed_items, cursor
+
+            ordered, items, i = parse_list(i)
+            blocks.append({"type": "list", "ordered": ordered, "items": [item for item in items if item.get("text") or item.get("children")]})
             continue
 
         def split_table_row(raw_line: str) -> List[str]:
@@ -2024,6 +2056,12 @@ def normalize_markdown_to_target_blocks(markdown: str, current_relative_path: st
         else:
             i += 1
 
+    if footnotes:
+        footnote_items = "".join(
+            f'<li id="fn-{re.sub(r"[^A-Za-z0-9_.-]", "-", key)}">{html_lib.escape(value)}</li>'
+            for key, value in footnotes.items()
+        )
+        blocks.append({"type": "html", "html": f'<ol class="footnotes">{footnote_items}</ol>'})
     return blocks
 
 
@@ -2151,7 +2189,13 @@ def render_target_blocks_to_html(blocks: Iterable[Dict[str, Any]], current_relat
 
         text = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", replace_link, text)
         text = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", text)
+        text = re.sub(r"~~([^~]+)~~", r"<del>\1</del>", text)
         text = re.sub(r"\*([^*]+)\*", r"<em>\1</em>", text)
+        text = re.sub(
+            r"\[\^([^\]]+)\]",
+            lambda match: f'<sup><a href="#fn-{escape_html(match.group(1))}">[{escape_html(match.group(1))}]</a></sup>',
+            text,
+        )
         return text
 
     rendered: List[str] = []
@@ -2178,17 +2222,27 @@ def render_target_blocks_to_html(blocks: Iterable[Dict[str, Any]], current_relat
             rendered.append(f"<p{lead_attr}>{inline_markup(str(block.get('text', '')))}</p>")
         elif block_type == "list":
             ordered = bool(block.get("ordered"))
-            tag = "ol" if ordered else "ul"
-            items = []
-            for item in block.get("items", []) or []:
-                if isinstance(item, dict):
-                    text = str(item.get("text", "")).strip()
-                    checked = bool(item.get("checked"))
-                    checkbox = '<input type="checkbox" disabled="disabled" checked="checked" />' if checked else '<input type="checkbox" disabled="disabled" />'
-                    items.append(f"<li>{checkbox} {inline_markup(text)}</li>")
-                else:
-                    items.append(f"<li>{inline_markup(str(item))}</li>")
-            rendered.append(f"<{tag}>{''.join(items)}</{tag}>")
+
+            def render_list(source_items: Iterable[Dict[str, Any]], source_ordered: bool) -> str:
+                child_tag = "ol" if source_ordered else "ul"
+                child_html = []
+                for item in source_items:
+                    if isinstance(item, dict):
+                        text = str(item.get("text", "")).strip()
+                        if isinstance(item.get("checked"), bool):
+                            checkbox = '<input type="checkbox" disabled="disabled" checked="checked" />' if item["checked"] else '<input type="checkbox" disabled="disabled" />'
+                            body = f"{checkbox} {inline_markup(text)}"
+                        else:
+                            body = inline_markup(text)
+                        children = item.get("children")
+                        if isinstance(children, dict) and children.get("items"):
+                            body += render_list(children["items"], bool(children.get("ordered")))
+                        child_html.append(f"<li>{body}</li>")
+                    else:
+                        child_html.append(f"<li>{inline_markup(str(item))}</li>")
+                return f"<{child_tag}>{''.join(child_html)}</{child_tag}>"
+
+            rendered.append(render_list(block.get("items", []) or [], ordered))
         elif block_type == "table":
             headers = block.get("headers", []) or []
             rows = block.get("rows", []) or []
@@ -2222,7 +2276,7 @@ def render_target_blocks_to_html(blocks: Iterable[Dict[str, Any]], current_relat
             title = str(block.get("title", "")).strip()
             text = str(block.get("text", "")).strip()
             title_html = f"<strong>{escape_html(title)}</strong>" if title else ""
-            rendered.append(f"<div class=\"callout callout-{escape_html(variant)}\">{title_html}<p>{inline_markup(text)}</p></div>")
+            rendered.append(f"<div class=\"callout callout-{escape_html(variant)}\"><p>{title_html}{' ' if title_html else ''}{inline_markup(text)}</p></div>")
         elif block_type == "html":
             rendered.append(str(block.get("html", "")))
 
