@@ -332,7 +332,7 @@ class TDSS_Receiver {
 				'post_name'       => sanitize_title( (string) ( $data['post_name'] ?? '' ) ),
 				'post_content'    => self::rewrite_content_references(
 					self::replace_urls(
-						wp_kses_post( (string) ( $data['post_content'] ?? '' ) ),
+						self::sanitize_post_content( (string) ( $data['post_content'] ?? '' ) ),
 						$source_home,
 						$source_site,
 						$target_home,
@@ -795,6 +795,18 @@ class TDSS_Receiver {
 			$replace[ $source_site ] = $target_site;
 		}
 		return strtr( $value, $replace );
+	}
+
+	private static function sanitize_post_content( $content ) {
+		$allowed = wp_kses_allowed_html( 'post' );
+		$allowed['input'] = array(
+			'type'       => true,
+			'checked'    => true,
+			'disabled'   => true,
+			'class'      => true,
+			'aria-label' => true,
+		);
+		return wp_kses( $content, $allowed );
 	}
 
 	private static function rewrite_content_references( $content, $references ) {
