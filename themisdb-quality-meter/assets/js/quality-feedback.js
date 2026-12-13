@@ -11,6 +11,28 @@
 ( function () {
     'use strict';
 
+    function ensureVisitorCookie() {
+        if ( /(?:^|;\s*)aqm_feedback_visitor=[A-Za-z0-9]{32,64}(?:;|$)/.test( document.cookie ) ) {
+            return;
+        }
+        var bytes = new Uint8Array( 48 );
+        if ( window.crypto && window.crypto.getRandomValues ) {
+            window.crypto.getRandomValues( bytes );
+        } else {
+            for ( var i = 0; i < bytes.length; i++ ) {
+                bytes[i] = Math.floor( Math.random() * 256 );
+            }
+        }
+        var alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+        var token = '';
+        for ( var j = 0; j < bytes.length; j++ ) {
+            token += alphabet[ bytes[j] % alphabet.length ];
+        }
+        document.cookie = 'aqm_feedback_visitor=' + token
+            + '; path=/; SameSite=Lax'
+            + ( location.protocol === 'https:' ? '; Secure' : '' );
+    }
+
     // ── Toast ────────────────────────────────────────────────────────────────
 
     /** Zeigt einen kurzen Toast; bevorzugt im Widget, sonst am Body. */
@@ -120,6 +142,7 @@
     // ── Widget-Initialisierung ────────────────────────────────────────────────
 
     function initWidget( widget ) {
+        ensureVisitorCookie();
         // Plugin-Attribut (data-aqm) hat Vorrang; Fallback auf Theme-Legacy (data-qf)
         var raw = widget.getAttribute( 'data-aqm' ) || widget.getAttribute( 'data-qf' );
         if ( ! raw ) { return; }
