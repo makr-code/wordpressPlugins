@@ -12,8 +12,16 @@
     'use strict';
 
     function ensureVisitorCookie() {
-        if ( /(?:^|;\s*)aqm_feedback_visitor=[A-Za-z0-9]{32,64}(?:;|$)/.test( document.cookie ) ) {
-            return;
+        var cookieToken = document.cookie.match( /(?:^|;\s*)aqm_feedback_visitor=([A-Za-z0-9]{32,64})(?:;|$)/ );
+        if ( cookieToken ) {
+            return cookieToken[1];
+        }
+        var token = '';
+        try {
+            token = window.localStorage.getItem( 'aqm_feedback_visitor' ) || '';
+        } catch ( e ) {}
+        if ( /^[A-Za-z0-9]{32,64}$/.test( token ) ) {
+            return token;
         }
         var bytes = new Uint8Array( 48 );
         if ( window.crypto && window.crypto.getRandomValues ) {
@@ -24,13 +32,16 @@
             }
         }
         var alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-        var token = '';
         for ( var j = 0; j < bytes.length; j++ ) {
             token += alphabet[ bytes[j] % alphabet.length ];
         }
         document.cookie = 'aqm_feedback_visitor=' + token
             + '; path=/; SameSite=Lax'
             + ( location.protocol === 'https:' ? '; Secure' : '' );
+        try {
+            window.localStorage.setItem( 'aqm_feedback_visitor', token );
+        } catch ( e2 ) {}
+        return token;
     }
 
     // ── Toast ────────────────────────────────────────────────────────────────
@@ -84,6 +95,7 @@
             headers: {
                 'Content-Type': 'application/json',
                 'X-AQM-Nonce':  config.nonce,
+                'X-AQM-Visitor': config.visitor,
             },
             body: body,
         } )
@@ -142,7 +154,7 @@
     // ── Widget-Initialisierung ────────────────────────────────────────────────
 
     function initWidget( widget ) {
-        ensureVisitorCookie();
+        var visitor = ensureVisitorCookie();
         // Plugin-Attribut (data-aqm) hat Vorrang; Fallback auf Theme-Legacy (data-qf)
         var raw = widget.getAttribute( 'data-aqm' ) || widget.getAttribute( 'data-qf' );
         if ( ! raw ) { return; }
@@ -150,6 +162,7 @@
         var config;
         try { config = JSON.parse( raw ); } catch ( e ) { return; }
         if ( ! config.postId || ! config.restUrl ) { return; }
+        config.visitor = visitor;
 
         var debounceTimer = null;
 
