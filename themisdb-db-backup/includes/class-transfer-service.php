@@ -125,7 +125,12 @@ class ThemisDB_DB_Transfer_Service {
 			return new WP_Error( 'transfer_source_mismatch', 'Transfer-Quelle ist nicht freigegeben.', array( 'status' => 403 ) );
 		}
 
-		$replay_key = 'tdbt_nonce_' . md5( $timestamp . '|' . $signature );
+		$replay_key = 'tdbt_nonce_' . md5(
+			(string) $request->get_method() . '|' .
+			(string) $request->get_route() . '|' .
+			$timestamp . '|' .
+			$signature
+		);
 		if ( false !== get_transient( $replay_key ) ) {
 			return new WP_Error( 'transfer_replay', 'Transfer-Anfrage wurde bereits verarbeitet.', array( 'status' => 409 ) );
 		}

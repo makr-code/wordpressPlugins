@@ -46,6 +46,15 @@ $request->set_header( 'X-ThemisDB-Signature', ThemisDB_DB_Transfer_Service::sign
 $request->set_header( 'X-ThemisDB-Source', $source );
 transfer_check( true === ThemisDB_DB_Transfer_Receiver::auth_callback( $request ), 'Receiver accepts a correctly signed source request' );
 transfer_check( is_wp_error( ThemisDB_DB_Transfer_Receiver::auth_callback( $request ) ), 'Receiver rejects replayed transfer signatures' );
+$different_route = new WP_REST_Request( 'POST', '/themisdb-backup/v1/transfers/auth-check/verify' );
+$different_route->set_body( $body );
+$different_route->set_header( 'X-ThemisDB-Timestamp', (string) $timestamp );
+$different_route->set_header( 'X-ThemisDB-Signature', ThemisDB_DB_Transfer_Service::sign( $secret, $timestamp, $body ) );
+$different_route->set_header( 'X-ThemisDB-Source', $source );
+transfer_check(
+	true === ThemisDB_DB_Transfer_Receiver::auth_callback( $different_route ),
+	'Replay protection scopes identical signed bodies to the request route'
+);
 
 $sql_path = trailingslashit( sys_get_temp_dir() ) . 'themisdb-transfer-' . wp_generate_password( 8, false, false ) . '.sql';
 $method   = new ReflectionMethod( 'ThemisDB_DB_Backup_Service', 'write_sql_dump' );
@@ -88,6 +97,38 @@ $parser_value = $GLOBALS['wpdb']->get_var("SELECT value FROM `{$parser_table}` L
 transfer_check('quoted;value' === $parser_value, 'Restore SQL parser preserves quoted semicolons');
 $GLOBALS['wpdb']->query("DROP TABLE IF EXISTS `{$parser_table}`");
 @unlink($parser_sql);
+
+$foreign_prefix = 'source_';
+$table_suffix = 'tdbt_prefix_' . strtolower(wp_generate_password(6, false, false));
+$foreign_table = $foreign_prefix . $table_suffix;
+$target_table = $GLOBALS['wpdb']->prefix . $table_suffix;
+$prefix_sql = trailingslashit(sys_get_temp_dir()) . 'themisdb-transfer-prefix-' . wp_generate_password(8, false, false) . '.sql';
+file_put_contents(
+	$prefix_sql,
+	"DROP TABLE IF EXISTS `{$foreign_table}`;\n" .
+	"CREATE TABLE `{$foreign_table}` (id bigint NOT NULL PRIMARY KEY, value varchar(50));\n" .
+	"INSERT INTO `{$foreign_table}` (`id`, `value`) VALUES (1, 'prefix-rewritten');\n"
+);
+$prefix_zip_path = trailingslashit(sys_get_temp_dir()) . 'themisdb-transfer-prefix-' . wp_generate_password(8, false, false) . '.zip';
+$prefix_zip = new ZipArchive();
+$prefix_zip->open($prefix_zip_path, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+$prefix_zip->addFile($prefix_sql, 'dump.sql');
+$prefix_zip->close();
+$prefix_manifest = array(
+	'table_prefix' => $foreign_prefix,
+	'tables' => array($foreign_table),
+);
+transfer_check(
+	true === ThemisDB_DB_Transfer_Restore::validate_sql_dump($prefix_zip_path, $prefix_manifest),
+	'Transfer verifier accepts a structurally safe foreign WordPress table prefix'
+);
+$imported_prefix = $import_method->invoke(null, $prefix_sql, array($foreign_table), $foreign_prefix);
+transfer_check(true === $imported_prefix, 'Restore maps foreign table names to the target WordPress prefix');
+$prefix_value = $GLOBALS['wpdb']->get_var("SELECT value FROM `{$target_table}` LIMIT 1");
+transfer_check('prefix-rewritten' === $prefix_value, 'Prefix-mapped restore preserves imported row data');
+$GLOBALS['wpdb']->query("DROP TABLE IF EXISTS `{$target_table}`");
+@unlink($prefix_zip_path);
+@unlink($prefix_sql);
 
 $replace_method = new ReflectionMethod('ThemisDB_DB_Transfer_Restore', 'replace_value');
 $replace_method->setAccessible(true);

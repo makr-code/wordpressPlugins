@@ -273,8 +273,9 @@ class ThemisDB_DB_Transfer_Receiver {
 		if ( ! is_array( $meta ) || empty( $meta['transfer_safe'] ) || empty( $dump_size['size'] ) ) {
 			return new WP_Error( 'package_not_transfer_safe', 'Paket ist kein transfer-sicherer Snapshot.' );
 		}
-		if ( ( $meta['table_prefix'] ?? '' ) !== $GLOBALS['wpdb']->prefix ) {
-			return new WP_Error( 'prefix_mismatch', 'Source- und Ziel-Tabellenpraefix muessen fuer diesen MVP identisch sein.' );
+		$source_prefix = (string) ( $meta['table_prefix'] ?? '' );
+		if ( '' === $source_prefix || ! preg_match( '/^[A-Za-z0-9_]{1,64}$/', $source_prefix ) ) {
+			return new WP_Error( 'prefix_invalid', 'Source-Tabellenpraefix ist ungueltig.' );
 		}
 		$tables = isset($meta['tables']) && is_array($meta['tables']) ? array_values(array_map('strval', $meta['tables'])) : array();
 		if (empty($tables)) {

@@ -93,7 +93,8 @@ class ThemisDB_DB_Transfer_Restore {
 
 		$imported = self::import_sql(
 			trailingslashit( $extract_dir ) . 'dump.sql',
-			(array) ( $job['manifest']['tables'] ?? array() )
+			(array) ( $job['manifest']['tables'] ?? array() ),
+			(string) ( $job['manifest']['table_prefix'] ?? '' )
 		);
 
 		if ( is_wp_error( $imported ) ) {
@@ -245,7 +246,12 @@ class ThemisDB_DB_Transfer_Restore {
 			$zip->close();
 			return new WP_Error( 'sql_missing', 'SQL-Dump fehlt.' );
 		}
-		$result = self::process_sql_stream( $stream, (array) ( $manifest['tables'] ?? array() ), null );
+		$result = self::process_sql_stream(
+			$stream,
+			(array) ( $manifest['tables'] ?? array() ),
+			null,
+			(string) ( $manifest['table_prefix'] ?? $GLOBALS['wpdb']->prefix )
+		);
 		fclose( $stream );
 		$zip->close();
 		return $result;
@@ -275,7 +281,7 @@ class ThemisDB_DB_Transfer_Restore {
 		return true;
 	}
 
-	private static function import_sql( $sql_file, $allowed_tables = array() ) {
+	private static function import_sql( $sql_file, $allowed_tables = array(), $source_prefix = '' ) {
 		if ( ! is_file( $sql_file ) || ! is_readable( $sql_file ) ) {
 			return new WP_Error( 'sql_missing', 'SQL-Dump fehlt.' );
 		}
@@ -296,29 +302,34 @@ class ThemisDB_DB_Transfer_Restore {
 					return new WP_Error( 'sql_import_failed', 'SQL-Import fehlgeschlagen: ' . $db->error );
 				}
 				return true;
-			}
+			},
+			$source_prefix
 		);
 		fclose( $fh );
 		$db->close();
 		return $result;
 	}
 
-	private static function process_sql_stream( $stream, $allowed_tables, $execute ) {
+	private static function process_sql_stream( $stream, $allowed_tables, $execute, $source_prefix = '' ) {
 		$allowed = array_fill_keys( array_map( 'strval', (array) $allowed_tables ), true );
+		$source_prefix = '' === $source_prefix ? $GLOBALS['wpdb']->prefix : $source_prefix;
 		$statement = '';
 		$quote     = '';
 		$escaped   = false;
 
-		$run_statement = function ( $raw ) use ( $allowed, $execute ) {
+		$run_statement = function ( $raw ) use ( $allowed, $execute, $source_prefix ) {
 			$sql = trim( preg_replace( '/^\s*(?:--[^\r\n]*(?:\r?\n|$))+/m', '', $raw ) );
 			if ( '' === $sql ) {
 				return true;
 			}
-			$valid = self::validate_statement( $sql, $allowed );
+			$valid = self::validate_statement( $sql, $allowed, $source_prefix );
 			if ( is_wp_error( $valid ) ) {
 				return $valid;
 			}
-			return null === $execute ? true : $execute( $sql );
+			if ( null === $execute ) {
+				return true;
+			}
+			return $execute( self::rewrite_table_identifiers( $sql, $allowed, $source_prefix ) );
 		};
 
 		while ( ! feof( $stream ) ) {
@@ -363,7 +374,7 @@ class ThemisDB_DB_Transfer_Restore {
 		return true;
 	}
 
-	private static function validate_statement( $sql, $allowed ) {
+	private static function validate_statement( $sql, $allowed, $source_prefix = '' ) {
 		global $wpdb;
 		$probe = trim( rtrim( trim( $sql ), ';' ) );
 		if ( preg_match( '/^SET\s+(?:NAMES\s+utf8mb4|SESSION\s+sql_mode\s*=|FOREIGN_KEY_CHECKS\s*=)/i', $probe ) ) {
@@ -380,7 +391,8 @@ class ThemisDB_DB_Transfer_Restore {
 		}
 		if (
 			'' === $table
-			|| 0 !== strpos( $table, $wpdb->prefix )
+			|| '' === $source_prefix
+			|| 0 !== strpos( $table, $source_prefix )
 			|| ( ! empty( $allowed ) && ! isset( $allowed[ $table ] ) )
 		) {
 			return new WP_Error(
@@ -389,6 +401,59 @@ class ThemisDB_DB_Transfer_Restore {
 			);
 		}
 		return true;
+	}
+
+	private static function rewrite_table_identifiers( $sql, $allowed, $source_prefix ) {
+		global $wpdb;
+		$target_prefix = (string) $wpdb->prefix;
+		if ( $source_prefix === $target_prefix || empty( $allowed ) ) {
+			return $sql;
+		}
+
+		$table_map = array();
+		foreach ( array_keys( $allowed ) as $source_table ) {
+			if ( 0 !== strpos( $source_table, $source_prefix ) ) {
+				continue;
+			}
+			$table_map[ $source_table ] = $target_prefix . substr( $source_table, strlen( $source_prefix ) );
+		}
+
+		$output = '';
+		$length = strlen( $sql );
+		$quote  = '';
+		for ( $index = 0; $index < $length; $index++ ) {
+			$character = $sql[ $index ];
+			if ( '' !== $quote ) {
+				$output .= $character;
+				if ( '\\' === $character && $index + 1 < $length ) {
+					$output .= $sql[ ++$index ];
+					continue;
+				}
+				if ( $character === $quote ) {
+					$quote = '';
+				}
+				continue;
+			}
+			if ( "'" === $character || '"' === $character ) {
+				$quote = $character;
+				$output .= $character;
+				continue;
+			}
+			if ( '`' !== $character ) {
+				$output .= $character;
+				continue;
+			}
+			$end = strpos( $sql, '`', $index + 1 );
+			if ( false === $end ) {
+				$output .= substr( $sql, $index );
+				break;
+			}
+			$identifier = substr( $sql, $index + 1, $end - $index - 1 );
+			$replacement = $table_map[ $identifier ] ?? $identifier;
+			$output .= '`' . $replacement . '`';
+			$index = $end;
+		}
+		return $output;
 	}
 
 	private static function database_connection() {
@@ -569,7 +634,11 @@ class ThemisDB_DB_Transfer_Restore {
 			self::remove_directory($temp);
 			return new WP_Error('rollback_manifest_invalid', 'Rollback-Manifest ist ungueltig.');
 		}
-		$result = self::import_sql(trailingslashit($temp) . 'dump.sql', (array) ($meta['tables'] ?? array()));
+		$result = self::import_sql(
+			trailingslashit($temp) . 'dump.sql',
+			(array) ($meta['tables'] ?? array()),
+			(string) ($meta['table_prefix'] ?? '')
+		);
 		self::remove_directory( $temp );
 		return $result;
 	}
