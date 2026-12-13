@@ -1,0 +1,363 @@
+<?php
+
+if ( PHP_SAPI !== 'cli' || empty( $argv[1] ) || empty( $argv[2] ) ) {
+	fwrite( STDERR, "Usage: php site-sync-test.php /path/to/wp-load.php /path/to/plugin\n" );
+	exit( 1 );
+}
+
+require $argv[1];
+require_once trailingslashit( $argv[2] ) . 'themisdb-site-sync.php';
+
+$checks = 0;
+function tdss_check( $condition, $message ) {
+	global $checks;
+	if ( ! $condition ) {
+		fwrite( STDERR, 'FAIL: ' . $message . PHP_EOL );
+		exit( 1 );
+	}
+	++$checks;
+	echo 'PASS: ' . $message . PHP_EOL;
+}
+
+function tdss_release( $revision, $base_revision, $operations, $assets = array() ) {
+	$storage = TDSS_State::ensure_storage();
+	tdss_check( ! is_wp_error( $storage ), 'Site-sync storage is available' );
+	$dir = trailingslashit( $storage ) . 'test-build-' . wp_generate_password( 8, false, false );
+	wp_mkdir_p( $dir );
+	$manifest = array(
+		'schema_version' => TDSS_Package::SCHEMA,
+		'site_uuid'      => 'site-' . wp_generate_uuid4(),
+		'revision'       => $revision,
+		'base_revision'  => $base_revision,
+		'kind'           => 0 === $base_revision ? 'bootstrap' : 'delta',
+		'created_at'     => gmdate( 'c' ),
+		'source_home'    => 'https://source.example',
+		'source_site'    => 'https://source.example/wordpress',
+		'wp_version'     => get_bloginfo( 'version' ),
+		'plugin_version' => TDSS_VERSION,
+		'operation_hash' => hash( 'sha256', TDSS_Package::canonical( $operations ) ),
+		'assets'         => array(),
+	);
+	$manifest_assets = array();
+	foreach ( $operations as $operation ) {
+		if ( empty( $operation['asset']['sha256'] ) || empty( $operation['asset']['relative_path'] ) ) {
+			continue;
+		}
+		$manifest_assets[ $operation['asset']['sha256'] . '|' . $operation['asset']['relative_path'] ] = array(
+			'sha256'       => $operation['asset']['sha256'],
+			'relative_path' => $operation['asset']['relative_path'],
+			'size'         => (int) ( $operation['asset']['size'] ?? 0 ),
+			'mime_type'    => (string) ( $operation['asset']['mime_type'] ?? '' ),
+		);
+	}
+	foreach ( $assets as $asset ) {
+		$manifest_assets[ $asset['sha256'] . '|' . $asset['relative_path'] ] = array(
+			'sha256'       => $asset['sha256'],
+			'relative_path' => $asset['relative_path'],
+			'size'         => $asset['size'],
+			'mime_type'    => $asset['mime_type'],
+		);
+	}
+	$manifest['assets'] = array_values( $manifest_assets );
+	$manifest['signature'] = TDSS_Package::sign( $manifest, (string) get_option( 'tdss_signature_secret', '' ) );
+	$package = TDSS_Package::create( $dir, $operations, $assets, $manifest );
+	tdss_check( ! is_wp_error( $package ), 'Delta package is created' );
+	$verified = TDSS_Package::verify( $package['zip_path'], (string) get_option( 'tdss_signature_secret', '' ) );
+	tdss_check( ! is_wp_error( $verified ), 'Delta package signature and assets verify' );
+
+	global $wpdb;
+	$now = current_time( 'mysql' );
+	$wpdb->replace(
+		$wpdb->prefix . 'tdss_releases',
+		array(
+			'revision'      => $revision,
+			'base_revision' => $base_revision,
+			'release_tag'   => 'site-delta/v' . $revision,
+			'asset_name'    => $package['zip_name'],
+			'asset_sha256'  => $package['sha256'],
+			'package_path'  => $package['zip_path'],
+			'status'        => 'verified',
+			'error'         => '',
+			'created_at'    => $now,
+			'updated_at'    => $now,
+		)
+	);
+	@unlink( trailingslashit( $dir ) . 'manifest.json' );
+	@unlink( trailingslashit( $dir ) . 'operations.json' );
+	@rmdir( $dir );
+	return $manifest;
+}
+
+TDSS_State::activate();
+TDSS_State::ensure_site_uuid();
+update_option( 'tdss_mode', 'receiver', false );
+update_option( 'tdss_signature_secret', 'A1-' . wp_generate_password( 52, true, true ), false );
+update_option( 'tdss_receiver_revision', 0, false );
+update_option( 'tdss_expected_source_uuid', '', false );
+update_option(
+	'tdss_allowed_post_types',
+	array( 'post', 'attachment' ),
+	false
+);
+update_option( 'tdss_allowed_meta_keys', array( '_thumbnail_id', '_wp_attached_file', '_wp_attachment_metadata' ), false );
+update_option( 'tdss_allowed_options', array( 'blogdescription', 'page_on_front' ), false );
+$old_page_on_front = get_option( 'page_on_front' );
+
+update_option( 'tdss_mode', 'source', false );
+$selected_post_id = wp_insert_post(
+	array(
+		'post_title'   => 'Selected article release',
+		'post_content' => '<p>selected</p>',
+		'post_status'  => 'draft',
+		'post_type'    => 'post',
+	)
+);
+$other_post_id = wp_insert_post(
+	array(
+		'post_title'   => 'Unselected article',
+		'post_content' => '<p>other</p>',
+		'post_status'  => 'draft',
+		'post_type'    => 'post',
+	)
+);
+$build_method = new ReflectionMethod( 'TDSS_Exporter', 'build_operations' );
+$build_method->setAccessible( true );
+$article_storage = TDSS_State::ensure_storage();
+$article_build = $build_method->invoke( null, 0, 1, trailingslashit( $article_storage ), array( $selected_post_id ) );
+$article_uuids = array();
+foreach ( $article_build['operations'] as $operation ) {
+	if ( 'post.upsert' === ( $operation['op'] ?? '' ) ) {
+		$article_uuids[] = $operation['entity_uuid'];
+	}
+}
+tdss_check(
+	in_array( TDSS_State::post_uuid( $selected_post_id ), $article_uuids, true )
+		&& ! in_array( TDSS_State::post_uuid( $other_post_id ), $article_uuids, true ),
+	'Editor release exports only the selected article and its dependencies'
+);
+wp_set_current_user( 1 );
+$admin = new TDSS_Admin();
+$row_actions = $admin->post_row_actions( array(), get_post( $selected_post_id ) );
+tdss_check( ! empty( $row_actions['tdss_release'] ), 'Post and page lists expose the GitHub delta release action' );
+ob_start();
+$admin->render_post_metabox( get_post( $selected_post_id ) );
+$metabox = ob_get_clean();
+tdss_check( false !== strpos( $metabox, 'GitHub Delta-Release erstellen' ), 'Post editor exposes the GitHub delta release button' );
+wp_delete_post( $selected_post_id, true );
+wp_delete_post( $other_post_id, true );
+global $wpdb;
+$wpdb->query( "TRUNCATE TABLE {$wpdb->prefix}tdss_changes" );
+update_option( 'tdss_mode', 'receiver', false );
+
+$slug = 'tdss-test-' . strtolower( wp_generate_password( 8, false, false ) );
+$post_uuid = wp_generate_uuid4();
+$media_uuid = wp_generate_uuid4();
+$relative_path = gmdate( 'Y/m/' ) . $slug . '.png';
+$asset_path = trailingslashit( sys_get_temp_dir() ) . $slug . '.png';
+$asset_body = "not-a-real-png-" . wp_generate_password( 12, false, false );
+file_put_contents( $asset_path, $asset_body );
+$asset_hash = hash_file( 'sha256', $asset_path );
+$relative_path_2 = gmdate( 'Y/m/' ) . $slug . '-copy.png';
+$assets = array(
+	array(
+		'sha256'       => $asset_hash,
+		'relative_path' => $relative_path,
+		'size'         => filesize( $asset_path ),
+		'mime_type'    => 'image/png',
+		'source_path'   => $asset_path,
+	)
+);
+$attachment_operation = array(
+	'op'          => 'post.upsert',
+	'entity_uuid' => $media_uuid,
+	'source_id'   => 1001,
+	'revision'    => 1,
+	'post'        => array(
+		'post_type'      => 'attachment',
+		'post_status'    => 'inherit',
+		'post_title'     => 'Delta Image',
+		'post_name'      => $slug . '-image',
+		'post_content'   => '',
+		'post_excerpt'   => '',
+		'post_date_gmt'  => gmdate( 'Y-m-d H:i:s' ),
+		'post_parent'    => 0,
+		'parent_uuid'    => '',
+		'post_mime_type' => 'image/png',
+	),
+	'meta' => array(
+		'_wp_attached_file' => $relative_path,
+	),
+	'terms' => array(),
+	'asset' => array(
+		'sha256'       => $asset_hash,
+		'relative_path' => $relative_path,
+	),
+);
+$media_uuid_2 = wp_generate_uuid4();
+$attachment_operation_2 = $attachment_operation;
+$attachment_operation_2['entity_uuid'] = $media_uuid_2;
+$attachment_operation_2['source_id'] = 1003;
+$attachment_operation_2['post']['post_name'] = $slug . '-image-copy';
+$attachment_operation_2['meta']['_wp_attached_file'] = $relative_path_2;
+$attachment_operation_2['asset']['relative_path'] = $relative_path_2;
+$post_operation = array(
+	'op'          => 'post.upsert',
+	'entity_uuid' => $post_uuid,
+	'source_id'   => 1002,
+	'revision'    => 1,
+	'post'        => array(
+		'post_type'      => 'post',
+		'post_status'    => 'publish',
+		'post_title'     => 'Delta First',
+		'post_name'      => $slug,
+		'post_content'   => '<p>https://source.example/wordpress/original</p>',
+		'post_excerpt'   => 'Delta test',
+		'post_date_gmt'  => gmdate( 'Y-m-d H:i:s' ),
+		'parent_uuid'    => '',
+		'post_mime_type' => '',
+	),
+	'meta'  => array(
+		'_thumbnail_id' => array(
+			'single' => true,
+			'values' => array( 'tdss_uuid:' . $media_uuid ),
+		),
+	),
+	'terms' => array(),
+);
+
+$manifest1 = tdss_release( 1, 0, array( $post_operation, $attachment_operation, $attachment_operation_2 ), $assets );
+$applied1 = TDSS_Receiver::approve_and_apply( 1 );
+tdss_check( ! is_wp_error( $applied1 ), 'Receiver applies the first bootstrap delta' );
+tdss_check( 1 === (int) get_option( 'tdss_receiver_revision' ), 'Receiver advances to revision one' );
+$post_id = (int) get_posts(
+	array(
+		'name'        => $slug,
+		'post_type'   => 'post',
+		'post_status' => 'any',
+		'numberposts' => 1,
+		'fields'      => 'ids',
+	)
+)[0];
+tdss_check( $post_id > 0, 'Bootstrap creates one target post' );
+tdss_check( false !== strpos( get_post_field( 'post_content', $post_id ), untrailingslashit( site_url( '/' ) ) ), 'Source URLs are rewritten on the target' );
+$thumbnail_id = (int) get_post_thumbnail_id( $post_id );
+tdss_check( $thumbnail_id > 0, 'Referenced media UUID is mapped to the target attachment' );
+$upload = wp_upload_dir();
+tdss_check( is_file( trailingslashit( $upload['basedir'] ) . $relative_path ), 'Changed upload blob is installed' );
+tdss_check( is_file( trailingslashit( $upload['basedir'] ) . $relative_path_2 ), 'Identical blobs are installed at every manifest path' );
+
+$post_operation['revision'] = 2;
+$post_operation['post']['post_title'] = 'Delta Updated';
+$post_operation['post']['post_content'] = '<p>updated through revision two</p>';
+tdss_release( 2, 1, array( $post_operation ) );
+$applied2 = TDSS_Receiver::approve_and_apply( 2 );
+tdss_check( ! is_wp_error( $applied2 ), 'Receiver applies a sequential delta update' );
+tdss_check( $post_id === (int) get_posts(
+	array(
+		'name'        => $slug,
+		'post_type'   => 'post',
+		'post_status' => 'any',
+		'numberposts' => 1,
+		'fields'      => 'ids',
+	)
+)[0], 'Update reuses the same target post instead of duplicating it' );
+tdss_check( 'Delta Updated' === get_post_field( 'post_title', $post_id ), 'Updated title is applied' );
+
+tdss_release(
+	3,
+	2,
+	array(
+		array(
+			'op'          => 'post.delete',
+			'entity_uuid' => $post_uuid,
+			'revision'    => 3,
+		)
+	)
+);
+$applied3 = TDSS_Receiver::approve_and_apply( 3 );
+tdss_check( ! is_wp_error( $applied3 ), 'Receiver applies a tombstone revision' );
+tdss_check( 'trash' === get_post_status( $post_id ), 'Delete revision trashes the existing post' );
+
+$rollback_operation = $post_operation;
+$rollback_operation['revision'] = 4;
+$rollback_operation['post']['post_title'] = 'Rollback me';
+tdss_release(
+	4,
+	3,
+	array(
+		$rollback_operation,
+		array(
+			'op'       => 'option.set',
+			'name'     => 'siteurl',
+			'value'    => 'https://forbidden.example',
+			'revision' => 4,
+		)
+	)
+);
+$blocked_apply = TDSS_Receiver::approve_and_apply( 4 );
+tdss_check( is_wp_error( $blocked_apply ), 'A blocked operation aborts the whole delta apply' );
+tdss_check( 3 === (int) get_option( 'tdss_receiver_revision' ), 'Failed apply does not advance receiver revision' );
+tdss_check( 'Delta Updated' === get_post_field( 'post_title', $post_id ), 'Rollback restores the previous post state' );
+
+$post_operation['revision'] = 4;
+$post_operation['meta'] = array();
+$post_operation['post']['post_title'] = 'Delta Restored';
+tdss_release( 4, 3, array( $post_operation ) );
+$applied4 = TDSS_Receiver::approve_and_apply( 4 );
+tdss_check( ! is_wp_error( $applied4 ), 'Failed revision can be retried after a corrected release' );
+tdss_check( 'Delta Restored' === get_post_field( 'post_title', $post_id ), 'Restore revision updates the same post' );
+tdss_check( 0 === (int) get_post_thumbnail_id( $post_id ), 'Removed allowed metadata is reconciled on the receiver' );
+
+tdss_release(
+	5,
+	4,
+	array(
+		array(
+			'op'       => 'option.set',
+			'name'     => 'page_on_front',
+			'value'    => 'tdss_uuid:' . $post_uuid,
+			'revision' => 5,
+		)
+	)
+);
+$applied5 = TDSS_Receiver::approve_and_apply( 5 );
+tdss_check( ! is_wp_error( $applied5 ), 'Receiver applies an option delta with post UUID resolution' );
+tdss_check( $post_id === (int) get_option( 'page_on_front' ), 'Front-page option uses the mapped target post ID' );
+
+$bad_package = array(
+	'schema_version' => TDSS_Package::SCHEMA,
+	'site_uuid'      => 'site-' . wp_generate_uuid4(),
+	'revision'       => 4,
+	'base_revision'  => 3,
+	'operation_hash' => hash( 'sha256', '{}' ),
+	'assets'         => array(),
+	'signature'      => 'sha256=invalid',
+);
+tdss_check( false === TDSS_Package::verify_signature( $bad_package, (string) get_option( 'tdss_signature_secret', '' ) ), 'Invalid manifest signatures are rejected' );
+
+wp_delete_post( $post_id, true );
+wp_delete_post( $thumbnail_id, true );
+$second_attachment_id = (int) $wpdb->get_var(
+	$wpdb->prepare(
+		"SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_tdss_entity_uuid' AND meta_value = %s LIMIT 1",
+		$media_uuid_2
+	)
+);
+$second_attachment_id && wp_delete_post( $second_attachment_id, true );
+@unlink( trailingslashit( $upload['basedir'] ) . $relative_path );
+@unlink( trailingslashit( $upload['basedir'] ) . $relative_path_2 );
+@unlink( $asset_path );
+delete_option( 'tdss_mode' );
+delete_option( 'tdss_signature_secret' );
+delete_option( 'tdss_receiver_revision' );
+delete_option( 'tdss_expected_source_uuid' );
+delete_option( 'tdss_allowed_post_types' );
+delete_option( 'tdss_allowed_meta_keys' );
+delete_option( 'tdss_allowed_options' );
+update_option( 'page_on_front', $old_page_on_front, false );
+global $wpdb;
+$wpdb->query( "TRUNCATE TABLE {$wpdb->prefix}tdss_entities" );
+$wpdb->query( "TRUNCATE TABLE {$wpdb->prefix}tdss_releases" );
+$wpdb->query( "TRUNCATE TABLE {$wpdb->prefix}tdss_changes" );
+
+echo "{$checks} site sync checks passed." . PHP_EOL;
