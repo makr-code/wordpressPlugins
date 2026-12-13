@@ -55,6 +55,7 @@ $required_plugins = array(
     'themisdb-github-bridge/themisdb-github-bridge.php',
     'themisdb-db-backup/themisdb-db-backup.php',
     'themisdb-email-briefings/themisdb-email-briefings.php',
+    'themisdb-build-fulfillment/themisdb-build-fulfillment.php',
 );
 foreach ($required_plugins as $plugin) {
     $active = is_plugin_active($plugin);
@@ -71,6 +72,37 @@ $check($bridge_enabled, 'GitHub Bridge', 'Bridge ist nicht aktiviert.');
 $check((bool) preg_match('/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/', $repository), 'GitHub repository', 'owner/repo fehlt oder ist ungültig.');
 $check($token !== '', 'GitHub token', 'GitHub-Token ist nicht konfiguriert.');
 $check((bool) wp_next_scheduled('themisdb_github_bridge_sync_links'), 'GitHub cron', 'Stündlicher Bridge-Sync ist nicht geplant.');
+$build_settings = class_exists('TDBF_Dispatcher') ? TDBF_Dispatcher::settings() : array();
+$build_repository = trim((string) ($build_settings['repository'] ?? get_option('tdbf_github_repository', $repository)));
+$build_workflow = trim((string) ($build_settings['workflow'] ?? get_option('tdbf_github_workflow', 'build-licensed-release.yml')));
+$build_ref = trim((string) ($build_settings['ref'] ?? get_option('tdbf_github_ref', 'main')));
+$check(
+    (bool) preg_match('/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/', $build_repository),
+    'Build repository',
+    'Build-Repository fehlt oder ist ungültig.'
+);
+$check($build_workflow !== '', 'Build workflow', 'GitHub Actions Build-Workflow fehlt.');
+$check($build_ref !== '', 'Build ref', 'GitHub Build-Ref fehlt.');
+$check(
+    defined('THEMISDB_BUILD_CALLBACK_SECRET') && '' !== trim((string) THEMISDB_BUILD_CALLBACK_SECRET),
+    'Build callback secret',
+    'THEMISDB_BUILD_CALLBACK_SECRET fehlt oder ist leer.'
+);
+$build_storage = defined('THEMISDB_BUILD_STORAGE_DIR') ? wp_normalize_path((string) THEMISDB_BUILD_STORAGE_DIR) : '';
+$web_root = wp_normalize_path(untrailingslashit(ABSPATH)) . '/';
+$build_storage_is_absolute = path_is_absolute($build_storage) || (bool) preg_match('/^[A-Za-z]:\//', $build_storage);
+$check(
+    $build_storage !== ''
+    && $build_storage_is_absolute
+    && strpos(trailingslashit($build_storage), $web_root) !== 0,
+    'Build artifact storage',
+    'THEMISDB_BUILD_STORAGE_DIR muss absolut und ausserhalb des WordPress-Webroots liegen.'
+);
+$check(
+    (bool) wp_next_scheduled('themisdb_build_fulfillment_dispatch'),
+    'Build dispatch cron',
+    'Build-Dispatcher-Cron ist nicht geplant.'
+);
 
 global $wpdb;
 $bridge_table = $wpdb->prefix . 'themisdb_github_links';

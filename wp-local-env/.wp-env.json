@@ -3,6 +3,7 @@
     "../chimera-benchmark-data",
     "../themisdb-architecture-diagrams",
     "../themisdb-benchmark-visualizer",
+    "../themisdb-build-fulfillment",
     "../themisdb-compendium-downloads",
     "../themisdb-docker-downloads",
     "../themisdb-downloads",
