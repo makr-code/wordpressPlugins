@@ -164,11 +164,12 @@ class TDSS_Receiver {
 
 		$extract_dir = trailingslashit( $storage ) . 'apply-' . wp_generate_password( 10, false, false );
 		$rollback = array(
-			'posts' => array(),
-			'terms' => array(),
-			'options' => array(),
-			'files' => array(),
-			'entities' => array(),
+			'posts'     => array(),
+			'terms'     => array(),
+			'options'   => array(),
+			'theme_mods' => array(),
+			'files'     => array(),
+			'entities'  => array(),
 		);
 		$extracted = TDSS_Package::extract( (string) $job['package_path'], $extract_dir );
 		if ( is_wp_error( $extracted ) ) {
@@ -455,12 +456,17 @@ class TDSS_Receiver {
 			) {
 				return new WP_Error( 'tdss_option_blocked', 'Option ist nicht freigegeben.' );
 			}
-			$rollback['options'][ $name ] = get_option( $name, null );
 			$value = self::resolve_option_value( $name, $operation['value'] ?? null );
 			if ( is_wp_error( $value ) ) {
 				return $value;
 			}
-			update_option( $name, $value, false );
+			if ( 'nav_menu_locations' === $name ) {
+				$rollback['theme_mods'][ $name ] = get_theme_mod( $name, null );
+				set_theme_mod( $name, $value );
+			} else {
+				$rollback['options'][ $name ] = get_option( $name, null );
+				update_option( $name, $value, false );
+			}
 			return true;
 		}
 		return new WP_Error( 'tdss_operation_unknown', 'Unbekannte Site-Sync-Operation.' );
@@ -721,6 +727,13 @@ class TDSS_Receiver {
 				delete_option( $name );
 			} else {
 				update_option( $name, $value, false );
+			}
+		}
+		foreach ( (array) ( $rollback['theme_mods'] ?? array() ) as $name => $value ) {
+			if ( null === $value ) {
+				remove_theme_mod( $name );
+			} else {
+				set_theme_mod( $name, $value );
 			}
 		}
 		foreach ( $rollback['posts'] as $key => $snapshot ) {
