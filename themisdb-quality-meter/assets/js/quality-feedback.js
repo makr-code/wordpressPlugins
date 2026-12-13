@@ -89,7 +89,11 @@
     // ── REST-Persistenz ───────────────────────────────────────────────────────
 
     function saveFeedback( config, payload, onSuccess, onError ) {
-        var body = JSON.stringify( Object.assign( { post_id: config.postId }, payload ) );
+        var body = JSON.stringify( Object.assign( {
+            post_id: config.postId,
+            aqm_nonce: config.nonce,
+            visitor_token: config.visitor,
+        }, payload ) );
         fetch( config.restUrl, {
             method:  'POST',
             headers: {
