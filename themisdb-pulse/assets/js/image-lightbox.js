@@ -225,6 +225,8 @@
 
         var image = document.createElement( 'img' );
         image.className = 'tv3-lightbox__image';
+        image.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
+        image.alt = '';
         image.loading = 'eager';
         image.decoding = 'sync';
 

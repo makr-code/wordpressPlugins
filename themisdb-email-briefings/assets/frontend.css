@@ -1,0 +1,46 @@
+.themisdb-briefings {
+	display: grid;
+	gap: 1.5rem;
+	padding: clamp(1.25rem, 4vw, 2.5rem);
+}
+
+.themisdb-briefings__eyebrow,
+.themisdb-briefings__notice {
+	font-weight: 700;
+}
+
+.themisdb-briefings__form,
+.themisdb-briefings__form fieldset {
+	display: grid;
+	gap: 0.8rem;
+}
+
+.themisdb-briefings__form fieldset {
+	padding: 1rem;
+}
+
+.themisdb-briefings__form input[type="email"] {
+	min-height: 2.9rem;
+	padding: 0.65rem 0.8rem;
+}
+
+.themisdb-briefings__form label,
+.themisdb-briefings__submit {
+	font: inherit;
+}
+
+.themisdb-briefings__submit {
+	justify-self: start;
+	padding: 0.75rem 1.15rem;
+	cursor: pointer;
+}
+
+.themisdb-briefings__trap {
+	position: absolute;
+	left: -10000px;
+}
+
+.themisdb-briefings__notice {
+	margin: 0;
+	padding: 0.85rem 1rem;
+}

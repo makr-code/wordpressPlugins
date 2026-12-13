@@ -9,5 +9,7 @@ test('player no-ops quietly without markup and disables an empty playlist', () =
     assert.doesNotMatch(source, /console\.error\(['"]Audio element not found/);
     assert.match(source, /function setPlayerAvailability\(\)/);
     assert.match(source, /prop\('disabled', !hasEpisodes\)/);
+    assert.match(source, /toggleClass\('ppp-is-unavailable', !hasEpisodes\)/);
+    assert.match(source, /attr\('aria-hidden', hasEpisodes \? 'false' : 'true'\)/);
     assert.doesNotMatch(source, /console\.error\(['"]No audio URL available/);
 });

@@ -6,6 +6,7 @@
     "../themisdb-compendium-downloads",
     "../themisdb-docker-downloads",
     "../themisdb-downloads",
+    "../themisdb-email-briefings",
     "../themisdb-feature-matrix",
     "../themisdb-formula-renderer",
     "../themisdb-front-slider",

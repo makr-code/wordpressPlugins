@@ -61,6 +61,10 @@
             },
             error: function(xhr, status, error) {
                 console.error('Failed to fetch episodes:', error);
+                $('#ppp-player')
+                    .removeClass('ppp-is-loading')
+                    .addClass('ppp-is-unavailable')
+                    .attr('aria-hidden', 'true');
             }
         });
     }
@@ -162,6 +166,12 @@
         const hasEpisodes = episodes.some(function(episode) {
             return episode && episode.audio;
         });
+        const $player = $('#ppp-player');
+
+        $player
+            .removeClass('ppp-is-loading')
+            .toggleClass('ppp-is-unavailable', !hasEpisodes)
+            .attr('aria-hidden', hasEpisodes ? 'false' : 'true');
 
         $('#ppp-prev, #ppp-next, #ppp-skip-backward, #ppp-skip-forward, #ppp-play-pause, #ppp-speed-btn')
             .prop('disabled', !hasEpisodes)

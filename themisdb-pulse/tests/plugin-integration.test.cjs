@@ -17,6 +17,7 @@ test('plugin presentation uses shared Pulse form tokens without owning behavior'
         'body .themisdb-checkout-dialog',
         '.themisdb-shopping-cart .tsc-table',
         '.ppp-player',
+        '.themisdb-briefings',
     ]) {
         assert.ok(css.includes(selector), `${selector} must remain theme-integrated`);
     }
@@ -24,4 +25,5 @@ test('plugin presentation uses shared Pulse form tokens without owning behavior'
     assert.match(css, /--tv3-shape-lg:/);
     assert.match(css, /prefers-reduced-motion/);
     assert.match(functions, /themisdb-pulse-plugin-integrations/);
+    assert.match(functions, /themisdb_v3_integrate_contact_briefings/);
 });

@@ -16,6 +16,11 @@
     --ppp-surface-muted: var(--tv3-surface-muted, #f4f7fb);
 }
 
+.ppp-player.ppp-is-loading,
+.ppp-player.ppp-is-unavailable {
+    display: none !important;
+}
+
 .ppp-player-container {
     display: flex;
     align-items: center;

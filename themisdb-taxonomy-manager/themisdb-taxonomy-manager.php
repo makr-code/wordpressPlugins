@@ -520,6 +520,9 @@ class ThemisDB_Taxonomy_Manager_Plugin {
      */
     public function rest_get_taxonomy_terms($request) {
         $taxonomy = $request->get_param('taxonomy');
+        if (!$this->is_public_taxonomy($taxonomy)) {
+            return new WP_Error('invalid_taxonomy', 'Invalid taxonomy', array('status' => 404));
+        }
         
         $terms = get_terms(array(
             'taxonomy' => $taxonomy,
@@ -555,6 +558,9 @@ class ThemisDB_Taxonomy_Manager_Plugin {
      */
     public function rest_get_taxonomy_tree($request) {
         $taxonomy = $request->get_param('taxonomy');
+        if (!$this->is_public_taxonomy($taxonomy)) {
+            return new WP_Error('invalid_taxonomy', 'Invalid taxonomy', array('status' => 404));
+        }
         
         $terms = get_terms(array(
             'taxonomy' => $taxonomy,
@@ -572,6 +578,14 @@ class ThemisDB_Taxonomy_Manager_Plugin {
         }
         
         return rest_ensure_response($result);
+    }
+
+    private function is_public_taxonomy($taxonomy) {
+        return in_array(
+            sanitize_key($taxonomy),
+            array('themisdb_feature', 'themisdb_usecase', 'themisdb_industry', 'themisdb_techspec'),
+            true
+        );
     }
     
     /**

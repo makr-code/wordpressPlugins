@@ -224,7 +224,7 @@ class ThemisDB_Docker_Downloads_Shortcodes {
                                                     <code class="digest-value" title="<?php echo esc_attr($image['digest']); ?>">
                                                         <?php echo esc_html(substr($image['digest'], 0, 19) . '...'); ?>
                                                     </code>
-                                                    <button class="copy-digest-btn" data-digest="<?php echo esc_attr($image['digest']); ?>">
+                                                    <button class="copy-digest-btn" data-digest="<?php echo esc_attr($image['digest']); ?>" aria-label="<?php esc_attr_e('Digest kopieren', 'themisdb-docker-downloads'); ?>">
                                                         📋
                                                     </button>
                                                 </div>
