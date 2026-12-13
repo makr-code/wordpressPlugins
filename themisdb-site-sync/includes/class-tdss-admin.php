@@ -151,13 +151,9 @@ class TDSS_Admin {
 		$uuid = TDSS_State::post_uuid( $post->ID );
 		echo '<p><strong>UUID</strong><br><code>' . esc_html( $uuid ) . '</code></p>';
 		echo '<p>Erstellt einen eigenen Delta-Release fuer diesen Eintrag und seine referenzierten Medien. Andere offene Aenderungen bleiben fuer den naechsten Release erhalten.</p>';
-		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
-		wp_nonce_field( 'tdss_publish_post_' . (int) $post->ID );
-		echo '<input type="hidden" name="action" value="tdss_publish_post">';
-		echo '<input type="hidden" name="post_id" value="' . (int) $post->ID . '">';
-		echo '<input type="hidden" name="redirect_to" value="' . esc_attr( get_edit_post_link( $post->ID, 'raw' ) ) . '">';
-		submit_button( 'GitHub Delta-Release erstellen', 'primary', 'submit', false );
-		echo '</form>';
+		echo '<p><a class="button button-primary" href="' . esc_url(
+			self::publish_post_url( $post->ID, get_edit_post_link( $post->ID, 'raw' ) )
+		) . '">GitHub Delta-Release erstellen</a></p>';
 		$base_revision = (int) get_option( 'tdss_source_revision', 0 );
 		echo '<p class="description">Naechste Site-Revision: ' . (int) ( $base_revision + 1 ) . '</p>';
 	}
@@ -170,16 +166,27 @@ class TDSS_Admin {
 		) {
 			return $actions;
 		}
-		ob_start();
-		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="display:inline">';
-		wp_nonce_field( 'tdss_publish_post_' . (int) $post->ID );
-		echo '<input type="hidden" name="action" value="tdss_publish_post">';
-		echo '<input type="hidden" name="post_id" value="' . (int) $post->ID . '">';
-		echo '<input type="hidden" name="redirect_to" value="' . esc_attr( wp_get_referer() ?: admin_url( 'edit.php?post_type=' . $post->post_type ) ) . '">';
-		echo '<button class="button-link" type="submit">GitHub Delta-Release</button>';
-		echo '</form>';
-		$actions['tdss_release'] = ob_get_clean();
+		$actions['tdss_release'] = '<a href="' . esc_url(
+			self::publish_post_url(
+				$post->ID,
+				wp_get_referer() ?: admin_url( 'edit.php?post_type=' . $post->post_type )
+			)
+		) . '">GitHub Delta-Release</a>';
 		return $actions;
+	}
+
+	private static function publish_post_url( $post_id, $redirect ) {
+		return admin_url( 'admin-post.php' ) . '?' . http_build_query(
+			array(
+				'action'      => 'tdss_publish_post',
+				'post_id'     => (int) $post_id,
+				'redirect_to' => $redirect,
+				'_wpnonce'    => wp_create_nonce( 'tdss_publish_post_' . (int) $post_id ),
+			),
+			'',
+			'&',
+			PHP_QUERY_RFC3986
+		);
 	}
 
 	public function render() {

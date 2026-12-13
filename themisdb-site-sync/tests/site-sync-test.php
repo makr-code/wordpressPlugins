@@ -140,16 +140,16 @@ $admin = new TDSS_Admin();
 $row_actions = $admin->post_row_actions( array(), get_post( $selected_post_id ) );
 tdss_check(
 	! empty( $row_actions['tdss_release'] )
-		&& false !== strpos( $row_actions['tdss_release'], 'name="action" value="tdss_publish_post"' ),
-	'Post and page lists expose a POST-based GitHub delta release action'
+		&& false !== strpos( $row_actions['tdss_release'], 'action=tdss_publish_post' ),
+	'Post and page lists expose the explicit GitHub delta release action'
 );
 ob_start();
 $admin->render_post_metabox( get_post( $selected_post_id ) );
 $metabox = ob_get_clean();
 tdss_check(
 	false !== strpos( $metabox, 'GitHub Delta-Release erstellen' )
-		&& false !== strpos( $metabox, 'name="action" value="tdss_publish_post"' ),
-	'Post editor exposes the GitHub delta release POST button'
+		&& false !== strpos( $metabox, 'action=tdss_publish_post' ),
+	'Post editor exposes the explicit GitHub delta release action URL'
 );
 wp_delete_post( $selected_post_id, true );
 wp_delete_post( $other_post_id, true );
