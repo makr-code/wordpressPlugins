@@ -76,6 +76,10 @@ foreach ( $plugin_directories as $directory ) {
 
 	$metadata = json_decode( (string) file_get_contents( $metadata_file ), true );
 	$metadata_version = is_array( $metadata ) ? trim( (string) ( $metadata['version'] ?? '' ) ) : '';
+	$lifecycle = is_array( $metadata )
+		? strtolower( preg_replace( '/[^a-z0-9_-]/', '', (string) ( $metadata['lifecycle'] ?? '' ) ) )
+		: '';
+	$replacement = is_array( $metadata ) ? trim( (string) ( $metadata['replacement'] ?? '' ) ) : '';
 	if ( count( $matching_files ) !== 1 || '' === $header_version ) {
 		fwrite( STDERR, "FAIL {$slug}: expected one plugin main file and one header version\n" );
 		++$failures;
@@ -83,6 +87,16 @@ foreach ( $plugin_directories as $directory ) {
 	}
 	if ( '' === $metadata_version || $metadata_version !== $header_version ) {
 		fwrite( STDERR, "FAIL {$slug}: header {$header_version} != update-info {$metadata_version}\n" );
+		++$failures;
+		continue;
+	}
+	if ( ! in_array( $lifecycle, array( 'active', 'compatibility', 'deprecated', 'example' ), true ) ) {
+		fwrite( STDERR, "FAIL {$slug}: invalid lifecycle {$lifecycle}\n" );
+		++$failures;
+		continue;
+	}
+	if ( 'active' !== $lifecycle && '' === $replacement ) {
+		fwrite( STDERR, "FAIL {$slug}: lifecycle {$lifecycle} requires replacement\n" );
 		++$failures;
 		continue;
 	}
@@ -103,7 +117,7 @@ foreach ( $plugin_directories as $directory ) {
 	}
 
 	++$validated;
-	echo "PASS {$slug}: {$metadata_version} (" . basename( $main_file ) . ")\n";
+	echo "PASS {$slug}: {$metadata_version} [{$lifecycle}] (" . basename( $main_file ) . ")\n";
 }
 
 if ( 0 === $validated && ! $failures ) {

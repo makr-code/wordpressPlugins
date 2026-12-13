@@ -7,5 +7,6 @@
   "author_uri": "https://github.com/makr-code/wordpressPlugins",
   "requires": "5.8",
   "tested": "6.4",
-  "requires_php": "7.4"
+  "requires_php": "7.4",
+  "lifecycle": "active"
 }

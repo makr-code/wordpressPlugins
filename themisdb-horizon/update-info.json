@@ -7,5 +7,7 @@
   "author_uri": "https://github.com/makr-code/wordpressPlugins",
   "requires": "5.8",
   "tested": "6.7",
-  "requires_php": "7.4"
+  "requires_php": "7.4",
+  "lifecycle": "compatibility",
+  "replacement": "Pulse theme integrations and feature-specific plugins"
 }
