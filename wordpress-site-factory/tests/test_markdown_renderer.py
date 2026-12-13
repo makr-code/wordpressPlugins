@@ -48,6 +48,30 @@ def test_mojibake_signature_detects_corrupted_source_text():
     assert not docs_import.has_mojibake_signature("Die Überwachung ist kritisch.")
 
 
+def test_blog_document_evaluation_assigns_frontpage_tags(tmp_path):
+    article = tmp_path / "2025-09-01-release" / "article.md"
+    article.parent.mkdir()
+    body = (
+        "# Release Sicherheit\n\n"
+        + "\n\n".join(f"## Abschnitt {index}\n\n" + ("Relevante Analyse. " * 220) for index in range(1, 7))
+        + "\n\n## Quellen\n\n[Referenz](https://example.test/source)\n"
+    )
+    article.write_text(body, encoding="utf-8")
+    for name in ("featured.png", "context-1.png", "example.mp4", "example.mp3"):
+        (article.parent / name).write_bytes(b"media")
+    (article.parent / "process.yaml").write_text(
+        "quality_score: 92\nimpact_score: 90\nreadability_score: 88\n",
+        encoding="utf-8",
+    )
+
+    evaluation = docs_import.evaluate_blog_document(article, body, article.parent.name, "Release Sicherheit")
+
+    assert evaluation["score"] >= 88
+    assert evaluation["tier"] == "hero"
+    assert {"hero", "recommended", "announcement"}.issubset(evaluation["tags"])
+    assert evaluation["metrics"]["media_files"] == 4
+
+
 def test_good_markdown_renders_structured_html():
     html = docs_import.markdown_to_html(
         load_fixture("good.md"),
