@@ -173,10 +173,10 @@ class AQM_Rest {
 
     public static function feedback_permission( WP_REST_Request $req ): bool {
         $post_id = (int) $req->get_param( 'post_id' );
-        $nonce = (string) $req->get_header( 'X-AQM-Nonce' );
+        $nonce = (string) ( $req->get_header( 'X-AQM-Nonce' ) ?: $req->get_param( 'aqm_nonce' ) );
         $visitor = self::visitor_token();
         if ( '' === $visitor ) {
-            $candidate = (string) $req->get_header( 'X-AQM-Visitor' );
+            $candidate = (string) ( $req->get_header( 'X-AQM-Visitor' ) ?: $req->get_param( 'visitor_token' ) );
             if ( preg_match( '/^[A-Za-z0-9]{32,64}$/D', $candidate ) ) {
                 self::$request_visitor_token = $candidate;
                 $visitor = $candidate;
@@ -233,6 +233,16 @@ class AQM_Rest {
     private static function feedback_args(): array {
         $args = array(
             'post_id' => array( 'required' => true, 'type' => 'integer', 'minimum' => 1 ),
+            'aqm_nonce' => array(
+                'required'          => false,
+                'type'              => 'string',
+                'sanitize_callback' => 'sanitize_text_field',
+            ),
+            'visitor_token' => array(
+                'required'          => false,
+                'type'              => 'string',
+                'sanitize_callback' => 'sanitize_text_field',
+            ),
         );
         foreach ( array_keys( AQM_Config::criteria() ) as $key ) {
             $args[ $key ] = array(
