@@ -4,7 +4,7 @@
  * Plugin URI: https://github.com/makr-code/wordpressPlugins
  * Update URI: https://github.com/makr-code/wordpressPlugins
  * Description: Delta-first, signed WordPress content releases with GitHub-backed distribution.
- * Version: 1.0.10
+ * Version: 1.0.11
  * Author: makr-code
  * Author URI: https://github.com/makr-code/wordpressPlugins
  * License: MIT
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'TDSS_VERSION', '1.0.10' );
+define( 'TDSS_VERSION', '1.0.11' );
 define( 'TDSS_FILE', __FILE__ );
 define( 'TDSS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'TDSS_URL', plugin_dir_url( __FILE__ ) );

@@ -216,7 +216,8 @@ class TDSS_Receiver {
 							return 10 + min( 8, (int) ( $operation['term']['hierarchy_depth'] ?? 0 ) );
 						}
 						if ( 'post.upsert' === $op ) {
-							$base = 'attachment' === (string) ( $operation['post']['post_type'] ?? '' ) ? 20 : 25;
+							$post_type = (string) ( $operation['post']['post_type'] ?? '' );
+							$base = 'attachment' === $post_type ? 20 : ( 'guest-author' === $post_type ? 24 : 25 );
 							return $base + min( 8, (int) ( $operation['post']['hierarchy_depth'] ?? 0 ) );
 						}
 						return $order[ $op ] ?? 50;
