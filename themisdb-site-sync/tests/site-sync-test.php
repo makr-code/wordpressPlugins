@@ -315,7 +315,7 @@ $guest_operation = array(
 		'post_type'     => 'guest-author',
 		'post_status'   => 'publish',
 		'post_title'    => 'Site Sync Guest E2E',
-		'post_name'     => $guest_login,
+		'post_name'     => 'cap-' . $guest_login,
 		'post_content'  => 'Guest author description',
 		'post_excerpt'  => '',
 		'post_date_gmt' => gmdate( 'Y-m-d H:i:s' ),
@@ -426,6 +426,16 @@ tdss_check(
 		&& count( wp_get_object_terms( $post_id, 'author' ) ) > 0,
 	'Co-Authors author relationship is applied to the target post'
 );
+if ( function_exists( 'get_coauthors' ) ) {
+	$coauthors = get_coauthors( $post_id );
+	tdss_check(
+		count( $coauthors ) > 0
+			&& in_array( $guest_login, array_map( static function ( $coauthor ) {
+				return (string) ( $coauthor->user_login ?? '' );
+			}, $coauthors ), true ),
+		'Co-Authors guest entity exists before the relationship is applied'
+	);
+}
 $upload = wp_upload_dir();
 tdss_check( is_file( trailingslashit( $upload['basedir'] ) . $relative_path ), 'Changed upload blob is installed' );
 tdss_check( is_file( trailingslashit( $upload['basedir'] ) . $relative_path_2 ), 'Identical blobs are installed at every manifest path' );
