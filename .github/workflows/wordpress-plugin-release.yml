@@ -64,12 +64,12 @@ jobs:
           fi
 
           if [[ ! -f "${MAIN_FILE}" ]]; then
-            if [[ "${PLUGIN_SLUG}" == "persistent-podcast-player" && -f "${PLUGIN_DIR}/persistent-podcast-player.php" ]]; then
-              MAIN_FILE="${PLUGIN_DIR}/persistent-podcast-player.php"
-            else
-              echo "Missing main plugin file: ${MAIN_FILE}" >&2
+            mapfile -t MAIN_FILES < <(grep -l -E '^[[:space:]]*\*[[:space:]]*Plugin Name:' "${PLUGIN_DIR}"/*.php 2>/dev/null || true)
+            if [[ "${#MAIN_FILES[@]}" -ne 1 ]]; then
+              echo "Expected exactly one plugin main file in ${PLUGIN_DIR}; found ${#MAIN_FILES[@]}." >&2
               exit 1
             fi
+            MAIN_FILE="${MAIN_FILES[0]}"
           fi
 
           METADATA_VERSION=$(jq -r '.version' "${METADATA_FILE}")
@@ -77,6 +77,8 @@ jobs:
             echo "update-info.json version (${METADATA_VERSION}) does not match workflow input (${VERSION})." >&2
             exit 1
           fi
+
+          php scripts/validate-plugin-release.php "${PLUGIN_SLUG}"
 
           echo "plugin_slug=${PLUGIN_SLUG}" >> "$GITHUB_OUTPUT"
           echo "plugin_dir=${PLUGIN_DIR}" >> "$GITHUB_OUTPUT"

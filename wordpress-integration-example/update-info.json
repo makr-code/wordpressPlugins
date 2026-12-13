@@ -1,0 +1,11 @@
+{
+  "name": "ThemisDB LLM Integration",
+  "version": "1.0.1",
+  "homepage": "https://github.com/makr-code/wordpressPlugins",
+  "description": "Example WordPress integration for ThemisDB-backed LLM and semantic workflows.",
+  "author": "ThemisDB Team",
+  "author_uri": "https://github.com/makr-code/wordpressPlugins",
+  "requires": "5.8",
+  "tested": "6.7",
+  "requires_php": "7.4"
+}
