@@ -17,6 +17,25 @@ if (!defined('ABSPATH')) {
 define('THEMISDB_GNM_VERSION', '0.3.0');
 define('THEMISDB_GNM_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('THEMISDB_GNM_PLUGIN_URL', plugin_dir_url(__FILE__));
+define('THEMISDB_GNM_PLUGIN_FILE', __FILE__);
+
+if (!class_exists('ThemisDB_Plugin_Updater')) {
+    $themisdb_updater_local = THEMISDB_GNM_PLUGIN_DIR . 'includes/class-themisdb-plugin-updater.php';
+    $themisdb_updater_shared = dirname(THEMISDB_GNM_PLUGIN_DIR) . '/includes/class-themisdb-plugin-updater.php';
+    if (file_exists($themisdb_updater_local)) {
+        require_once $themisdb_updater_local;
+    } elseif (file_exists($themisdb_updater_shared)) {
+        require_once $themisdb_updater_shared;
+    }
+}
+
+if (class_exists('ThemisDB_Plugin_Updater')) {
+    new ThemisDB_Plugin_Updater(
+        THEMISDB_GNM_PLUGIN_FILE,
+        'themisdb-global-network-map',
+        THEMISDB_GNM_VERSION
+    );
+}
 
 define('THEMISDB_GNM_MODE_AUTO', 'auto');
 define('THEMISDB_GNM_MODE_PRODUCTION', 'production');

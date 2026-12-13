@@ -17,6 +17,25 @@ if (!defined('ABSPATH')) {
 define('THEMISDB_GRAPH_NAV_V2_VERSION', '2.1.8');
 define('THEMISDB_GRAPH_NAV_V2_DIR', plugin_dir_path(__FILE__));
 define('THEMISDB_GRAPH_NAV_V2_URL', plugin_dir_url(__FILE__));
+define('THEMISDB_GRAPH_NAV_V2_FILE', __FILE__);
+
+if (!class_exists('ThemisDB_Plugin_Updater')) {
+    $themisdb_updater_local = THEMISDB_GRAPH_NAV_V2_DIR . 'includes/class-themisdb-plugin-updater.php';
+    $themisdb_updater_shared = dirname(THEMISDB_GRAPH_NAV_V2_DIR) . '/includes/class-themisdb-plugin-updater.php';
+    if (file_exists($themisdb_updater_local)) {
+        require_once $themisdb_updater_local;
+    } elseif (file_exists($themisdb_updater_shared)) {
+        require_once $themisdb_updater_shared;
+    }
+}
+
+if (class_exists('ThemisDB_Plugin_Updater')) {
+    new ThemisDB_Plugin_Updater(
+        THEMISDB_GRAPH_NAV_V2_FILE,
+        'themisdb-graph-navigation-v2',
+        THEMISDB_GRAPH_NAV_V2_VERSION
+    );
+}
 
 require_once THEMISDB_GRAPH_NAV_V2_DIR . 'includes/class-themisdb-graph-cache.php';
 require_once THEMISDB_GRAPH_NAV_V2_DIR . 'includes/class-themisdb-graph-normalizer.php';

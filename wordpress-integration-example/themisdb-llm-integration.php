@@ -20,7 +20,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Define constants
-define('THEMISDB_LLM_VERSION', '1.0.0');
+define('THEMISDB_LLM_VERSION', '1.0.1');
 define('THEMISDB_LLM_FILE', __FILE__);
 define('THEMISDB_LLM_DIR', plugin_dir_path(__FILE__));
 
@@ -40,7 +40,7 @@ if (!class_exists('ThemisDB_Plugin_Updater')) {
 if (class_exists('ThemisDB_Plugin_Updater')) {
     new ThemisDB_Plugin_Updater(
         THEMISDB_LLM_FILE,
-        'themisdb-llm-integration',
+        'wordpress-integration-example',
         THEMISDB_LLM_VERSION
     );
 }
@@ -72,7 +72,7 @@ class ThemisDB_LLM_Integration {
     /**
      * @var string
      */
-    private $version = '1.0.0';
+    private $version = '1.0.1';
     
     /**
      * Constructor

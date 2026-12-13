@@ -1,0 +1,12 @@
+{
+  "name": "ThemisDB Graph Navigation V2",
+  "version": "2.1.8",
+  "homepage": "https://github.com/makr-code/wordpressPlugins",
+  "description": "Interactive knowledge graph navigation for published WordPress content and relationships.",
+  "author": "ThemisDB Team",
+  "author_uri": "https://github.com/makr-code/wordpressPlugins",
+  "requires": "5.8",
+  "tested": "6.7",
+  "requires_php": "7.4",
+  "lifecycle": "active"
+}
