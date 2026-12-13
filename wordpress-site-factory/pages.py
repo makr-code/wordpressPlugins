@@ -51,6 +51,37 @@ def resolve_parent_page_id(base_url: str, user: str, password: str, parent_value
     return None
 
 
+def resolve_page_tag_ids(base_url: str, user: str, password: str, tags: Any) -> List[int]:
+    tag_ids: List[int] = []
+    for raw_tag in tags or []:
+        name = str(raw_tag).strip()
+        if not name:
+            continue
+        slug = re.sub(r"[^a-z0-9-]+", "-", name.lower()).strip("-")
+        existing = rest_request(
+            base_url,
+            f"wp-json/wp/v2/tags?slug={slug}&per_page=1",
+            user,
+            password,
+        )
+        if isinstance(existing, list) and existing and isinstance(existing[0], dict):
+            tag_id = existing[0].get("id")
+            if isinstance(tag_id, int):
+                tag_ids.append(tag_id)
+                continue
+        created = rest_request(
+            base_url,
+            "wp-json/wp/v2/tags",
+            user,
+            password,
+            method="POST",
+            payload={"name": name, "slug": slug},
+        )
+        if isinstance(created, dict) and isinstance(created.get("id"), int):
+            tag_ids.append(created["id"])
+    return list(dict.fromkeys(tag_ids))
+
+
 def sanitize_shortcode_payload(content: Any) -> Any:
     if not isinstance(content, str):
         return content
@@ -102,6 +133,9 @@ def ensure_page(base_url: str, user: str, password: str, page_data: Dict[str, An
         "menu_order": page_data.get("menu_order", 0),
         "content": wrap_html_in_gutenberg_block(sanitize_shortcode_payload(page_data.get("content", ""))),
     }
+    page_tags = page_data.get("tags") or []
+    if page_tags:
+        payload["tags"] = resolve_page_tag_ids(base_url, user, password, page_tags)
 
     template = page_data.get("template")
     if template and str(template).strip():
