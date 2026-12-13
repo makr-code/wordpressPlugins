@@ -586,10 +586,10 @@ class ThemisDB_DB_Transfer_Restore {
 		$plugin_root = wp_normalize_path(THEMISDB_DB_BACKUP_PLUGIN_DIR);
 		$content = "<?php\n"
 			. "add_action('plugins_loaded', function () {\n"
-			. "    \\$root = " . var_export($plugin_root, true) . ";\n"
-			. "    require_once \\$root . 'includes/class-backup-service.php';\n"
-			. "    require_once \\$root . 'includes/class-transfer-service.php';\n"
-			. "    require_once \\$root . 'includes/class-transfer-restore.php';\n"
+			. '    $root = ' . var_export($plugin_root, true) . ";\n"
+			. '    require_once $root . ' . var_export('includes/class-backup-service.php', true) . ";\n"
+			. '    require_once $root . ' . var_export('includes/class-transfer-service.php', true) . ";\n"
+			. '    require_once $root . ' . var_export('includes/class-transfer-restore.php', true) . ";\n"
 			. "    ThemisDB_DB_Transfer_Restore::recover_interrupted();\n"
 			. "}, PHP_INT_MAX);\n";
 		if (false === file_put_contents(self::recovery_bootstrap_path(), $content, LOCK_EX)) {

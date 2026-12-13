@@ -55,7 +55,7 @@ class ThemisDB_DB_Transfer_Client {
         ) {
             return new WP_Error('remote_invalid', 'HTTPS-URL und starkes Transfer-Secret sind erforderlich.');
         }
-        $response = self::request('POST', $remote_url . '/ping', '{}', $secret);
+        $response = self::request('POST', $remote_url . '/ping/', '{}', $secret);
         if (is_wp_error($response)) {
             return $response;
         }
@@ -154,7 +154,7 @@ class ThemisDB_DB_Transfer_Client {
         if (is_wp_error($ping)) {
             return $ping;
         }
-        $started = self::request('POST', $job['remote_url'] . '/transfers', wp_json_encode($manifest), $secret);
+        $started = self::request('POST', $job['remote_url'] . '/transfers/', wp_json_encode($manifest), $secret);
         if (is_wp_error($started) || 200 > (int) ($started['status_code'] ?? 0) || 300 <= (int) ($started['status_code'] ?? 0)) {
             return is_wp_error($started) ? $started : new WP_Error('transfer_begin_failed', 'Transfer konnte nicht begonnen werden: ' . $started['body']);
         }
@@ -176,7 +176,7 @@ class ThemisDB_DB_Transfer_Client {
             $data = fread($fh, ThemisDB_DB_Transfer_Service::CHUNK_SIZE);
             $result = self::request(
                 'PUT',
-                $job['remote_url'] . '/transfers/' . rawurlencode($job['id']) . '/chunks/' . $chunk,
+                $job['remote_url'] . '/transfers/' . rawurlencode($job['id']) . '/chunks/' . $chunk . '/',
                 $data,
                 $secret,
                 array(
@@ -197,7 +197,7 @@ class ThemisDB_DB_Transfer_Client {
             return $job;
         }
 
-        $verified = self::request('POST', $job['remote_url'] . '/transfers/' . rawurlencode($job['id']) . '/verify', '{}', $secret);
+        $verified = self::request('POST', $job['remote_url'] . '/transfers/' . rawurlencode($job['id']) . '/verify/', '{}', $secret);
         if (is_wp_error($verified) || 200 > (int) ($verified['status_code'] ?? 0) || 300 <= (int) ($verified['status_code'] ?? 0)) {
             return is_wp_error($verified) ? $verified : new WP_Error('transfer_verify_failed', 'Remote-Verifikation fehlgeschlagen: ' . $verified['body']);
         }
@@ -241,7 +241,7 @@ class ThemisDB_DB_Transfer_Client {
 			return $ping;
 		}
 
-		$started = self::request( 'POST', $remote_url . '/transfers', $body, $secret );
+		$started = self::request( 'POST', $remote_url . '/transfers/', $body, $secret );
 		if ( is_wp_error( $started ) || 200 > (int) ( $started['status_code'] ?? 0 ) || 300 <= (int) ( $started['status_code'] ?? 0 ) ) {
 			return is_wp_error( $started ) ? $started : new WP_Error( 'transfer_begin_failed', 'Transfer konnte nicht begonnen werden: ' . $started['body'] );
 		}
@@ -254,7 +254,7 @@ class ThemisDB_DB_Transfer_Client {
 			$data   = fread( $fh, ThemisDB_DB_Transfer_Service::CHUNK_SIZE );
 			$result = self::request(
 				'PUT',
-				$remote_url . '/transfers/' . rawurlencode( $transfer_id ) . '/chunks/' . $chunk,
+				$remote_url . '/transfers/' . rawurlencode( $transfer_id ) . '/chunks/' . $chunk . '/',
 				$data,
 				$secret,
 				array(
@@ -269,7 +269,7 @@ class ThemisDB_DB_Transfer_Client {
 		}
 		fclose( $fh );
 
-		$verified = self::request( 'POST', $remote_url . '/transfers/' . rawurlencode( $transfer_id ) . '/verify', '{}', $secret );
+		$verified = self::request( 'POST', $remote_url . '/transfers/' . rawurlencode( $transfer_id ) . '/verify/', '{}', $secret );
 		if ( is_wp_error( $verified ) || 200 > (int) ( $verified['status_code'] ?? 0 ) || 300 <= (int) ( $verified['status_code'] ?? 0 ) ) {
 			return is_wp_error( $verified ) ? $verified : new WP_Error( 'transfer_verify_failed', 'Remote-Verifikation fehlgeschlagen: ' . $verified['body'] );
 		}
