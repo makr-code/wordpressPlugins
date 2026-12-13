@@ -217,7 +217,10 @@ if ( $guest_author_id ) {
 		'Co-Authors guest-author entities are included as article dependencies'
 	);
 }
-$menu_term = wp_insert_term( 'Site Sync Menu Category', 'category' );
+$menu_term = wp_insert_term(
+	'Site Sync Menu Category ' . strtolower( wp_generate_password( 6, false, false ) ),
+	'category'
+);
 $menu_term_id = is_wp_error( $menu_term ) ? 0 : (int) $menu_term['term_id'];
 $menu_item_id = wp_insert_post(
 	array(
@@ -231,10 +234,17 @@ update_post_meta( $menu_item_id, '_menu_item_object_id', $menu_term_id );
 update_post_meta( $menu_item_id, '_menu_item_object', 'category' );
 $menu_build = $build_method->invoke( null, 0, 1, trailingslashit( $article_storage ), array( $menu_item_id ) );
 $menu_term_uuid = $menu_term_id ? (string) get_term_meta( $menu_term_id, '_tdss_entity_uuid', true ) : '';
+$menu_post_types = array();
+foreach ( $menu_build['operations'] as $menu_operation ) {
+	if ( 'post.upsert' === ( $menu_operation['op'] ?? '' ) ) {
+		$menu_post_types[] = (string) ( $menu_operation['post']['post_type'] ?? '' );
+	}
+}
 tdss_check(
 	'' !== $menu_term_uuid
 		&& in_array( $menu_term_uuid, array_column( $menu_build['operations'], 'entity_uuid' ), true )
-		&& 'tdss_term:' . $menu_term_uuid === ( $menu_build['operations'][0]['meta']['_menu_item_object_id']['values'][0] ?? '' ),
+		&& 'tdss_term:' . $menu_term_uuid === ( $menu_build['operations'][0]['meta']['_menu_item_object_id']['values'][0] ?? '' )
+		&& array( 'nav_menu_item' ) === $menu_post_types,
 	'Taxonomy menu references include their target term as an export dependency'
 );
 wp_set_current_user( 1 );

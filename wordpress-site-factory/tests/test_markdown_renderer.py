@@ -63,6 +63,44 @@ def test_good_markdown_renders_structured_html():
     assert "http://localhost/wordpress/about-page" in html
 
 
+def test_internal_links_preserve_query_and_fragment():
+    html = docs_import.markdown_to_html(
+        "[About](../about.md?view=full#team)\n",
+        current_relative_path="pages/good.md",
+        doc_lookup={"about.md": "about-page"},
+        base_url="http://localhost/wordpress",
+    )
+
+    assert 'href="http://localhost/wordpress/about-page?view=full#team"' in html
+    assert docs_import.resolve_markdown_link_target(
+        "https://example.test/spec?view=full#section",
+        doc_lookup={},
+        base_url="http://localhost/wordpress",
+    ) == "https://example.test/spec?view=full#section"
+
+
+def test_local_document_links_upload_the_target(tmp_path, monkeypatch):
+    document = tmp_path / "files" / "spec.pdf"
+    document.parent.mkdir()
+    document.write_bytes(b"%PDF-1.4 test")
+    monkeypatch.setattr(
+        docs_import,
+        "upload_media_asset",
+        lambda *args, **kwargs: "http://localhost/wordpress/wp-content/uploads/spec.pdf",
+    )
+
+    markdown = docs_import.rewrite_markdown_assets(
+        "[Specification](../files/spec.pdf#page=2)\n",
+        current_relative_path="pages/start.md",
+        base_url="http://localhost/wordpress",
+        user="test",
+        password="secret",
+        repo_root=tmp_path,
+    )
+
+    assert markdown == "[Specification](http://localhost/wordpress/wp-content/uploads/spec.pdf#page=2)\n"
+
+
 def test_mixed_markdown_removes_comments_and_keeps_table():
     html = docs_import.markdown_to_html(
         load_fixture("mixed.md"),
