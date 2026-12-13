@@ -77,6 +77,12 @@ class ThemisDB_Plugin_Updater {
      * @var string
      */
     private $plugin_file;
+
+    /**
+     * Absolute plugin directory for lifecycle metadata.
+     * @var string
+     */
+    private $plugin_directory;
     
     /**
      * Current plugin version
@@ -106,6 +112,7 @@ class ThemisDB_Plugin_Updater {
      * @param string $repository GitHub repository (default: wordpressPlugins)
      */
     public function __construct($plugin_file, $plugin_slug, $version, $username = 'makr-code', $repository = 'wordpressPlugins') {
+        $this->plugin_directory = plugin_dir_path($plugin_file);
         $this->plugin_file = plugin_basename($plugin_file);
         $this->plugin_slug = $plugin_slug;
         $this->version = $version;
@@ -123,6 +130,47 @@ class ThemisDB_Plugin_Updater {
         
         // Clear cache when user manually checks for updates
         add_action('admin_init', array($this, 'maybe_clear_cache'));
+        add_action('admin_notices', array($this, 'render_lifecycle_notice'));
+    }
+
+    /**
+     * Show a consistent lifecycle warning for deprecated, compatibility and example plugins.
+     */
+    public function render_lifecycle_notice() {
+        if (!current_user_can('manage_options')) {
+            return;
+        }
+        $screen = function_exists('get_current_screen') ? get_current_screen() : null;
+        if ($screen && !in_array($screen->id, array('plugins', 'plugin-install', 'update-core'), true)) {
+            return;
+        }
+        $metadata_file = trailingslashit($this->plugin_directory) . 'update-info.json';
+        if (!is_file($metadata_file)) {
+            return;
+        }
+        $metadata = json_decode((string) file_get_contents($metadata_file), true);
+        $lifecycle = is_array($metadata) ? ($metadata['lifecycle'] ?? 'active') : 'active';
+        $replacement = is_array($metadata) ? ($metadata['replacement'] ?? '') : '';
+        if (!in_array($lifecycle, array('deprecated', 'compatibility', 'example'), true)) {
+            return;
+        }
+
+        $labels = array(
+            'deprecated' => __('DEPRECATED', 'themisdb-updater'),
+            'compatibility' => __('COMPATIBILITY', 'themisdb-updater'),
+            'example' => __('EXAMPLE ONLY', 'themisdb-updater'),
+        );
+        $messages = array(
+            'deprecated' => __('Dieses Plugin ist veraltet.', 'themisdb-updater'),
+            'compatibility' => __('Dieses Plugin ist nur als Kompatibilitaetsschicht gedacht.', 'themisdb-updater'),
+            'example' => __('Dieses Plugin ist nur ein Beispiel und nicht fuer Produktion vorgesehen.', 'themisdb-updater'),
+        );
+        $class = 'deprecated' === $lifecycle ? 'notice-warning' : 'notice-info';
+        echo '<div class="notice ' . esc_attr($class) . '"><p><strong>' . esc_html($labels[$lifecycle] . ' · ' . $this->plugin_slug . ':') . '</strong> ' . esc_html($messages[$lifecycle]) . '</p>';
+        if ($replacement !== '') {
+            echo ' <p>' . esc_html(sprintf(__('Verwende stattdessen: %s', 'themisdb-updater'), $replacement)) . '</p>';
+        }
+        echo '</div>';
     }
     
     /**
