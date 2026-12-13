@@ -152,7 +152,8 @@ class TDSS_Exporter {
 		if ( ! $post || ! in_array( $post->post_type, TDSS_State::allowed_post_types(), true ) ) {
 			return new WP_Error( 'tdss_post_not_allowed', 'Dieser Post-Typ ist nicht fuer Site Sync freigegeben.' );
 		}
-		TDSS_State::record_change( 'post', (int) $post_id, TDSS_State::post_uuid( (int) $post_id ), 'upsert' );
+		$action = 'trash' === $post->post_status ? 'delete' : 'upsert';
+		TDSS_State::record_change( 'post', (int) $post_id, TDSS_State::post_uuid( (int) $post_id ), $action );
 		return self::publish_delta( array( (int) $post_id ) );
 	}
 
@@ -182,18 +183,19 @@ class TDSS_Exporter {
 				if ( ! $post || ! in_array( $post->post_type, TDSS_State::allowed_post_types(), true ) ) {
 					continue;
 				}
-				$change_id = (int) $wpdb->get_var(
+				$change = $wpdb->get_row(
 					$wpdb->prepare(
-						"SELECT id FROM {$change_table} WHERE entity_type = 'post' AND entity_id = %d AND processed_revision = 0",
+						"SELECT id, action FROM {$change_table} WHERE entity_type = 'post' AND entity_id = %d AND processed_revision = 0",
 						$post_id
-					)
+					),
+					ARRAY_A
 				);
 				$changes[] = array(
-					'id'          => $change_id,
+					'id'          => (int) ( $change['id'] ?? 0 ),
 					'entity_type' => 'post',
 					'entity_id'   => $post_id,
 					'entity_uuid' => TDSS_State::post_uuid( $post_id ),
-					'action'      => 'upsert',
+					'action'      => sanitize_key( (string) ( $change['action'] ?? ( 'trash' === $post->post_status ? 'delete' : 'upsert' ) ) ),
 				);
 			}
 		} elseif ( $is_bootstrap ) {

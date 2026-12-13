@@ -152,6 +152,12 @@ tdss_check(
 		&& false !== strpos( $metabox, 'action=tdss_publish_post' ),
 	'Post editor exposes the explicit GitHub delta release action URL'
 );
+wp_trash_post( $selected_post_id );
+$build_trash = $build_method->invoke( null, 0, 1, trailingslashit( $article_storage ), array( $selected_post_id ) );
+tdss_check(
+	'post.delete' === ( $build_trash['operations'][0]['op'] ?? '' ),
+	'Article release from trash emits a delete tombstone'
+);
 wp_delete_post( $selected_post_id, true );
 wp_delete_post( $other_post_id, true );
 global $wpdb;
