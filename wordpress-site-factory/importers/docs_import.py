@@ -289,6 +289,88 @@ def has_mojibake_signature(value: str) -> bool:
     return False
 
 
+def normalize_markdown_title(value: str) -> str:
+    text = str(value or "").strip()
+    text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
+    text = re.sub(r"`([^`]+)`", r"\1", text)
+    text = re.sub(r"\*+([^*]+)\*+", r"\1", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def evaluate_blog_document(article_path: Path, content: str, folder_label: str = "", title: str = "") -> Dict[str, Any]:
+    text = str(content or "")
+    lowered = (text + "\n" + str(title or "") + "\n" + str(folder_label or "")).lower()
+    words = len(re.findall(r"\b[\wÄÖÜäöüß-]{3,}\b", text, flags=re.UNICODE))
+    headings = len(re.findall(r"(?m)^#{2,4}\s+", text))
+    links = len(re.findall(r"\[[^\]]+\]\([^)]+\)", text))
+    code_blocks = len(re.findall(r"```", text)) // 2
+    references = 1 if re.search(r"references|quellen|literatur|references_start", lowered) else 0
+    media_files = [
+        path
+        for path in article_path.parent.rglob("*")
+        if path.is_file()
+        and path.suffix.lower() in IMAGE_MEDIA_EXTENSIONS | AUDIO_MEDIA_EXTENSIONS | VIDEO_MEDIA_EXTENSIONS | DOCUMENT_MEDIA_EXTENSIONS
+    ]
+    length_score = min(25, int(words / 80))
+    structure_score = min(18, headings * 3 + code_blocks * 2)
+    evidence_score = min(12, references * 7 + min(5, links))
+    media_score = min(20, 5 * min(len(media_files), 4))
+    title_score = 10 if 12 <= len(str(title or "").strip()) <= 180 else 0
+
+    process = article_path.parent / "process.yaml"
+    process_scores: List[int] = []
+    if process.exists():
+        process_text = process.read_text(encoding="utf-8", errors="replace")
+        for key in ("quality_score", "impact_score", "readability_score"):
+            match = re.search(rf"(?mi)^\s*{key}\s*:\s*(\d+)\s*$", process_text)
+            if match:
+                process_scores.append(max(0, min(100, int(match.group(1)))))
+    quality_score = round(sum(process_scores) / len(process_scores)) if process_scores else 0
+    score = min(
+        100,
+        length_score + structure_score + evidence_score + media_score + title_score + round(quality_score * 0.15),
+    )
+
+    review_flags: List[str] = []
+    normalized_title = normalize_markdown_title(title)
+    if not normalized_title or normalized_title in {"-->", "---"}:
+        review_flags.append("invalid_title")
+    if has_mojibake_signature(normalized_title) or has_mojibake_signature(text[:4000]):
+        review_flags.append("encoding_review")
+    if words < 250:
+        review_flags.append("thin_content")
+
+    tags: List[str] = []
+    if score >= 88 and words >= 1200:
+        tags.extend(["hero", "recommended"])
+    elif score >= 76 and words >= 800:
+        tags.extend(["readfull", "recommended"])
+    elif score >= 66 and words >= 500:
+        tags.append("hot")
+    news_signal = (str(title or "") + "\n" + str(folder_label or "")).lower()
+    if re.search(r"\b(pressemitteilung|release|announcement|security|sicherheit|compliance|milestone|incident)\b", news_signal):
+        tags.append("announcement")
+    tags = list(dict.fromkeys(tags))
+    tier = "hero" if score >= 88 else "readfull" if score >= 76 else "hot" if score >= 66 else "standard"
+
+    return {
+        "score": score,
+        "tier": tier,
+        "tags": tags,
+        "readiness": "blocked" if "invalid_title" in review_flags else "ready",
+        "metrics": {
+            "words": words,
+            "headings": headings,
+            "links": links,
+            "code_blocks": code_blocks,
+            "references": bool(references),
+            "media_files": len(media_files),
+            "process_quality_score": quality_score,
+        },
+        "review_flags": review_flags,
+    }
+
+
 def extract_markdown_title(markdown_path: Path) -> str:
     try:
         for line in repair_mojibake_text(markdown_path.read_text(encoding="utf-8", errors="replace")).splitlines():
@@ -335,15 +417,25 @@ def build_blog_documents_from_sources(sources_root: Path) -> List[Dict[str, Any]
         content = article_path.read_text(encoding="utf-8", errors="replace")
         legacy_hint = load_legacy_status_hint(page_content_root, folder_label) if folder_label else {}
         derived_title = extract_markdown_title(article_path)
-        title = str((meta or {}).get("title") or derived_title or legacy_hint.get("title") or article_path.stem).strip() or article_path.stem
+        title = normalize_markdown_title(
+            str((meta or {}).get("title") or derived_title or legacy_hint.get("title") or article_path.stem).strip()
+            or article_path.stem
+        )
         slug = str((meta or {}).get("slug") or legacy_hint.get("wp_slug") or "").strip() or slugify_text(title)
         last_modified = datetime.fromtimestamp(article_path.stat().st_mtime, tz=timezone.utc).isoformat()
+        evaluation = evaluate_blog_document(article_path, content, folder_label, title)
         derived_tags = merge_tag_list((meta or {}).get("tags", []), source_match_tags_for_path(article_path, title), source_match_tags_for_path(folder_label, title))
+        derived_tags = merge_tag_list(derived_tags, evaluation["tags"])
         category = str((meta or {}).get("category") or "").strip() or source_match_category_for_path(article_path, title) or "Blog"
         tags = derived_tags or coerce_term_list((meta or {}).get("tags", []))
         excerpt = str((meta or {}).get("excerpt") or "").strip()
         status = str((meta or {}).get("status") or "publish").strip().lower()
-        published_date = str((meta or {}).get("date") or legacy_hint.get("date") or "").strip()
+        folder_date_match = re.match(r"^(20\d{2}-\d{2}-\d{2})", folder_label)
+        published_date = (
+            folder_date_match.group(1)
+            if folder_date_match
+            else str((meta or {}).get("date") or legacy_hint.get("date") or "").strip()
+        )
         published_at = normalize_iso_datetime(f"{published_date}T09:00:00+00:00") if published_date else last_modified
 
         return {
@@ -376,12 +468,16 @@ def build_blog_documents_from_sources(sources_root: Path) -> List[Dict[str, Any]
                 "date": published_at,
                 "published_at": published_at,
                 "legacy_wp_id": legacy_hint.get("wp_id") or "",
+                "quality_score": evaluation["score"],
+                "frontpage_tier": evaluation["tier"],
+                "frontpage_tags": evaluation["tags"],
+                "frontpage_metrics": evaluation["metrics"],
             },
             "suitability": {
-                "score": 100,
-                "readiness": "ready",
-                "recommendation": "import",
-                "review_flags": [],
+                "score": evaluation["score"],
+                "readiness": evaluation["readiness"],
+                "recommendation": "review" if evaluation["review_flags"] else "import",
+                "review_flags": evaluation["review_flags"],
             },
         }
 
@@ -2493,6 +2589,10 @@ def extract_doc_metadata(doc: Dict[str, Any]) -> Dict[str, Any]:
         "status": metadata.get("status") or doc.get("status") or "draft",
         "category": metadata.get("category") or doc.get("category") or "",
         "summary": metadata.get("summary") or doc.get("excerpt") or "",
+        "quality_score": metadata.get("quality_score") or 0,
+        "frontpage_tier": metadata.get("frontpage_tier") or "standard",
+        "frontpage_tags": metadata.get("frontpage_tags") or [],
+        "frontpage_metrics": metadata.get("frontpage_metrics") or {},
     }
 
 
@@ -3056,6 +3156,13 @@ def normalize_post_payload(doc: Dict[str, Any], base_url: str = "", user: str = 
             "tv3_ai_coauthors": coauthor_csv,
             "themisdb_ai_coauthors": coauthor_csv,
             "coauthors": coauthor_csv,
+            "tv3_quality_score": (int) (metadata.get("quality_score") or 0),
+            "tv3_impact_score": min(100, (int) (metadata.get("quality_score") or 0) + 5),
+            "tv3_readability_score": (int) (metadata.get("quality_score") or 0),
+            "tv3_quality_summary": (
+                f"Site-Factory-Bewertung: {metadata.get('frontpage_tier') or 'standard'} "
+                f"({int(metadata.get('quality_score') or 0)}/100)."
+            ),
             "themisdb_date": metadata["date"] or metadata["published_at"] or metadata["created_at"] or "",
             "themisdb_created_at": metadata["created_at"] or "",
             "themisdb_modified_at": metadata["modified_at"] or "",
@@ -3082,6 +3189,10 @@ def normalize_post_payload(doc: Dict[str, Any], base_url: str = "", user: str = 
                 "relation_graph": metadata["relation_graph"],
                 "custom_taxonomies": custom_taxonomies,
                 "sha256": metadata.get("sha256") or doc.get("hash") or hashlib.sha256((source_markdown or "").encode("utf-8")).hexdigest(),
+                "quality_score": metadata.get("quality_score") or 0,
+                "frontpage_tier": metadata.get("frontpage_tier") or "standard",
+                "frontpage_tags": metadata.get("frontpage_tags") or [],
+                "frontpage_metrics": metadata.get("frontpage_metrics") or {},
             }, ensure_ascii=False),
         },
     }
@@ -3118,6 +3229,10 @@ def normalize_post_payload(doc: Dict[str, Any], base_url: str = "", user: str = 
         "relation_graph": metadata["relation_graph"],
         "custom_taxonomies": custom_taxonomies,
         "sha256": metadata.get("sha256") or doc.get("hash") or hashlib.sha256((source_markdown or "").encode("utf-8")).hexdigest(),
+        "quality_score": metadata.get("quality_score") or 0,
+        "frontpage_tier": metadata.get("frontpage_tier") or "standard",
+        "frontpage_tags": metadata.get("frontpage_tags") or [],
+        "frontpage_metrics": metadata.get("frontpage_metrics") or {},
     }, ensure_ascii=False)
     return payload
 
