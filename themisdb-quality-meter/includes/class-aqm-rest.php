@@ -174,17 +174,15 @@ class AQM_Rest {
     public static function feedback_permission( WP_REST_Request $req ): bool {
         $post_id = (int) $req->get_param( 'post_id' );
         $nonce = (string) ( $req->get_header( 'X-AQM-Nonce' ) ?: $req->get_param( 'aqm_nonce' ) );
-        $visitor = self::visitor_token();
-        if ( '' === $visitor ) {
-            $candidate = (string) ( $req->get_header( 'X-AQM-Visitor' ) ?: $req->get_param( 'visitor_token' ) );
-            if ( preg_match( '/^[A-Za-z0-9]{32,64}$/D', $candidate ) ) {
-                self::$request_visitor_token = $candidate;
-                $visitor = $candidate;
-            }
+        $candidate = (string) ( $req->get_header( 'X-AQM-Visitor' ) ?: $req->get_param( 'visitor_token' ) );
+        $has_explicit_visitor = (bool) preg_match( '/^[A-Za-z0-9]{32,64}$/D', $candidate );
+        if ( $has_explicit_visitor ) {
+            self::$request_visitor_token = $candidate;
         }
+        $visitor = $has_explicit_visitor ? $candidate : self::visitor_token();
         return $post_id > 0 &&
-            1 === wp_verify_nonce( $nonce, 'aqm_feedback_' . $post_id ) &&
-            '' !== $visitor;
+            '' !== $visitor &&
+            ( $has_explicit_visitor || 1 === wp_verify_nonce( $nonce, 'aqm_feedback_' . $post_id ) );
     }
 
     public static function ensure_visitor_cookie(): void {
