@@ -87,6 +87,30 @@ def test_good_markdown_renders_structured_html():
     assert "http://localhost/wordpress/about-page" in html
 
 
+def test_bold_section_titles_bare_urls_and_references_are_semantic():
+    html = docs_import.markdown_to_html(
+        "**Warum dieses Thema wichtig ist.**\n\nText.\n\n## Quellen\n\n- https://example.test/source\n",
+        current_relative_path="pages/structured.md",
+        doc_lookup={},
+        base_url="http://localhost/wordpress",
+    )
+
+    assert "<h2>Warum dieses Thema wichtig ist.</h2>" in html
+    assert '<a href="https://example.test/source"' in html
+    assert '<details class="tv3-references-details open">' in html
+    assert 'class="ieee-references"' in html
+
+
+def test_context_images_are_distributed_across_sections():
+    html = "<h2>A</h2><p>One</p><h2>B</h2><p>Two</p><h2>C</h2><p>Three</p><h2>D</h2><p>Four</p>"
+    figures = [f'<figure>IMAGE {index}</figure>' for index in range(2)]
+
+    result = docs_import.distribute_context_images(html, figures)
+
+    assert result.index("IMAGE 0") > result.index("<h2>A</h2>")
+    assert result.index("IMAGE 1") > result.index("<h2>C</h2>")
+
+
 def test_internal_links_preserve_query_and_fragment():
     html = docs_import.markdown_to_html(
         "[About](../about.md?view=full#team)\n",

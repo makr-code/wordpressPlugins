@@ -6,7 +6,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class TDSS_State {
 	const SCHEMA_VERSION = 1;
-	const POLICY_VERSION = 4;
+	const POLICY_VERSION = 5;
 
 	public static function activate() {
 		global $wpdb;
@@ -116,6 +116,7 @@ class TDSS_State {
 				'tv3_quality_score',
 				'tv3_impact_score',
 				'tv3_readability_score',
+				'tv3_fidelity_score',
 				'tv3_quality_summary',
 				'cap-user_login',
 				'cap-user_email',
@@ -243,6 +244,7 @@ class TDSS_State {
 				'tv3_quality_score',
 				'tv3_impact_score',
 				'tv3_readability_score',
+				'tv3_fidelity_score',
 				'tv3_quality_summary',
 				'cap-user_login',
 				'cap-user_email',
