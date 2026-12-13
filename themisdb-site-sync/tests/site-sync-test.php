@@ -98,7 +98,8 @@ $policy_migration->setAccessible( true );
 $policy_migration->invoke( null );
 tdss_check(
 	TDSS_State::option_allowed( 'show_on_front' )
-		&& TDSS_State::meta_allowed( 'themisdb_document_metadata' ),
+		&& TDSS_State::meta_allowed( 'themisdb_document_metadata' )
+		&& TDSS_State::meta_allowed( 'tv3_quality_score' ),
 	'Existing installations receive new Factory compatibility policy entries'
 );
 update_option( 'tdss_mode', 'receiver', false );
