@@ -1,8 +1,8 @@
 {
   "name": "ThemisDB DB Backup",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "homepage": "https://github.com/makr-code/wordpressPlugins",
-  "description": "Revisionssichere Datenbank-Backups als ZIP mit Hash-Chain und Integritaetspruefung.",
+  "description": "Revisionssichere Datenbank-Backups und sichere Einweg-Transfers zu einer empfangenden WordPress-Instanz.",
   "author": "ThemisDB Team",
   "author_uri": "https://github.com/makr-code/wordpressPlugins",
   "requires": "5.8",
