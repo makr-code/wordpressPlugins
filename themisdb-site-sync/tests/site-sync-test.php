@@ -138,11 +138,19 @@ tdss_check(
 wp_set_current_user( 1 );
 $admin = new TDSS_Admin();
 $row_actions = $admin->post_row_actions( array(), get_post( $selected_post_id ) );
-tdss_check( ! empty( $row_actions['tdss_release'] ), 'Post and page lists expose the GitHub delta release action' );
+tdss_check(
+	! empty( $row_actions['tdss_release'] )
+		&& false !== strpos( $row_actions['tdss_release'], 'name="action" value="tdss_publish_post"' ),
+	'Post and page lists expose a POST-based GitHub delta release action'
+);
 ob_start();
 $admin->render_post_metabox( get_post( $selected_post_id ) );
 $metabox = ob_get_clean();
-tdss_check( false !== strpos( $metabox, 'GitHub Delta-Release erstellen' ), 'Post editor exposes the GitHub delta release button' );
+tdss_check(
+	false !== strpos( $metabox, 'GitHub Delta-Release erstellen' )
+		&& false !== strpos( $metabox, 'name="action" value="tdss_publish_post"' ),
+	'Post editor exposes the GitHub delta release POST button'
+);
 wp_delete_post( $selected_post_id, true );
 wp_delete_post( $other_post_id, true );
 global $wpdb;
