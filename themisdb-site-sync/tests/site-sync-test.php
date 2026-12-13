@@ -353,7 +353,7 @@ $post_operation = array(
 		'post_status'    => 'publish',
 		'post_title'     => 'Delta First',
 		'post_name'      => $slug,
-		'post_content'   => '<p>https://source.example/wordpress/original</p><!-- wp:image {"id":1001} --><figure><img class="wp-image-1001" /></figure><!-- /wp:image -->',
+		'post_content'   => '<p>https://source.example/wordpress/original</p><ul><li><input type="checkbox" disabled="disabled" checked="checked" /> complete</li></ul><!-- wp:image {"id":1001} --><figure><img class="wp-image-1001" /></figure><!-- /wp:image -->',
 		'post_excerpt'   => 'Delta test',
 		'post_date_gmt'  => gmdate( 'Y-m-d H:i:s' ),
 		'parent_uuid'    => '',
@@ -403,6 +403,11 @@ tdss_check( $thumbnail_id > 0, 'Referenced media UUID is mapped to the target at
 tdss_check(
 	false !== strpos( get_post_field( 'post_content', $post_id ), 'wp-image-' . $thumbnail_id ),
 	'Gutenberg content media IDs are rewritten to the target attachment'
+);
+tdss_check(
+	false !== strpos( get_post_field( 'post_content', $post_id ), '<input ' )
+		&& false !== strpos( get_post_field( 'post_content', $post_id ), 'type="checkbox"' ),
+	'Task-list checkbox markup survives receiver sanitization'
 );
 $remote_guest_id = (int) $wpdb->get_var(
 	$wpdb->prepare(
