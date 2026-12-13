@@ -99,6 +99,7 @@ update_option(
 	array( 'post', 'attachment' ),
 	false
 );
+update_option( 'tdss_allowed_taxonomies', array( 'category', 'post_tag' ), false );
 update_option( 'tdss_allowed_meta_keys', array( '_thumbnail_id', '_wp_attached_file', '_wp_attachment_metadata' ), false );
 update_option( 'tdss_allowed_options', array( 'blogdescription', 'page_on_front' ), false );
 $old_page_on_front = get_option( 'page_on_front' );
@@ -360,6 +361,7 @@ delete_option( 'tdss_signature_secret' );
 delete_option( 'tdss_receiver_revision' );
 delete_option( 'tdss_expected_source_uuid' );
 delete_option( 'tdss_allowed_post_types' );
+delete_option( 'tdss_allowed_taxonomies' );
 delete_option( 'tdss_allowed_meta_keys' );
 delete_option( 'tdss_allowed_options' );
 update_option( 'page_on_front', $old_page_on_front, false );

@@ -19,7 +19,7 @@ The manifest carries a stable site UUID, base revision, target revision, source 
 
 ## Policy
 
-Post types, taxonomies derived from them, post-meta keys and option names are allowlisted. Users, credentials, active plugins, active theme and server configuration are not imported. Plugin and theme code must continue to use their dedicated signed release ZIPs.
+Post types, taxonomy names, post-meta keys and option names are explicitly allowlisted. Unknown plugin taxonomies remain local until they are added to both Source and Receiver policies. Users, credentials, active plugins, active theme and server configuration are not imported. Plugin and theme code must continue to use their dedicated signed release ZIPs.
 
 ## Storage
 
