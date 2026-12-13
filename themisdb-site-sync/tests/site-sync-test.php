@@ -107,7 +107,7 @@ update_option( 'tdss_receiver_revision', 0, false );
 update_option( 'tdss_expected_source_uuid', '', false );
 update_option(
 	'tdss_allowed_post_types',
-	array( 'post', 'attachment', 'guest-author' ),
+	array( 'post', 'attachment', 'guest-author', 'nav_menu_item' ),
 	false
 );
 update_option( 'tdss_allowed_taxonomies', array( 'category', 'post_tag', 'author' ), false );
@@ -121,6 +121,9 @@ update_option(
 		'cap-user_login',
 		'cap-display_name',
 		'cap-description',
+		'_menu_item_type',
+		'_menu_item_object_id',
+		'_menu_item_object',
 	),
 	false
 );
@@ -214,6 +217,26 @@ if ( $guest_author_id ) {
 		'Co-Authors guest-author entities are included as article dependencies'
 	);
 }
+$menu_term = wp_insert_term( 'Site Sync Menu Category', 'category' );
+$menu_term_id = is_wp_error( $menu_term ) ? 0 : (int) $menu_term['term_id'];
+$menu_item_id = wp_insert_post(
+	array(
+		'post_type'   => 'nav_menu_item',
+		'post_status' => 'publish',
+		'post_title'  => 'Site Sync Category',
+	)
+);
+update_post_meta( $menu_item_id, '_menu_item_type', 'taxonomy' );
+update_post_meta( $menu_item_id, '_menu_item_object_id', $menu_term_id );
+update_post_meta( $menu_item_id, '_menu_item_object', 'category' );
+$menu_build = $build_method->invoke( null, 0, 1, trailingslashit( $article_storage ), array( $menu_item_id ) );
+$menu_term_uuid = $menu_term_id ? (string) get_term_meta( $menu_term_id, '_tdss_entity_uuid', true ) : '';
+tdss_check(
+	'' !== $menu_term_uuid
+		&& in_array( $menu_term_uuid, array_column( $menu_build['operations'], 'entity_uuid' ), true )
+		&& 'tdss_term:' . $menu_term_uuid === ( $menu_build['operations'][0]['meta']['_menu_item_object_id']['values'][0] ?? '' ),
+	'Taxonomy menu references include their target term as an export dependency'
+);
 wp_set_current_user( 1 );
 $admin = new TDSS_Admin();
 $row_actions = $admin->post_row_actions( array(), get_post( $selected_post_id ) );

@@ -486,10 +486,11 @@ def upsert_page(session: requests.Session, url: str, page: dict, parent_id: Opti
         "title": page["title"],
         "slug": slug,
         "status": "publish",
-        "template": template_name,
         "content": render_page_content(page),
         "menu_order": int(page.get("menu_order", 0)),
     }
+    if template_name and template_name not in {"front-page", "page"}:
+        body["template"] = template_name
     if parent_id is not None:
         body["parent"] = parent_id
 
@@ -667,7 +668,13 @@ def assign_menu_to_location(session: requests.Session, url: str, location: str, 
                 response.raise_for_status()
                 payload = response.json()
                 if isinstance(payload, dict) and location in payload:
-                    return {"location": location, "menu_id": int(payload[location] or menu_id), "source": endpoint}
+                    assigned_menu = payload[location]
+                    if isinstance(assigned_menu, dict):
+                        assigned_menu = assigned_menu.get("menu") or assigned_menu.get("id")
+                    if isinstance(assigned_menu, dict):
+                        assigned_menu = assigned_menu.get("id")
+                    if assigned_menu:
+                        return {"location": location, "menu_id": int(assigned_menu), "source": endpoint}
                 continue
 
             response = session.post(endpoint, json={"menu": menu_id}, timeout=30)
