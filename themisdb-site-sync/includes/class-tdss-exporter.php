@@ -433,7 +433,17 @@ class TDSS_Exporter {
 			),
 			'meta'  => $meta,
 			'terms' => $terms,
+			'content_references' => array(),
 		);
+		foreach ( self::dependency_post_ids( $post ) as $dependency_id ) {
+			$dependency = get_post( $dependency_id );
+			if ( $dependency ) {
+				$operation['content_references'][] = array(
+					'source_id'   => (int) $dependency_id,
+					'entity_uuid' => TDSS_State::post_uuid( (int) $dependency_id ),
+				);
+			}
+		}
 
 		if ( 'attachment' === $post->post_type ) {
 			$file = get_attached_file( $post_id, true );

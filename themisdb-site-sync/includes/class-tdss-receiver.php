@@ -330,12 +330,15 @@ class TDSS_Receiver {
 				'post_status'     => $status,
 				'post_title'      => sanitize_text_field( (string) ( $data['post_title'] ?? '' ) ),
 				'post_name'       => sanitize_title( (string) ( $data['post_name'] ?? '' ) ),
-				'post_content'    => self::replace_urls(
-					wp_kses_post( (string) ( $data['post_content'] ?? '' ) ),
-					$source_home,
-					$source_site,
-					$target_home,
-					$target_site
+				'post_content'    => self::rewrite_content_references(
+					self::replace_urls(
+						wp_kses_post( (string) ( $data['post_content'] ?? '' ) ),
+						$source_home,
+						$source_site,
+						$target_home,
+						$target_site
+					),
+					(array) ( $operation['content_references'] ?? array() )
 				),
 				'post_excerpt'    => sanitize_textarea_field( (string) ( $data['post_excerpt'] ?? '' ) ),
 				'post_parent'     => (int) $parent_id,
@@ -792,6 +795,44 @@ class TDSS_Receiver {
 			$replace[ $source_site ] = $target_site;
 		}
 		return strtr( $value, $replace );
+	}
+
+	private static function rewrite_content_references( $content, $references ) {
+		$id_map = array();
+		foreach ( (array) $references as $reference ) {
+			$source_id = (int) ( $reference['source_id'] ?? 0 );
+			$uuid = sanitize_text_field( (string) ( $reference['entity_uuid'] ?? '' ) );
+			$target_id = '' === $uuid ? 0 : self::mapped_post_id( $uuid );
+			if ( $source_id > 0 && $target_id > 0 ) {
+				$id_map[ $source_id ] = $target_id;
+			}
+		}
+		foreach ( $id_map as $source_id => $target_id ) {
+			$content = preg_replace(
+				'/\\bwp-image-' . preg_quote( (string) $source_id, '/' ) . '\\b/',
+				'wp-image-' . (int) $target_id,
+				$content
+			);
+			$content = preg_replace(
+				'/"id"\\s*:\\s*' . preg_quote( (string) $source_id, '/' ) . '\\b/',
+				'"id":' . (int) $target_id,
+				$content
+			);
+		}
+		return preg_replace_callback(
+			'/"ids"\\s*:\\s*\\[([0-9,\\s]+)\\]/',
+			function ( $matches ) use ( $id_map ) {
+				$ids = array_map( 'intval', preg_split( '/\\s*,\\s*/', $matches[1] ) );
+				$ids = array_map(
+					function ( $id ) use ( $id_map ) {
+						return $id_map[ $id ] ?? $id;
+					},
+					$ids
+				);
+				return '"ids":[' . implode( ',', $ids ) . ']';
+			},
+			$content
+		);
 	}
 
 	private static function github() {

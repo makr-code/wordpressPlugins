@@ -219,7 +219,7 @@ $post_operation = array(
 		'post_status'    => 'publish',
 		'post_title'     => 'Delta First',
 		'post_name'      => $slug,
-		'post_content'   => '<p>https://source.example/wordpress/original</p>',
+		'post_content'   => '<p>https://source.example/wordpress/original</p><!-- wp:image {"id":1001} --><figure><img class="wp-image-1001" /></figure><!-- /wp:image -->',
 		'post_excerpt'   => 'Delta test',
 		'post_date_gmt'  => gmdate( 'Y-m-d H:i:s' ),
 		'parent_uuid'    => '',
@@ -232,6 +232,12 @@ $post_operation = array(
 		),
 	),
 	'terms' => array(),
+	'content_references' => array(
+		array(
+			'source_id'   => 1001,
+			'entity_uuid' => $media_uuid,
+		),
+	),
 );
 
 $manifest1 = tdss_release( 1, 0, array( $post_operation, $attachment_operation, $attachment_operation_2 ), $assets );
@@ -251,6 +257,10 @@ tdss_check( $post_id > 0, 'Bootstrap creates one target post' );
 tdss_check( false !== strpos( get_post_field( 'post_content', $post_id ), untrailingslashit( site_url( '/' ) ) ), 'Source URLs are rewritten on the target' );
 $thumbnail_id = (int) get_post_thumbnail_id( $post_id );
 tdss_check( $thumbnail_id > 0, 'Referenced media UUID is mapped to the target attachment' );
+tdss_check(
+	false !== strpos( get_post_field( 'post_content', $post_id ), 'wp-image-' . $thumbnail_id ),
+	'Gutenberg content media IDs are rewritten to the target attachment'
+);
 $upload = wp_upload_dir();
 tdss_check( is_file( trailingslashit( $upload['basedir'] ) . $relative_path ), 'Changed upload blob is installed' );
 tdss_check( is_file( trailingslashit( $upload['basedir'] ) . $relative_path_2 ), 'Identical blobs are installed at every manifest path' );
