@@ -71,7 +71,7 @@ The first command publishes all pending Source changes. The latter commands publ
 
 The default policy includes the Site Factory's Pages/Posts, `category`, `post_tag`, ThemisDB taxonomies, safe Factory `themisdb_*` document metadata and `show_on_front`/front-page references. Inline media are resolved from both WordPress numeric references and `/wp-content/uploads/...` URLs, covering Factory-imported images, audio, video and documents.
 
-Co-Authors relationships use a plugin-owned `author` taxonomy and are intentionally not enabled by default. Add `author` to the taxonomy allowlist on Source and Receiver only when the same Co-Authors Plus model is installed on both sites.
+Co-Authors Plus is integrated when the same plugin model is installed on Source and Receiver. `guest-author` posts, `cap-*` author metadata, `author` terms, post relationships and avatar attachments are part of the default allowlist. Guest-author records are still treated as content entities; no WordPress user accounts or passwords are imported.
 
 ## Scope
 

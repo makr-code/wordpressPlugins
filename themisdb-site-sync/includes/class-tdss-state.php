@@ -6,7 +6,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class TDSS_State {
 	const SCHEMA_VERSION = 1;
-	const POLICY_VERSION = 2;
+	const POLICY_VERSION = 3;
 
 	public static function activate() {
 		global $wpdb;
@@ -84,6 +84,12 @@ class TDSS_State {
 			return;
 		}
 		$additions = array(
+			'tdss_allowed_post_types' => array(
+				'guest-author',
+			),
+			'tdss_allowed_taxonomies' => array(
+				'author',
+			),
 			'tdss_allowed_options' => array(
 				'blogname',
 				'show_on_front',
@@ -107,6 +113,13 @@ class TDSS_State {
 				'themisdb_relation_graph',
 				'themisdb_custom_taxonomies',
 				'themisdb_document_metadata',
+				'cap-user_login',
+				'cap-user_email',
+				'cap-display_name',
+				'cap-first_name',
+				'cap-last_name',
+				'cap-website',
+				'cap-description',
 			),
 		);
 		foreach ( $additions as $option => $required ) {
@@ -160,7 +173,7 @@ class TDSS_State {
 	public static function allowed_post_types() {
 		$types = (array) get_option(
 			'tdss_allowed_post_types',
-			array( 'post', 'page', 'attachment', 'video', 'screencast', 'tutorial', 'announcement', 'pod_episode', 'wp_navigation', 'nav_menu_item' )
+			array( 'post', 'page', 'attachment', 'video', 'screencast', 'tutorial', 'announcement', 'pod_episode', 'wp_navigation', 'nav_menu_item', 'guest-author' )
 		);
 		return array_values( array_filter( array_map( 'sanitize_key', $types ) ) );
 	}
@@ -184,6 +197,7 @@ class TDSS_State {
 				'themisdb_usecase',
 				'themisdb_industry',
 				'themisdb_techspec',
+				'author',
 			)
 		);
 		return array_values( array_filter( array_map( 'sanitize_key', $taxonomies ) ) );
@@ -222,6 +236,13 @@ class TDSS_State {
 				'themisdb_relation_graph',
 				'themisdb_custom_taxonomies',
 				'themisdb_document_metadata',
+				'cap-user_login',
+				'cap-user_email',
+				'cap-display_name',
+				'cap-first_name',
+				'cap-last_name',
+				'cap-website',
+				'cap-description',
 			)
 		);
 		return array_values( array_filter( array_map( 'sanitize_text_field', $patterns ) ) );
