@@ -541,6 +541,12 @@ class TDSS_Exporter {
 		}
 		foreach ( array( '_menu_item_object_id', '_menu_item_menu_item_parent' ) as $key ) {
 			$id = (int) get_post_meta( $post->ID, $key, true );
+			if (
+				'_menu_item_object_id' === $key
+				&& 'taxonomy' === (string) get_post_meta( $post->ID, '_menu_item_type', true )
+			) {
+				continue;
+			}
 			if ( $id > 0 ) {
 				$ids[] = $id;
 			}

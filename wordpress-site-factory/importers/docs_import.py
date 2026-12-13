@@ -1777,6 +1777,40 @@ def rewrite_markdown_assets(markdown: str, current_relative_path: str = "", base
                         replacement = raw
         replacements[raw] = replacement
 
+    for match in re.finditer(r"(?<!!)\[([^\]]+)\]\(([^)]+)\)", text):
+        raw = match.group(0)
+        label = match.group(1).strip()
+        target = match.group(2).strip().split()[0].strip().strip("<>")
+        parsed = urlparse(target)
+        if (
+            not target
+            or parsed.scheme
+            or parsed.netloc
+            or target.startswith("#")
+            or Path(parsed.path).suffix.lower() in {".md", ".markdown", ".mdx", ".rst"}
+        ):
+            continue
+        resolved_path = resolve_local_asset_path(target, current_relative_path, repo_root)
+        if resolved_path is None:
+            continue
+        try:
+            uploaded_url = upload_media_asset(
+                base_url,
+                user,
+                password,
+                str(resolved_path),
+                resolved_path.name,
+                resolved_path.stem,
+            )
+        except Exception:
+            continue
+        suffix = ""
+        if parsed.query:
+            suffix += "?" + parsed.query
+        if parsed.fragment:
+            suffix += "#" + parsed.fragment
+        replacements[raw] = f"[{label}]({uploaded_url}{suffix})"
+
     for raw, replacement in replacements.items():
         text = text.replace(raw, replacement)
     return text
@@ -1803,14 +1837,22 @@ def resolve_markdown_link_target(target: str, current_relative_path: str = "", d
     if not target:
         return target
 
-    if target.startswith(("http://", "https://", "mailto:", "#", "data:")):
+    if target.startswith(("http://", "https://", "mailto:", "tel:", "#", "data:")):
         if target.startswith(("http://", "https://")) and target.count("(") > target.count(")") and not target.endswith(")"):
             return target + ")"
         return target
 
-    cleaned = target.split("#", 1)[0].split("?", 1)[0].strip()
+    parsed = urlparse(target)
+    if parsed.scheme or parsed.netloc:
+        return target
+    cleaned = parsed.path.strip()
     if not cleaned:
         return target
+    suffix = ""
+    if parsed.query:
+        suffix += "?" + parsed.query
+    if parsed.fragment:
+        suffix += "#" + parsed.fragment
 
     candidate_paths: List[str] = []
     raw_path = cleaned.replace("\\", "/")
@@ -1847,8 +1889,8 @@ def resolve_markdown_link_target(target: str, current_relative_path: str = "", d
                 slug = doc_lookup.get(variant.lower())
                 if slug:
                     if base_url:
-                        return f"{base_url.rstrip('/')}/{slug}"
-                    return f"/{slug}"
+                        return f"{base_url.rstrip('/')}/{slug}{suffix}"
+                    return f"/{slug}{suffix}"
 
     return target
 
