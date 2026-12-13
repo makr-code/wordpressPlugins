@@ -90,6 +90,17 @@ function tdss_release( $revision, $base_revision, $operations, $assets = array()
 
 TDSS_State::activate();
 TDSS_State::ensure_site_uuid();
+update_option( 'tdss_policy_version', 0, false );
+update_option( 'tdss_allowed_options', array( 'blogdescription' ), false );
+update_option( 'tdss_allowed_meta_keys', array( '_thumbnail_id' ), false );
+$policy_migration = new ReflectionMethod( 'TDSS_State', 'migrate_policy_defaults' );
+$policy_migration->setAccessible( true );
+$policy_migration->invoke( null );
+tdss_check(
+	TDSS_State::option_allowed( 'show_on_front' )
+		&& TDSS_State::meta_allowed( 'themisdb_document_metadata' ),
+	'Existing installations receive new Factory compatibility policy entries'
+);
 update_option( 'tdss_mode', 'receiver', false );
 update_option( 'tdss_signature_secret', 'A1-' . wp_generate_password( 52, true, true ), false );
 update_option( 'tdss_receiver_revision', 0, false );
@@ -424,6 +435,7 @@ delete_option( 'tdss_allowed_post_types' );
 delete_option( 'tdss_allowed_taxonomies' );
 delete_option( 'tdss_allowed_meta_keys' );
 delete_option( 'tdss_allowed_options' );
+delete_option( 'tdss_policy_version' );
 update_option( 'page_on_front', $old_page_on_front, false );
 global $wpdb;
 $wpdb->query( "TRUNCATE TABLE {$wpdb->prefix}tdss_entities" );

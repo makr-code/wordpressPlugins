@@ -6,6 +6,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class TDSS_State {
 	const SCHEMA_VERSION = 1;
+	const POLICY_VERSION = 2;
 
 	public static function activate() {
 		global $wpdb;
@@ -68,6 +69,7 @@ class TDSS_State {
 
 	public static function init() {
 		self::ensure_site_uuid();
+		self::migrate_policy_defaults();
 		add_action( 'save_post', array( __CLASS__, 'record_post_change' ), 20, 3 );
 		add_action( 'before_delete_post', array( __CLASS__, 'record_post_delete' ), 20, 2 );
 		add_action( 'trashed_post', array( __CLASS__, 'record_post_delete' ), 20, 2 );
@@ -75,6 +77,50 @@ class TDSS_State {
 		add_action( 'saved_term', array( __CLASS__, 'record_term_change' ), 20, 4 );
 		add_action( 'pre_delete_term', array( __CLASS__, 'record_term_delete' ), 20, 2 );
 		add_action( 'wp_update_nav_menu', array( __CLASS__, 'record_menu_change' ), 20, 2 );
+	}
+
+	private static function migrate_policy_defaults() {
+		if ( (int) get_option( 'tdss_policy_version', 0 ) >= self::POLICY_VERSION ) {
+			return;
+		}
+		$additions = array(
+			'tdss_allowed_options' => array(
+				'blogname',
+				'show_on_front',
+			),
+			'tdss_allowed_meta_keys' => array(
+				'themisdb_author',
+				'themisdb_coauthors',
+				'tv3_ai_coauthors',
+				'themisdb_ai_coauthors',
+				'coauthors',
+				'themisdb_date',
+				'themisdb_created_at',
+				'themisdb_modified_at',
+				'themisdb_published_at',
+				'themisdb_language',
+				'themisdb_source_path',
+				'themisdb_source_origin',
+				'themisdb_document_hash',
+				'themisdb_raw_markdown',
+				'themisdb_related_docs',
+				'themisdb_relation_graph',
+				'themisdb_custom_taxonomies',
+				'themisdb_document_metadata',
+			),
+		);
+		foreach ( $additions as $option => $required ) {
+			$current = get_option( $option, false );
+			if ( false === $current || ! is_array( $current ) ) {
+				continue;
+			}
+			update_option(
+				$option,
+				array_values( array_unique( array_merge( array_map( 'strval', $current ), $required ) ) ),
+				false
+			);
+		}
+		update_option( 'tdss_policy_version', self::POLICY_VERSION, false );
 	}
 
 	public static function uninstall() {
