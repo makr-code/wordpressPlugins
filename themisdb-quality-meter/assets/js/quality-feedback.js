@@ -55,7 +55,7 @@
 
     // ── REST-Persistenz ───────────────────────────────────────────────────────
 
-    function saveFeedback( config, payload, onSuccess ) {
+    function saveFeedback( config, payload, onSuccess, onError ) {
         var body = JSON.stringify( Object.assign( { post_id: config.postId }, payload ) );
         fetch( config.restUrl, {
             method:  'POST',
@@ -72,7 +72,9 @@
             }
         } )
         .catch( function () {
-            /* Stille Fehler – kein UI-Absturz, Toast genügt. */
+            if ( typeof onError === 'function' ) {
+                onError();
+            }
         } );
     }
 
@@ -110,6 +112,8 @@
                 note.innerHTML = 'Schieberegler: Ihre Bewertung';
             }
             showToast( widget, 'Bewertung zurückgesetzt.' );
+        }, function () {
+            showToast( widget, 'Bewertung konnte nicht gespeichert werden.' );
         } );
     }
 
@@ -167,6 +171,8 @@
                             }
                         }
                         showToast( widget, 'Bewertung gespeichert ✓' );
+                    }, function () {
+                        showToast( widget, 'Bewertung konnte nicht gespeichert werden.' );
                     } );
                 }, 400 );
             } );

@@ -318,14 +318,15 @@ def evaluate_blog_document(article_path: Path, content: str, folder_label: str =
     title_score = 10 if 12 <= len(str(title or "").strip()) <= 180 else 0
 
     process = article_path.parent / "process.yaml"
-    process_scores: List[int] = []
+    process_scores: Dict[str, int] = {}
     if process.exists():
         process_text = process.read_text(encoding="utf-8", errors="replace")
-        for key in ("quality_score", "impact_score", "readability_score"):
+        for key in ("quality_score", "impact_score", "readability_score", "fidelity_score"):
             match = re.search(rf"(?mi)^\s*{key}\s*:\s*(\d+)\s*$", process_text)
             if match:
-                process_scores.append(max(0, min(100, int(match.group(1)))))
-    quality_score = round(sum(process_scores) / len(process_scores)) if process_scores else 0
+                process_scores[key] = max(0, min(100, int(match.group(1))))
+    quality_values = list(process_scores.values())
+    quality_score = round(sum(quality_values) / len(quality_values)) if quality_values else 0
     score = min(
         100,
         length_score + structure_score + evidence_score + media_score + title_score + round(quality_score * 0.15),
@@ -366,6 +367,7 @@ def evaluate_blog_document(article_path: Path, content: str, folder_label: str =
             "references": bool(references),
             "media_files": len(media_files),
             "process_quality_score": quality_score,
+            "process_metrics": process_scores,
         },
         "review_flags": review_flags,
     }
@@ -472,6 +474,9 @@ def build_blog_documents_from_sources(sources_root: Path) -> List[Dict[str, Any]
                 "frontpage_tier": evaluation["tier"],
                 "frontpage_tags": evaluation["tags"],
                 "frontpage_metrics": evaluation["metrics"],
+                "impact_score": evaluation["metrics"]["process_metrics"].get("impact_score", 0),
+                "readability_score": evaluation["metrics"]["process_metrics"].get("readability_score", 0),
+                "fidelity_score": evaluation["metrics"]["process_metrics"].get("fidelity_score", 0),
             },
             "suitability": {
                 "score": evaluation["score"],
@@ -1588,14 +1593,19 @@ def preflight_import_checks(doc: Dict[str, Any]) -> Dict[str, List[str]]:
 def build_blog_media_html(doc: Dict[str, Any], base_url: str, user: str, password: str, dry_run: bool) -> Dict[str, Any]:
     source_path = str(doc.get("source_path") or "").strip()
     if not source_path:
-        return {"html": "", "featured_media": None}
+        return {"html": "", "featured_media": None, "inline_contexts": []}
     article_file = Path(source_path)
     image_dir = resolve_article_image_dir(source_path)
     article_media_paths = resolve_article_media_paths(source_path)
     if not image_dir.exists() and not article_media_paths:
-        return {"html": "", "featured_media": None}
+        return {"html": "", "featured_media": None, "inline_contexts": []}
 
     manifest = load_image_manifest(doc)
+    context_manifest = {
+        Path(str(item.get("file") or "")).name: item
+        for item in (manifest.get("contexts", []) if isinstance(manifest, dict) else [])
+        if isinstance(item, dict)
+    }
     featured_candidates = [image_dir / name for name in ("featured.png", "featured.jpg", "featured.jpeg", "featured.webp", "featured.svg", "cover.png", "cover.jpg", "cover.svg", "hero.png", "hero.jpg", "hero.svg")]
     featured_path = next((path for path in featured_candidates if path.exists()), None)
     audio_feature_path: Optional[Path] = None
@@ -1648,6 +1658,7 @@ def build_blog_media_html(doc: Dict[str, Any], base_url: str, user: str, passwor
     featured_url = ""
     featured_kind = "image"
     context_urls: List[str] = []
+    inline_contexts: List[str] = []
     extra_media: List[str] = []
 
     def upload_media(path: Path) -> tuple[str, Optional[int]]:
@@ -1671,10 +1682,21 @@ def build_blog_media_html(doc: Dict[str, Any], base_url: str, user: str, passwor
         featured_url, featured_media_id = upload_media(audio_feature_path)
         featured_kind = "audio"
 
-    for path in context_paths:
+    for context_index, path in enumerate(context_paths, start=1):
         url, _ = upload_media(path)
         if url:
             context_urls.append(url)
+            context_meta = context_manifest.get(path.name, {})
+            caption = str(context_meta.get("heading") or path.stem.replace("-", " ")).strip()
+            caption = re.sub(r"<!--.*$", "", caption).replace("**", "").strip()
+            caption = re.sub(r"\s+", " ", caption)
+            if len(caption) < 30 or (caption and caption[0].islower()):
+                caption = f"{doc.get('title') or 'Artikel'} – Kontextbild {context_index}"
+            inline_contexts.append(
+                '<figure class="wp-block-image alignwide themisdb-import-context-image">'
+                f'<img src="{html_lib.escape(url, quote=True)}" alt="{html_lib.escape(caption, quote=True)}" loading="lazy" />'
+                f'<figcaption>{html_lib.escape(caption)}</figcaption></figure>'
+            )
 
     for path in diagram_paths:
         url, _ = upload_media(path)
@@ -1704,7 +1726,10 @@ def build_blog_media_html(doc: Dict[str, Any], base_url: str, user: str, passwor
                 extra_media.append(f'<figure class="themisdb-import-document"><a href="{html_lib.escape(url, quote=True)}" target="_blank" rel="noopener">{label}</a></figure>')
 
     if not featured_url and not context_urls and not extra_media:
-        return {"html": "", "featured_media": featured_media_id}
+        return {"html": "", "featured_media": featured_media_id, "inline_contexts": inline_contexts}
+
+    if not featured_url and not extra_media:
+        return {"html": "", "featured_media": featured_media_id, "inline_contexts": inline_contexts}
 
     parts: List[str] = ['<section class="themisdb-import-media">']
     if featured_url:
@@ -1712,15 +1737,14 @@ def build_blog_media_html(doc: Dict[str, Any], base_url: str, user: str, passwor
             parts.append(f'<figure class="themisdb-import-audio"><audio class="themisdb-import-audio-player" controls preload="metadata" src="{html_lib.escape(featured_url, quote=True)}"></audio></figure>')
         else:
             parts.append(f'<figure class="themisdb-import-media-featured"><img src="{html_lib.escape(featured_url, quote=True)}" alt="Featured image" /></figure>')
-    if context_urls:
-        parts.append('<div class="themisdb-import-media-context">')
-        for url in context_urls:
-            parts.append(f'<figure><img src="{html_lib.escape(url, quote=True)}" alt="Context image" /></figure>')
-        parts.append('</div>')
     if extra_media:
         parts.extend(extra_media)
     parts.append('</section>')
-    return {"html": "".join(parts), "featured_media": featured_media_id}
+    return {
+        "html": "".join(parts),
+        "featured_media": featured_media_id,
+        "inline_contexts": inline_contexts,
+    }
 
 
 def resolve_puppeteer_chrome_path() -> Optional[str]:
@@ -2050,6 +2074,12 @@ def normalize_markdown_to_target_blocks(markdown: str, current_relative_path: st
             i += 1
             continue
 
+        strong_heading_match = re.fullmatch(r"\*\*([^*]{3,180})\*\*[.:]?", line.strip())
+        if strong_heading_match:
+            blocks.append({"type": "heading", "level": 2, "text": clean_inline(strong_heading_match.group(1))})
+            i += 1
+            continue
+
         if re.match(r"^>\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(.*)$", line, flags=re.IGNORECASE):
             variant = re.match(r"^>\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(.*)$", line, flags=re.IGNORECASE).group(1).lower()
             title = re.match(r"^>\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(.*)$", line, flags=re.IGNORECASE).group(2).strip()
@@ -2305,6 +2335,31 @@ def lint_manifest_documents(manifest_path: Path = DOCS_CACHE_PATH, include_low_q
     return {"source": str(manifest_path), "total": len(results), "valid": len(results) - invalid, "invalid": invalid, "results": results}
 
 
+def wrap_reference_sections(markup: str) -> str:
+    pattern = re.compile(
+        r'<h[2-4]\b[^>]*>\s*(?:<[^>]+>)?\s*(?:quellen|referenzen|literatur|references)\s*(?:</[^>]+>)?\s*</h[2-4]>\s*((?:<ol\b.*?</ol>|<ul\b.*?</ul>))',
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+
+    def replace(match: re.Match[str]) -> str:
+        list_html = match.group(1)
+        count = len(re.findall(r"<li\b", list_html, flags=re.IGNORECASE))
+        list_html = re.sub(
+            r"<(ol|ul)\b",
+            lambda item: f'<{item.group(1)} class="ieee-references"',
+            list_html,
+            count=1,
+            flags=re.IGNORECASE,
+        )
+        return (
+            '<details class="tv3-references-details open">'
+            f'<summary class="tv3-references-summary">Quellen ({count})</summary>'
+            f'{list_html}</details>'
+        )
+
+    return pattern.sub(replace, markup)
+
+
 def render_target_blocks_to_html(blocks: Iterable[Dict[str, Any]], current_relative_path: str = "", doc_lookup: Optional[Dict[str, str]] = None, base_url: str = "") -> str:
     def escape_html(value: str) -> str:
         return (
@@ -2318,14 +2373,30 @@ def render_target_blocks_to_html(blocks: Iterable[Dict[str, Any]], current_relat
     def inline_markup(value: str) -> str:
         text = escape_html(value)
         text = re.sub(r"`([^`]+)`", r"<code>\1</code>", text)
+        link_tokens: List[str] = []
 
         def replace_link(match: re.Match[str]) -> str:
             label = match.group(1)
             target = match.group(2)
             href = resolve_markdown_link_target(target, current_relative_path, doc_lookup, base_url)
-            return f'<a href="{escape_html(href)}">{escape_html(label)}</a>'
+            token = f"@@AQMLINK{len(link_tokens)}@@"
+            link_tokens.append(f'<a href="{escape_html(href)}">{escape_html(label)}</a>')
+            return token
+
+        def replace_bare_url(match: re.Match[str]) -> str:
+            target = match.group(1)
+            suffix = ""
+            while target and target[-1] in ".,;:!?)":
+                suffix = target[-1] + suffix
+                target = target[:-1]
+            token = f"@@AQMLINK{len(link_tokens)}@@"
+            link_tokens.append(
+                f'<a href="{escape_html(target)}" rel="noopener">{escape_html(target)}</a>'
+            )
+            return token + suffix
 
         text = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", replace_link, text)
+        text = re.sub(r"(https?://[^\s<]+)", replace_bare_url, text)
         text = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", text)
         text = re.sub(r"~~([^~]+)~~", r"<del>\1</del>", text)
         text = re.sub(r"\*([^*]+)\*", r"<em>\1</em>", text)
@@ -2334,6 +2405,8 @@ def render_target_blocks_to_html(blocks: Iterable[Dict[str, Any]], current_relat
             lambda match: f'<sup><a href="#fn-{escape_html(match.group(1))}">[{escape_html(match.group(1))}]</a></sup>',
             text,
         )
+        for index, link in enumerate(link_tokens):
+            text = text.replace(f"@@AQMLINK{index}@@", link)
         return text
 
     rendered: List[str] = []
@@ -2419,6 +2492,7 @@ def render_target_blocks_to_html(blocks: Iterable[Dict[str, Any]], current_relat
             rendered.append(str(block.get("html", "")))
 
     markup = f'<div class="themisdb-formula-content">{"".join(rendered)}</div>' if rendered else ""
+    markup = wrap_reference_sections(markup)
     if mermaid_seen and "mermaid.initialize" not in markup:
         markup += (
             '<script type="module">'
@@ -2593,6 +2667,9 @@ def extract_doc_metadata(doc: Dict[str, Any]) -> Dict[str, Any]:
         "frontpage_tier": metadata.get("frontpage_tier") or "standard",
         "frontpage_tags": metadata.get("frontpage_tags") or [],
         "frontpage_metrics": metadata.get("frontpage_metrics") or {},
+        "impact_score": metadata.get("impact_score") or 0,
+        "readability_score": metadata.get("readability_score") or 0,
+        "fidelity_score": metadata.get("fidelity_score") or 0,
     }
 
 
@@ -3020,6 +3097,26 @@ def upload_media_bundle(doc: Dict[str, Any], base_url: str = "", user: str = "",
     return {"featured_media": html_block.get("featured_media"), "html": html_block.get("html", ""), "media": media}
 
 
+def distribute_context_images(markup: str, context_images: Iterable[str]) -> str:
+    figures = [str(image).strip() for image in context_images if str(image).strip()]
+    if not markup or not figures:
+        return markup
+
+    matches = list(re.finditer(r"</h[2-4]>", markup, flags=re.IGNORECASE))
+    if len(matches) < len(figures):
+        matches = list(re.finditer(r"</p>", markup, flags=re.IGNORECASE))
+    if not matches:
+        return markup + "\n" + "\n".join(figures)
+
+    insertions: List[tuple[int, str]] = []
+    for index, figure in enumerate(figures, start=1):
+        target = min(len(matches) - 1, max(0, index * len(matches) // (len(figures) + 1)))
+        insertions.append((matches[target].end(), figure))
+    for offset, figure in sorted(insertions, key=lambda item: item[0], reverse=True):
+        markup = markup[:offset] + "\n" + figure + markup[offset:]
+    return markup
+
+
 def render_document_content(doc: Dict[str, Any], base_url: str = "", user: str = "", password: str = "", dry_run: bool = False, link_lookup: Optional[Dict[str, str]] = None) -> str:
     metadata = resolve_document_metadata(doc)
     source_markdown = read_document_body(doc)
@@ -3037,6 +3134,7 @@ def render_document_content(doc: Dict[str, Any], base_url: str = "", user: str =
     source_html = strip_duplicate_leading_h1(source_html, str(doc.get("title") or metadata.get("title") or ""))
     media_block = build_blog_media_html(doc, base_url, user, password, dry_run=dry_run)
     media_html = str(media_block.get("html") or "").strip()
+    source_html = distribute_context_images(source_html, media_block.get("inline_contexts", []))
     if media_html:
         return media_html + "\n" + source_html
     return source_html
@@ -3132,6 +3230,7 @@ def normalize_post_payload(doc: Dict[str, Any], base_url: str = "", user: str = 
     if str(doc.get("pipeline") or "").strip().lower() == "page-content-blog":
         media_block = build_blog_media_html(doc, base_url, user, password, dry_run=dry_run)
         media_html = str(media_block.get("html") or "").strip()
+        content_body = distribute_context_images(content_body, media_block.get("inline_contexts", []))
         if media_html:
             content_body = media_html + "\n" + content_body
         media_id = media_block.get("featured_media")
@@ -3156,6 +3255,14 @@ def normalize_post_payload(doc: Dict[str, Any], base_url: str = "", user: str = 
             "tv3_ai_coauthors": coauthor_csv,
             "themisdb_ai_coauthors": coauthor_csv,
             "coauthors": coauthor_csv,
+            "tv3_quality_score": (int) (metadata.get("quality_score") or 0),
+            "tv3_impact_score": (int) (metadata.get("impact_score") or min(100, (int) (metadata.get("quality_score") or 0) + 5)),
+            "tv3_readability_score": (int) (metadata.get("readability_score") or metadata.get("quality_score") or 0),
+            "tv3_fidelity_score": (int) (metadata.get("fidelity_score") or metadata.get("quality_score") or 0),
+            "tv3_quality_summary": (
+                f"Site-Factory-Bewertung: {metadata.get('frontpage_tier') or 'standard'} "
+                f"({int(metadata.get('quality_score') or 0)}/100)."
+            ),
             "tv3_quality_score": (int) (metadata.get("quality_score") or 0),
             "tv3_impact_score": min(100, (int) (metadata.get("quality_score") or 0) + 5),
             "tv3_readability_score": (int) (metadata.get("quality_score") or 0),
@@ -3193,6 +3300,9 @@ def normalize_post_payload(doc: Dict[str, Any], base_url: str = "", user: str = 
                 "frontpage_tier": metadata.get("frontpage_tier") or "standard",
                 "frontpage_tags": metadata.get("frontpage_tags") or [],
                 "frontpage_metrics": metadata.get("frontpage_metrics") or {},
+                "impact_score": metadata.get("impact_score") or 0,
+                "readability_score": metadata.get("readability_score") or 0,
+                "fidelity_score": metadata.get("fidelity_score") or 0,
             }, ensure_ascii=False),
         },
     }
@@ -3202,6 +3312,11 @@ def normalize_post_payload(doc: Dict[str, Any], base_url: str = "", user: str = 
         payload["author"] = payload_author
     if custom_taxonomies:
         payload["tax_input"] = {taxonomy_name: list(values) for taxonomy_name, values in custom_taxonomies.items()}
+    payload["meta"] = {
+        key: str(value)
+        for key, value in payload["meta_input"].items()
+        if key.startswith("tv3_")
+    }
     if dry_run:
         return payload
 
@@ -3233,6 +3348,9 @@ def normalize_post_payload(doc: Dict[str, Any], base_url: str = "", user: str = 
         "frontpage_tier": metadata.get("frontpage_tier") or "standard",
         "frontpage_tags": metadata.get("frontpage_tags") or [],
         "frontpage_metrics": metadata.get("frontpage_metrics") or {},
+        "impact_score": metadata.get("impact_score") or 0,
+        "readability_score": metadata.get("readability_score") or 0,
+        "fidelity_score": metadata.get("fidelity_score") or 0,
     }, ensure_ascii=False)
     return payload
 

@@ -4,7 +4,7 @@
  * Plugin URI: https://github.com/makr-code/wordpressPlugins
  * Update URI: https://github.com/makr-code/wordpressPlugins
  * Description: KI-gestützte Qualitätsbewertung mit interaktivem Benutzer-Feedback-Slider.
- * Version: 1.0.1
+ * Version: 1.0.2
  * Author: makr-code
  * Author URI: https://github.com/makr-code/wordpressPlugins
  * License: MIT
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-define( 'AQM_VERSION',   '1.0.1' );
+define( 'AQM_VERSION',   '1.0.2' );
 define( 'AQM_FILE',      __FILE__ );
 define( 'AQM_DIR',       plugin_dir_path( __FILE__ ) );
 define( 'AQM_URL',       plugin_dir_url( __FILE__ ) );
@@ -54,6 +54,14 @@ require_once AQM_DIR . 'includes/class-aqm-assets.php';
 add_action( 'init',          array( 'AQM_Meta',      'register' ) );
 add_action( 'rest_api_init', array( 'AQM_Rest',      'register_routes' ) );
 add_action( 'init',          array( 'AQM_Shortcode', 'register' ) );
+add_action(
+    'template_redirect',
+    static function (): void {
+        if ( ! is_admin() && is_singular() ) {
+            AQM_Rest::ensure_visitor_cookie();
+        }
+    }
+);
 add_action( 'wp_enqueue_scripts', array( 'AQM_Assets', 'enqueue' ) );
 
 /**
