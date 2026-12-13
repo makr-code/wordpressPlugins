@@ -122,7 +122,7 @@ class TDSS_State {
 	public static function allowed_options() {
 		$options = (array) get_option(
 			'tdss_allowed_options',
-			array( 'blogdescription', 'page_on_front', 'page_for_posts', 'nav_menu_locations' )
+			array( 'blogname', 'blogdescription', 'show_on_front', 'page_on_front', 'page_for_posts', 'nav_menu_locations' )
 		);
 		return array_values( array_filter( array_map( 'sanitize_text_field', $options ) ) );
 	}
@@ -158,6 +158,24 @@ class TDSS_State {
 				'_menu_item_target',
 				'_menu_item_classes',
 				'_menu_item_xfn',
+				'themisdb_author',
+				'themisdb_coauthors',
+				'tv3_ai_coauthors',
+				'themisdb_ai_coauthors',
+				'coauthors',
+				'themisdb_date',
+				'themisdb_created_at',
+				'themisdb_modified_at',
+				'themisdb_published_at',
+				'themisdb_language',
+				'themisdb_source_path',
+				'themisdb_source_origin',
+				'themisdb_document_hash',
+				'themisdb_raw_markdown',
+				'themisdb_related_docs',
+				'themisdb_relation_graph',
+				'themisdb_custom_taxonomies',
+				'themisdb_document_metadata',
 			)
 		);
 		return array_values( array_filter( array_map( 'sanitize_text_field', $patterns ) ) );
