@@ -537,7 +537,31 @@ class TDSS_Exporter {
 				$ids[] = $id;
 			}
 		}
+		$ids = array_merge( $ids, self::attachment_ids_from_urls( (string) $post->post_content ) );
 		return array_values( array_unique( array_filter( $ids ) ) );
+	}
+
+	private static function attachment_ids_from_urls( $content ) {
+		global $wpdb;
+		$ids = array();
+		preg_match_all(
+			'~(?:https?://[^\\s"\'<>]+)?/wp-content/uploads/([^\\s"\'<>?#]+)~i',
+			(string) $content,
+			$matches
+		);
+		foreach ( array_slice( (array) ( $matches[1] ?? array() ), 0, 200 ) as $relative ) {
+			$relative = ltrim( wp_normalize_path( rawurldecode( (string) $relative ) ), '/' );
+			$id = (int) $wpdb->get_var(
+				$wpdb->prepare(
+					"SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_wp_attached_file' AND meta_value = %s LIMIT 1",
+					$relative
+				)
+			);
+			if ( $id > 0 ) {
+				$ids[] = $id;
+			}
+		}
+		return array_values( array_unique( $ids ) );
 	}
 
 	private static function collect_term_tree( $term, $revision, &$operations, &$seen ) {

@@ -100,7 +100,11 @@ update_option(
 	false
 );
 update_option( 'tdss_allowed_taxonomies', array( 'category', 'post_tag' ), false );
-update_option( 'tdss_allowed_meta_keys', array( '_thumbnail_id', '_wp_attached_file', '_wp_attachment_metadata' ), false );
+update_option(
+	'tdss_allowed_meta_keys',
+	array( '_thumbnail_id', '_wp_attached_file', '_wp_attachment_metadata', 'themisdb_source_path' ),
+	false
+);
 update_option( 'tdss_allowed_options', array( 'blogdescription', 'page_on_front' ), false );
 $old_page_on_front = get_option( 'page_on_front' );
 
@@ -121,6 +125,22 @@ $other_post_id = wp_insert_post(
 		'post_type'    => 'post',
 	)
 );
+$factory_upload = wp_upload_bits( 'tdss-factory-' . strtolower( wp_generate_password( 6, false, false ) ) . '.mp4', null, 'factory-media-e2e' );
+$factory_attachment_id = wp_insert_attachment(
+	array(
+		'post_title'     => 'Factory Video',
+		'post_mime_type' => 'video/mp4',
+		'post_status'    => 'inherit',
+	),
+	$factory_upload['file']
+);
+wp_update_post(
+	array(
+		'ID'           => $selected_post_id,
+		'post_content' => '<video src="' . esc_url( $factory_upload['url'] ) . '"></video>',
+	)
+);
+update_post_meta( $selected_post_id, 'themisdb_source_path', 'docs/factory/example.md' );
 $build_method = new ReflectionMethod( 'TDSS_Exporter', 'build_operations' );
 $build_method->setAccessible( true );
 $article_storage = TDSS_State::ensure_storage();
@@ -135,6 +155,22 @@ tdss_check(
 	in_array( TDSS_State::post_uuid( $selected_post_id ), $article_uuids, true )
 		&& ! in_array( TDSS_State::post_uuid( $other_post_id ), $article_uuids, true ),
 	'Editor release exports only the selected article and its dependencies'
+);
+$factory_post_operation = null;
+$factory_attachment_uuid = TDSS_State::post_uuid( $factory_attachment_id );
+foreach ( $article_build['operations'] as $factory_operation ) {
+	if ( 'post.upsert' === ( $factory_operation['op'] ?? '' ) && TDSS_State::post_uuid( $selected_post_id ) === ( $factory_operation['entity_uuid'] ?? '' ) ) {
+		$factory_post_operation = $factory_operation;
+	}
+}
+tdss_check(
+	is_array( $factory_post_operation )
+		&& 'docs/factory/example.md' === ( $factory_post_operation['meta']['themisdb_source_path']['values'][0] ?? '' ),
+	'Factory document metadata is included in article deltas'
+);
+tdss_check(
+	in_array( $factory_attachment_uuid, array_column( $article_build['operations'], 'entity_uuid' ), true ),
+	'Factory media referenced by upload URL is included as a dependency'
 );
 wp_set_current_user( 1 );
 $admin = new TDSS_Admin();
@@ -160,6 +196,7 @@ tdss_check(
 );
 wp_delete_post( $selected_post_id, true );
 wp_delete_post( $other_post_id, true );
+wp_delete_attachment( $factory_attachment_id, true );
 global $wpdb;
 $wpdb->query( "TRUNCATE TABLE {$wpdb->prefix}tdss_changes" );
 update_option( 'tdss_mode', 'receiver', false );

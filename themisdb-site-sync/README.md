@@ -51,6 +51,24 @@ In Source mode, **GitHub Delta-Release** is also available as:
 
 The article action publishes only the selected entity and its referenced media/relations. Other pending changes remain queued for the next global or article release.
 
+## VS Code / CLI publisher
+
+After the WordPress Source is configured, a delta can be published directly from VS Code:
+
+```bash
+php themisdb-site-sync/tools/publish-delta.php C:/xampp/htdocs/wordpress/wp-load.php
+php themisdb-site-sync/tools/publish-delta.php C:/xampp/htdocs/wordpress/wp-load.php 123
+php themisdb-site-sync/tools/publish-delta.php C:/xampp/htdocs/wordpress/wp-load.php my-article-slug
+```
+
+The first command publishes all pending Source changes. The latter commands publish only one article/page and its dependencies. This is the direct handoff from the WordPress Site Factory: run the Factory/importer first, then run the CLI publisher in the same VS Code task.
+
+## WordPress Site Factory compatibility
+
+The default policy includes the Site Factory's Pages/Posts, `category`, `post_tag`, ThemisDB taxonomies, safe Factory `themisdb_*` document metadata and `show_on_front`/front-page references. Inline media are resolved from both WordPress numeric references and `/wp-content/uploads/...` URLs, covering Factory-imported images, audio, video and documents.
+
+Co-Authors relationships use a plugin-owned `author` taxonomy and are intentionally not enabled by default. Add `author` to the taxonomy allowlist on Source and Receiver only when the same Co-Authors Plus model is installed on both sites.
+
 ## Scope
 
 The initial release is a bootstrap delta for all allowed post types and relationships. Later releases must apply sequentially from their declared `base_revision`. Full packages are reserved for bootstrap, missing baselines and recovery.
