@@ -25,7 +25,7 @@ if ( get_stylesheet() === 'themisdb-theme' || get_template() === 'themisdb-theme
 
 // Konstanten mit Plugin-Pfad vorbelegen – functions.php-define() wird dann ignoriert
 if ( ! defined( 'THEMISDB_THEME_VERSION' ) ) {
-	define( 'THEMISDB_THEME_VERSION', '1.0.0' );
+	define( 'THEMISDB_THEME_VERSION', '1.0.1' );
 }
 if ( ! defined( 'THEMISDB_THEME_FILE' ) ) {
 	define( 'THEMISDB_THEME_FILE', __FILE__ );
@@ -53,7 +53,7 @@ if (!class_exists('ThemisDB_Plugin_Updater')) {
 if (class_exists('ThemisDB_Plugin_Updater')) {
 	new ThemisDB_Plugin_Updater(
 		THEMISDB_THEME_FILE,
-		'themisdb-theme',
+		'themisdb-horizon',
 		THEMISDB_THEME_VERSION
 	);
 }

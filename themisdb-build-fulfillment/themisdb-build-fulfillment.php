@@ -22,6 +22,21 @@ define( 'TDBF_FILE', __FILE__ );
 define( 'TDBF_DIR', plugin_dir_path( __FILE__ ) );
 define( 'TDBF_URL', plugin_dir_url( __FILE__ ) );
 
+if ( ! class_exists( 'ThemisDB_Plugin_Updater' ) ) {
+	$themisdb_updater_shared = dirname( TDBF_DIR ) . '/includes/class-themisdb-plugin-updater.php';
+	$themisdb_updater_local  = TDBF_DIR . 'includes/class-themisdb-plugin-updater.php';
+
+	if ( file_exists( $themisdb_updater_shared ) ) {
+		require_once $themisdb_updater_shared;
+	} elseif ( file_exists( $themisdb_updater_local ) ) {
+		require_once $themisdb_updater_local;
+	}
+}
+
+if ( class_exists( 'ThemisDB_Plugin_Updater' ) ) {
+	new ThemisDB_Plugin_Updater( TDBF_FILE, 'themisdb-build-fulfillment', TDBF_VERSION );
+}
+
 require_once TDBF_DIR . 'includes/class-tdbf-database.php';
 require_once TDBF_DIR . 'includes/class-tdbf-jobs.php';
 require_once TDBF_DIR . 'includes/class-tdbf-dispatcher.php';

@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-define( 'TDET_VERSION', '1.0.0' );
+define( 'TDET_VERSION', '1.0.2' );
 define( 'TDET_FILE', __FILE__ );
 define( 'TDET_DIR', plugin_dir_path( __FILE__ ) );
 define( 'TDET_URL', plugin_dir_url( __FILE__ ) );
