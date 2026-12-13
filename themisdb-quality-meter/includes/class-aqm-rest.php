@@ -13,6 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 class AQM_Rest {
+    private static $request_visitor_token = '';
 
     public static function register_routes(): void {
         $ns = AQM_Config::rest_namespace();
@@ -173,9 +174,17 @@ class AQM_Rest {
     public static function feedback_permission( WP_REST_Request $req ): bool {
         $post_id = (int) $req->get_param( 'post_id' );
         $nonce = (string) $req->get_header( 'X-AQM-Nonce' );
+        $visitor = self::visitor_token();
+        if ( '' === $visitor ) {
+            $candidate = (string) $req->get_header( 'X-AQM-Visitor' );
+            if ( preg_match( '/^[A-Za-z0-9]{32,64}$/D', $candidate ) ) {
+                self::$request_visitor_token = $candidate;
+                $visitor = $candidate;
+            }
+        }
         return $post_id > 0 &&
             1 === wp_verify_nonce( $nonce, 'aqm_feedback_' . $post_id ) &&
-            '' !== self::visitor_token();
+            '' !== $visitor;
     }
 
     public static function ensure_visitor_cookie(): void {
@@ -199,6 +208,9 @@ class AQM_Rest {
     }
 
     private static function visitor_token(): string {
+        if ( '' !== self::$request_visitor_token ) {
+            return self::$request_visitor_token;
+        }
         $token = isset( $_COOKIE['aqm_feedback_visitor'] ) && is_string( $_COOKIE['aqm_feedback_visitor'] )
             ? sanitize_text_field( wp_unslash( $_COOKIE['aqm_feedback_visitor'] ) )
             : '';
