@@ -110,8 +110,12 @@ class ThemisDB_DB_Backup_Service {
         );
     }
 
-    public static function create_backup($trigger = 'manual') {
+    public static function create_backup($trigger = 'manual', $transfer_safe = false, $current_site_only = false, $destination_dir = '', $register_backup = true) {
         global $wpdb;
+
+        if ($transfer_safe && is_multisite()) {
+            return new WP_Error('transfer_multisite_unsupported', 'Einweg-Transfers sind im MVP nicht fuer Multisite freigegeben.');
+        }
 
         self::ensure_storage();
 
@@ -119,8 +123,11 @@ class ThemisDB_DB_Backup_Service {
             return new WP_Error('zip_missing', 'ZipArchive ist auf diesem Server nicht verfuegbar.');
         }
 
-        $tmp_dir = self::get_tmp_dir();
-        $storage = self::get_storage_dir();
+        $storage = $destination_dir !== '' ? untrailingslashit($destination_dir) : self::get_storage_dir();
+        wp_mkdir_p($storage);
+        $tmp_dir = $destination_dir !== '' ? trailingslashit($storage) . 'tmp' : self::get_tmp_dir();
+        wp_mkdir_p($tmp_dir);
+        self::protect_directory($tmp_dir);
 
         $timestamp = gmdate('Ymd-His');
         $random = wp_generate_password(8, false, false);
@@ -131,8 +138,9 @@ class ThemisDB_DB_Backup_Service {
         $zip_name = $base_name . '.zip';
         $zip_path = trailingslashit($storage) . $zip_name;
 
-        $written = self::write_sql_dump($sql_path);
+        $written = self::write_sql_dump($sql_path, $transfer_safe, $current_site_only);
         if (is_wp_error($written)) {
+            @unlink($sql_path);
             return $written;
         }
 
@@ -143,15 +151,22 @@ class ThemisDB_DB_Backup_Service {
             'trigger' => $trigger,
             'site_url' => site_url(),
             'home_url' => home_url(),
-            'db_name' => DB_NAME,
-            'db_server' => DB_HOST,
+            'db_name' => $transfer_safe ? '' : DB_NAME,
+            'db_server' => $transfer_safe ? '' : DB_HOST,
             'wp_version' => get_bloginfo('version'),
             'php_version' => PHP_VERSION,
             'mysql_version' => (string) $wpdb->db_version(),
-            'table_count' => self::count_tables(),
+            'table_count' => ($transfer_safe || $current_site_only) ? count(self::get_dump_tables($transfer_safe, $current_site_only)) : self::count_tables(),
+            'database_only' => true,
+            'transfer_safe' => (bool) $transfer_safe,
+            'table_prefix' => $wpdb->prefix,
+            'tables' => self::get_dump_tables($transfer_safe, $current_site_only),
         );
 
-        file_put_contents($meta_path, wp_json_encode($meta, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES), LOCK_EX);
+        if (false === file_put_contents($meta_path, wp_json_encode($meta, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES), LOCK_EX)) {
+            @unlink($sql_path);
+            return new WP_Error('manifest_write_failed', 'Backup-Manifest konnte nicht geschrieben werden.');
+        }
 
         $zip = new ZipArchive();
         if ($zip->open($zip_path, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
@@ -160,12 +175,32 @@ class ThemisDB_DB_Backup_Service {
             return new WP_Error('zip_create_failed', 'ZIP-Datei konnte nicht erstellt werden.');
         }
 
-        $zip->addFile($sql_path, 'dump.sql');
-        $zip->addFile($meta_path, 'backup-meta.json');
-        $zip->close();
+        if (!$zip->addFile($sql_path, 'dump.sql') || !$zip->addFile($meta_path, 'backup-meta.json')) {
+            $zip->close();
+            @unlink($zip_path);
+            @unlink($sql_path);
+            @unlink($meta_path);
+            return new WP_Error('zip_add_failed', 'ZIP-Inhalt konnte nicht hinzugefuegt werden.');
+        }
+        if (!$zip->close()) {
+            @unlink($zip_path);
+            @unlink($sql_path);
+            @unlink($meta_path);
+            return new WP_Error('zip_close_failed', 'ZIP konnte nicht abgeschlossen werden.');
+        }
 
         @unlink($sql_path);
         @unlink($meta_path);
+
+        $check_zip = new ZipArchive();
+        if (true !== $check_zip->open($zip_path) || false === $check_zip->statName('dump.sql') || false === $check_zip->statName('backup-meta.json')) {
+            if ($check_zip->status === ZipArchive::ER_OK) {
+                $check_zip->close();
+            }
+            @unlink($zip_path);
+            return new WP_Error('zip_verify_failed', 'Erzeugtes ZIP konnte nicht validiert werden.');
+        }
+        $check_zip->close();
 
         $sha256 = hash_file('sha256', $zip_path);
         $entries = self::list_backups();
@@ -194,14 +229,19 @@ class ThemisDB_DB_Backup_Service {
             'signature' => $signature,
         );
 
-        self::append_index_entry($entry);
+        if ($register_backup) {
+            self::append_index_entry($entry);
+        }
         self::write_manifest_sidecar($zip_path . '.manifest.json', $entry);
 
         @chmod($zip_path, 0440);
         @chmod($zip_path . '.manifest.json', 0440);
 
-        self::enforce_retention();
+        if ($register_backup) {
+            self::enforce_retention();
+        }
 
+        $entry['zip_path'] = $zip_path;
         return $entry;
     }
 
@@ -297,10 +337,10 @@ class ThemisDB_DB_Backup_Service {
         self::rebuild_index($recomputed);
     }
 
-    private static function write_sql_dump($sql_path) {
+    private static function write_sql_dump($sql_path, $transfer_safe = false, $current_site_only = false) {
         global $wpdb;
 
-        $tables = $wpdb->get_col('SHOW TABLES');
+        $tables = self::get_dump_tables($transfer_safe, $current_site_only);
         if (!is_array($tables) || empty($tables)) {
             return new WP_Error('no_tables', 'Keine Tabellen fuer Backup gefunden.');
         }
@@ -308,6 +348,15 @@ class ThemisDB_DB_Backup_Service {
         $fh = fopen($sql_path, 'wb');
         if (!$fh) {
             return new WP_Error('dump_open_failed', 'SQL-Datei konnte nicht geschrieben werden.');
+        }
+
+        if (($transfer_safe || $current_site_only) && false === $wpdb->query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ')) {
+            fclose($fh);
+            return new WP_Error('snapshot_transaction_failed', 'Snapshot-Isolation konnte nicht aktiviert werden.');
+        }
+        if (($transfer_safe || $current_site_only) && false === $wpdb->query('START TRANSACTION WITH CONSISTENT SNAPSHOT')) {
+            fclose($fh);
+            return new WP_Error('snapshot_transaction_failed', 'Konsistente Transfer-Transaktion konnte nicht gestartet werden.');
         }
 
         fwrite($fh, "-- ThemisDB DB Backup\n");
@@ -328,25 +377,44 @@ class ThemisDB_DB_Backup_Service {
                 fwrite($fh, $create[1] . ';' . "\n\n");
             }
 
-            self::write_table_rows($fh, $table);
+            self::write_table_rows($fh, $table, $transfer_safe);
             fwrite($fh, "\n");
         }
 
         fwrite($fh, "SET FOREIGN_KEY_CHECKS=1;\n");
         fclose($fh);
+        if ($transfer_safe || $current_site_only) {
+            $wpdb->query('COMMIT');
+        }
 
         return true;
     }
 
-    private static function write_table_rows($fh, $table) {
+    private static function get_dump_tables($transfer_safe = false, $current_site_only = false) {
+        global $wpdb;
+        $tables = $wpdb->get_col('SHOW TABLES');
+        if (!is_array($tables)) {
+            return array();
+        }
+        if (!$transfer_safe && !$current_site_only) {
+            return $tables;
+        }
+        return array_values(array_filter($tables, function($table) use ($wpdb) {
+            return 0 === strpos((string) $table, $wpdb->prefix);
+        }));
+    }
+
+    private static function write_table_rows($fh, $table, $transfer_safe = false) {
         global $wpdb;
 
         $table_sql = self::escape_identifier($table);
         $offset = 0;
         $limit = 400;
+        $primary = $transfer_safe ? self::get_primary_key_column($table) : '';
 
         while (true) {
-            $rows = $wpdb->get_results('SELECT * FROM `' . $table_sql . '` LIMIT ' . (int) $offset . ', ' . (int) $limit, ARRAY_A);
+            $order = $primary !== '' ? ' ORDER BY `' . self::escape_identifier($primary) . '` ASC' : '';
+            $rows = $wpdb->get_results('SELECT * FROM `' . $table_sql . '`' . $order . ' LIMIT ' . (int) $offset . ', ' . (int) $limit, ARRAY_A);
             if (empty($rows)) {
                 break;
             }
@@ -355,6 +423,15 @@ class ThemisDB_DB_Backup_Service {
             $column_sql = '`' . implode('`, `', array_map(array(__CLASS__, 'escape_identifier'), $columns)) . '`';
 
             foreach ($rows as $row) {
+                if (
+                    $transfer_safe
+                    && class_exists('ThemisDB_DB_Transfer_Service')
+                    && $table === $wpdb->options
+                    && isset($row['option_name'])
+                    && ThemisDB_DB_Transfer_Service::preserve_option($row['option_name'])
+                ) {
+                    continue;
+                }
                 $values = array();
                 foreach ($columns as $col) {
                     $val = $row[$col];
@@ -377,6 +454,23 @@ class ThemisDB_DB_Backup_Service {
 
             $offset += $limit;
         }
+    }
+
+    private static function get_primary_key_column($table) {
+        global $wpdb;
+        $database = defined('DB_NAME') ? DB_NAME : '';
+        if ($database === '') {
+            return '';
+        }
+        return (string) $wpdb->get_var(
+            $wpdb->prepare(
+                "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE
+                 WHERE TABLE_SCHEMA = %s AND TABLE_NAME = %s AND CONSTRAINT_NAME = 'PRIMARY'
+                 ORDER BY ORDINAL_POSITION LIMIT 1",
+                $database,
+                (string) $table
+            )
+        );
     }
 
     private static function sql_escape($value) {

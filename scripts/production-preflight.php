@@ -103,6 +103,53 @@ $check(
     'Build dispatch cron',
     'Build-Dispatcher-Cron ist nicht geplant.'
 );
+$transfer_storage = class_exists('ThemisDB_DB_Transfer_Service')
+    ? ThemisDB_DB_Transfer_Service::validate_transfer_storage()
+    : new WP_Error('transfer_missing', 'Transfer service missing');
+$check(
+    !is_wp_error($transfer_storage),
+    'Backup transfer storage',
+    is_wp_error($transfer_storage) ? $transfer_storage->get_error_message() : 'Transfer-Speicher ist ungueltig.'
+);
+$receiver_enabled = '1' === (string) get_option('themisdb_db_backup_receiver_enabled', '0');
+if ($receiver_enabled) {
+    $receiver_secret = trim((string) get_option('themisdb_db_backup_receiver_secret', ''));
+    $receiver_source = trim((string) get_option('themisdb_db_backup_receiver_source', ''));
+    $check(
+        class_exists('ThemisDB_DB_Transfer_Service') && ThemisDB_DB_Transfer_Service::valid_secret($receiver_secret),
+        'Backup receiver secret',
+        'Transfer-Receiver-Secret muss mindestens 32 Zeichen mit Buchstaben und Zahlen enthalten.'
+    );
+    $check(
+        wp_parse_url($receiver_source, PHP_URL_SCHEME) === 'https',
+        'Backup receiver source',
+        'Transfer-Receiver benötigt eine exakt freigegebene HTTPS-Source-URL.'
+    );
+}
+$remote_transfer_url = trim((string) get_option('themisdb_db_backup_remote_url', ''));
+if ($remote_transfer_url !== '') {
+    $check(
+        defined('DISABLE_WP_CRON') && DISABLE_WP_CRON,
+        'Backup transfer cron',
+        'Remote-Transfer erfordert DISABLE_WP_CRON=true und einen WP-CLI-System-Cron.'
+    );
+    $check(
+        wp_parse_url($remote_transfer_url, PHP_URL_SCHEME) === 'https',
+        'Backup remote URL',
+        'Remote-Transfer-URL muss HTTPS verwenden.'
+    );
+    $check(
+        class_exists('ThemisDB_DB_Transfer_Service')
+        && ThemisDB_DB_Transfer_Service::valid_secret((string) get_option('themisdb_db_backup_remote_secret', '')),
+        'Backup remote secret',
+        'Remote-Transfer-Secret muss mindestens 32 Zeichen mit Buchstaben und Zahlen enthalten.'
+    );
+}
+$transfer_multisite = is_multisite() && (
+    $receiver_enabled
+    || $remote_transfer_url !== ''
+);
+$check(!$transfer_multisite, 'Backup transfer scope', 'One-way Transfer ist im MVP nur fuer Single-Site freigegeben.');
 
 global $wpdb;
 $bridge_table = $wpdb->prefix . 'themisdb_github_links';
