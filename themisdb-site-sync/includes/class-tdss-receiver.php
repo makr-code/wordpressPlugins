@@ -586,6 +586,9 @@ class TDSS_Receiver {
 	}
 
 	private static function taxonomy_allowed( $taxonomy ) {
+		if ( ! in_array( $taxonomy, TDSS_State::allowed_taxonomies(), true ) ) {
+			return false;
+		}
 		foreach ( TDSS_State::allowed_post_types() as $post_type ) {
 			if ( in_array( $taxonomy, get_object_taxonomies( $post_type ), true ) ) {
 				return true;

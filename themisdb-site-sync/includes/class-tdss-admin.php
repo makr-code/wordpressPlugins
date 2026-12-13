@@ -40,6 +40,7 @@ class TDSS_Admin {
 		update_option( 'tdss_repository', sanitize_text_field( wp_unslash( $_POST['repository'] ?? '' ) ), false );
 		update_option( 'tdss_auto_sync', ! empty( $_POST['auto_sync'] ) ? '1' : '0', false );
 		$this->parse_list_option( 'tdss_allowed_post_types', 'allowed_post_types' );
+		$this->parse_list_option( 'tdss_allowed_taxonomies', 'allowed_taxonomies' );
 		$this->parse_list_option( 'tdss_allowed_options', 'allowed_options' );
 		$this->parse_list_option( 'tdss_allowed_meta_keys', 'allowed_meta_keys' );
 
@@ -212,6 +213,7 @@ class TDSS_Admin {
 		$this->password_row( 'GitHub-Token', 'github_token', 'Leer laesst den gespeicherten Wert unveraendert.' );
 		$this->password_row( 'Signatur-Secret', 'signature_secret', 'Auf Source und Receiver identisch, mindestens 32 Zeichen.' );
 		$this->text_row( 'Freigegebene Post-Typen', 'allowed_post_types', implode( ',', TDSS_State::allowed_post_types() ), 'Kommagetrennt' );
+		$this->text_row( 'Freigegebene Taxonomien', 'allowed_taxonomies', implode( ',', TDSS_State::allowed_taxonomies() ), 'Kommagetrennt; unbekannte Plugin-Taxonomien bleiben lokal' );
 		$this->text_row( 'Freigegebene Optionen', 'allowed_options', implode( ',', TDSS_State::allowed_options() ), 'Kommagetrennt, * als Praefix-Suffix erlaubt' );
 		$this->text_row( 'Freigegebene Meta-Keys', 'allowed_meta_keys', implode( ',', TDSS_State::allowed_meta_patterns() ), 'Kommagetrennt, * als Praefix-Suffix erlaubt' );
 		echo '<tr><th>Receiver-Cron</th><td><label><input type="checkbox" name="auto_sync" value="1" ' . checked( '1', (string) get_option( 'tdss_auto_sync', '0' ), false ) . '> Stuendlich nach neuen Releases pruefen</label></td></tr>';

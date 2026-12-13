@@ -304,7 +304,15 @@ class TDSS_Exporter {
 			foreach ( self::dependency_post_ids( $post ) as $dependency_id ) {
 				$dependency_queue[] = (int) $dependency_id;
 			}
-			$post_terms = wp_get_object_terms( $post->ID, get_object_taxonomies( $post->post_type ) );
+			$post_terms = wp_get_object_terms(
+				$post->ID,
+				array_values(
+					array_intersect(
+						get_object_taxonomies( $post->post_type ),
+						TDSS_State::allowed_taxonomies()
+					)
+				)
+			);
 			foreach ( is_wp_error( $post_terms ) ? array() : $post_terms as $term ) {
 				if ( $term instanceof WP_Term ) {
 					self::collect_term_tree( $term, $revision, $operations, $seen_terms );
@@ -385,6 +393,9 @@ class TDSS_Exporter {
 
 		$terms = array();
 		foreach ( get_object_taxonomies( $post->post_type ) as $taxonomy ) {
+			if ( ! in_array( $taxonomy, TDSS_State::allowed_taxonomies(), true ) ) {
+				continue;
+			}
 			$objects = wp_get_object_terms( $post_id, $taxonomy );
 			if ( is_wp_error( $objects ) ) {
 				continue;
@@ -566,7 +577,12 @@ class TDSS_Exporter {
 		foreach ( TDSS_State::allowed_post_types() as $post_type ) {
 			$taxonomies = array_merge( $taxonomies, get_object_taxonomies( $post_type ) );
 		}
-		return array_values( array_unique( array_filter( $taxonomies ) ) );
+		return array_values(
+			array_intersect(
+				array_unique( array_filter( $taxonomies ) ),
+				TDSS_State::allowed_taxonomies()
+			)
+		);
 	}
 
 	private static function export_meta_value( $key, $value, $post_id ) {

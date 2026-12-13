@@ -127,6 +127,22 @@ class TDSS_State {
 		return array_values( array_filter( array_map( 'sanitize_text_field', $options ) ) );
 	}
 
+	public static function allowed_taxonomies() {
+		$taxonomies = (array) get_option(
+			'tdss_allowed_taxonomies',
+			array(
+				'category',
+				'post_tag',
+				'nav_menu',
+				'themisdb_feature',
+				'themisdb_usecase',
+				'themisdb_industry',
+				'themisdb_techspec',
+			)
+		);
+		return array_values( array_filter( array_map( 'sanitize_key', $taxonomies ) ) );
+	}
+
 	public static function allowed_meta_patterns() {
 		$patterns = (array) get_option(
 			'tdss_allowed_meta_keys',
