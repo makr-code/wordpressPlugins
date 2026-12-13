@@ -320,6 +320,14 @@ class TDSS_Exporter {
 					self::collect_term_tree( $term, $revision, $operations, $seen_terms );
 				}
 			}
+			if ( 'nav_menu_item' === $post->post_type && 'taxonomy' === (string) get_post_meta( $post->ID, '_menu_item_type', true ) ) {
+				$term_id = (int) get_post_meta( $post->ID, '_menu_item_object_id', true );
+				$taxonomy = sanitize_key( (string) get_post_meta( $post->ID, '_menu_item_object', true ) );
+				$menu_term = $term_id && $taxonomy ? get_term( $term_id, $taxonomy ) : null;
+				if ( $menu_term instanceof WP_Term ) {
+					self::collect_term_tree( $menu_term, $revision, $operations, $seen_terms );
+				}
+			}
 		}
 		$dependency_queue = array_values( array_unique( array_filter( $dependency_queue ) ) );
 		for ( $index = 0; $index < count( $dependency_queue ); $index++ ) {
