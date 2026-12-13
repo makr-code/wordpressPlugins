@@ -9,5 +9,6 @@
   "tested": "6.4",
   "requires_php": "7.4",
   "download_url": "https://releases.themisdb.org/latest/themisdb-order-request.zip",
-  "changelog_url": "https://github.com/makr-code/ThemisDB/releases/latest"
+  "changelog_url": "https://github.com/makr-code/ThemisDB/releases/latest",
+  "lifecycle": "active"
 }
