@@ -361,6 +361,14 @@ class TDSS_Exporter {
 		}
 		$old_options = (array) get_option( 'tdss_option_snapshot', array() );
 		foreach ( $current_options as $name => $value ) {
+			if ( 'nav_menu_locations' === $name && is_array( $value ) ) {
+				foreach ( $value as $menu_id ) {
+					$menu_term = get_term( (int) $menu_id, 'nav_menu' );
+					if ( $menu_term instanceof WP_Term ) {
+						self::collect_term_tree( $menu_term, $revision, $operations, $seen_terms );
+					}
+				}
+			}
 			$old_hash = hash( 'sha256', TDSS_Package::canonical( $old_options[ $name ] ?? null ) );
 			$new_hash = hash( 'sha256', TDSS_Package::canonical( $value ) );
 			if ( ! isset( $old_options[ $name ] ) || $old_hash !== $new_hash ) {

@@ -264,7 +264,12 @@ foreach ( $nav_build['operations'] as $nav_operation ) {
 }
 tdss_check(
 	is_array( $nav_option_operation )
-		&& 0 === strpos( (string) ( $nav_option_operation['value']['primary'] ?? '' ), 'tdss_term:' ),
+		&& 0 === strpos( (string) ( $nav_option_operation['value']['primary'] ?? '' ), 'tdss_term:' )
+		&& in_array(
+			substr( (string) $nav_option_operation['value']['primary'], strlen( 'tdss_term:' ) ),
+			array_column( $nav_build['operations'], 'entity_uuid' ),
+			true
+		),
 	'Menu locations are exported from the active theme modification as term references'
 );
 if ( null === $old_nav_menu_locations ) {
