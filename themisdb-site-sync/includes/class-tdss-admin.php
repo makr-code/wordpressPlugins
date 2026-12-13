@@ -46,7 +46,9 @@ class TDSS_Admin {
 
 		$token = (string) wp_unslash( $_POST['github_token'] ?? '' );
 		$secret = trim( (string) wp_unslash( $_POST['signature_secret'] ?? '' ) );
-		if ( '' !== trim( $token ) ) {
+		if ( ! empty( $_POST['clear_github_token'] ) ) {
+			delete_option( 'tdss_github_token' );
+		} elseif ( '' !== trim( $token ) ) {
 			update_option( 'tdss_github_token', trim( $token ), false );
 		}
 		if ( '' !== trim( $secret ) ) {
@@ -211,6 +213,7 @@ class TDSS_Admin {
 		echo '</select></td></tr>';
 		$this->text_row( 'GitHub-Repository', 'repository', (string) get_option( 'tdss_repository', '' ), 'owner/repository' );
 		$this->password_row( 'GitHub-Token', 'github_token', 'Leer laesst den gespeicherten Wert unveraendert.' );
+		echo '<tr><th>GitHub-Token loeschen</th><td><label><input type="checkbox" name="clear_github_token" value="1"> Gespeicherten Token jetzt entfernen</label><p class="description">Der Receiver kann danach weiterhin oeffentliche Releases nutzen; private Repositories benoetigen einen neuen, minimal berechtigten Read-Token.</p></td></tr>';
 		$this->password_row( 'Signatur-Secret', 'signature_secret', 'Auf Source und Receiver identisch, mindestens 32 Zeichen.' );
 		$this->text_row( 'Freigegebene Post-Typen', 'allowed_post_types', implode( ',', TDSS_State::allowed_post_types() ), 'Kommagetrennt' );
 		$this->text_row( 'Freigegebene Taxonomien', 'allowed_taxonomies', implode( ',', TDSS_State::allowed_taxonomies() ), 'Kommagetrennt; unbekannte Plugin-Taxonomien bleiben lokal' );

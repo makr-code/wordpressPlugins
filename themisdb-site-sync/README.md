@@ -44,6 +44,10 @@ The path must be outside the webroot and writable by the WordPress system user.
 6. Receiver: fetch, review and apply the release.
 7. Later exports contain only changed entities and missing media blobs.
 
+Use **GitHub-Token loeschen** in the settings to explicitly remove a previously
+saved broad token. An empty token field alone intentionally preserves the
+current value.
+
 In Source mode, **GitHub Delta-Release** is also available as:
 
 - a side metabox in the editor for each allowed post type;

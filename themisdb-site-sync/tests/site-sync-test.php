@@ -188,6 +188,13 @@ tdss_check(
 		&& false !== strpos( $metabox, 'action=tdss_publish_post' ),
 	'Post editor exposes the explicit GitHub delta release action URL'
 );
+ob_start();
+$admin->render();
+$settings = ob_get_clean();
+tdss_check(
+	false !== strpos( $settings, 'name="clear_github_token"' ),
+	'Admin settings expose explicit token removal'
+);
 wp_trash_post( $selected_post_id );
 $build_trash = $build_method->invoke( null, 0, 1, trailingslashit( $article_storage ), array( $selected_post_id ) );
 tdss_check(
