@@ -225,6 +225,10 @@ class AQM_Rest {
     }
 
     private static function store_voter_record( int $post_id, array $record ): bool {
+        $current = self::get_voter_record( $post_id );
+        if ( is_array( $current ) && $current === $record ) {
+            return true;
+        }
         return set_transient( self::voter_key( $post_id ), $record, YEAR_IN_SECONDS );
     }
 
