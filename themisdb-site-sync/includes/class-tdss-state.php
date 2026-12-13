@@ -284,7 +284,10 @@ class TDSS_State {
 
 	public static function storage_dir() {
 		if ( defined( 'THEMISDB_SITE_SYNC_STORAGE_DIR' ) ) {
-			$dir = wp_normalize_path( (string) THEMISDB_SITE_SYNC_STORAGE_DIR );
+			$dir = (string) THEMISDB_SITE_SYNC_STORAGE_DIR;
+			if ( ! path_is_absolute( $dir ) ) {
+				$dir = wp_normalize_path( $dir );
+			}
 		} else {
 			$upload = wp_upload_dir();
 			$dir = trailingslashit( $upload['basedir'] ) . 'themisdb-site-sync';
