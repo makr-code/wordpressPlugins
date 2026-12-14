@@ -237,6 +237,7 @@ class ThemisDB_License_Portal {
         if ( ! $customer_id || (int) $license['customer_id'] !== (int) $customer_id ) {
             return '<p class="themisdb-error">' . esc_html__( 'Access denied.', 'themisdb-order-request' ) . '</p>';
         }
+		$artifact_action = apply_filters( 'themisdb_license_portal_artifact_action', '', $license );
 
         return '<div class="themisdb-single-download">'
             . '<p>' . esc_html__( 'License Key: ', 'themisdb-order-request' )
@@ -244,6 +245,7 @@ class ThemisDB_License_Portal {
             . '<button class="themisdb-download-btn button button-primary" data-key="' . esc_attr( $license_key ) . '">'
             . esc_html__( 'Download License File', 'themisdb-order-request' )
             . '</button>'
+			. $artifact_action
             . '<noscript><p>' . esc_html__( 'JavaScript required for download.', 'themisdb-order-request' ) . '</p></noscript>'
             . '</div>';
     }
@@ -288,6 +290,7 @@ class ThemisDB_License_Portal {
         $out .= '<button class="themisdb-download-btn button" data-key="' . $key . '">'
             . esc_html__( 'Download', 'themisdb-order-request' )
             . '</button> ';
+		$out .= apply_filters( 'themisdb_license_portal_artifact_action', '', $license );
 
         // Renewal link (opens contact form / mailto)
         if ( in_array( $license['license_status'], array( 'active', 'expired' ), true ) ) {

@@ -3,8 +3,8 @@
  * Plugin Name: ThemisDB DB Backup
  * Plugin URI: https://github.com/makr-code/wordpressPlugins
  * Update URI: https://github.com/makr-code/wordpressPlugins
- * Description: Erstellt revisionssichere Datenbank-Backups als ZIP mit Hash-Chain und Integritaetspruefung.
- * Version: 1.0.2
+ * Description: Erstellt revisionssichere Datenbank-Backups und sichere Einweg-Transfers zu einer empfangenden WordPress-Instanz.
+ * Version: 1.1.1
  * Author: makr-code
  * Author URI: https://github.com/makr-code/wordpressPlugins
  * License: MIT
@@ -25,7 +25,7 @@ if (version_compare(PHP_VERSION, '7.4', '<')) {
     return;
 }
 
-define('THEMISDB_DB_BACKUP_VERSION', '1.0.2');
+define('THEMISDB_DB_BACKUP_VERSION', '1.1.1');
 define('THEMISDB_DB_BACKUP_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('THEMISDB_DB_BACKUP_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('THEMISDB_DB_BACKUP_PLUGIN_FILE', __FILE__);
@@ -49,6 +49,10 @@ if (class_exists('ThemisDB_Plugin_Updater')) {
 }
 
 require_once THEMISDB_DB_BACKUP_PLUGIN_DIR . 'includes/class-backup-service.php';
+require_once THEMISDB_DB_BACKUP_PLUGIN_DIR . 'includes/class-transfer-service.php';
+require_once THEMISDB_DB_BACKUP_PLUGIN_DIR . 'includes/class-transfer-receiver.php';
+require_once THEMISDB_DB_BACKUP_PLUGIN_DIR . 'includes/class-transfer-client.php';
+require_once THEMISDB_DB_BACKUP_PLUGIN_DIR . 'includes/class-transfer-restore.php';
 require_once THEMISDB_DB_BACKUP_PLUGIN_DIR . 'includes/class-admin.php';
 require_once THEMISDB_DB_BACKUP_PLUGIN_DIR . 'includes/class-dashboard-widget.php';
 
@@ -72,6 +76,7 @@ register_activation_hook(__FILE__, 'themisdb_db_backup_activate');
 
 function themisdb_db_backup_deactivate() {
     wp_clear_scheduled_hook(THEMISDB_DB_BACKUP_CRON_HOOK);
+    wp_clear_scheduled_hook(ThemisDB_DB_Transfer_Client::CRON_HOOK);
 }
 register_deactivation_hook(__FILE__, 'themisdb_db_backup_deactivate');
 
@@ -103,6 +108,10 @@ add_action(THEMISDB_DB_BACKUP_CRON_HOOK, function() {
 });
 
 function themisdb_db_backup_init() {
+    ThemisDB_DB_Transfer_Receiver::init();
+    ThemisDB_DB_Transfer_Client::init();
+    ThemisDB_DB_Transfer_Restore::recover_interrupted();
+
     if (is_admin()) {
         new ThemisDB_DB_Backup_Admin();
         ThemisDB_DB_Backup_Dashboard_Widget::init();

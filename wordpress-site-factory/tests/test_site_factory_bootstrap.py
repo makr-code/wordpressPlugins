@@ -71,6 +71,30 @@ class SiteFactoryBootstrapTests(unittest.TestCase):
         self.assertEqual(payload["page_on_front"], 42)
         self.assertEqual(payload["page_for_posts"], 77)
 
+    def test_ensure_page_resolves_and_applies_configured_tags(self):
+        page_data = {
+            "title": "Features",
+            "slug": "features",
+            "status": "publish",
+            "content": "Body",
+            "tags": ["feature", "recommended"],
+        }
+        def fake_rest(_base_url, path, _user, _password, method="GET", payload=None, **_kwargs):
+            if "wp/v2/tags?slug=feature" in path:
+                return [{"id": 21}]
+            if "wp/v2/tags?slug=recommended" in path:
+                return []
+            if path == "wp-json/wp/v2/tags" and method == "POST":
+                return {"id": 34}
+            return {"id": 99}
+
+        with patch.object(pages, "find_page_by_slug", return_value=None), \
+             patch.object(pages, "resolve_parent_page_id", return_value=None), \
+             patch.object(pages, "rest_request", side_effect=fake_rest) as mock_rest:
+            pages.ensure_page("https://example.test", "user", "secret", page_data)
+
+        self.assertEqual([call.kwargs["payload"].get("tags") for call in mock_rest.call_args_list if "wp/v2/pages" in call.args[1]][0], [21, 34])
+
     def test_sanitize_shortcode_payload_wraps_raw_shortcode_blocks(self):
         raw = '<p>[themisdb_front_slider posts="5" filter="hero,featured"] [themisdb_v3_blog_section limit="9" category="blog"]</p>'
 

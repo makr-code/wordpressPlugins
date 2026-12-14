@@ -54,6 +54,8 @@ $required_plugins = array(
     'themisdb-support-portal/themisdb-support-portal.php',
     'themisdb-github-bridge/themisdb-github-bridge.php',
     'themisdb-db-backup/themisdb-db-backup.php',
+    'themisdb-email-briefings/themisdb-email-briefings.php',
+    'themisdb-build-fulfillment/themisdb-build-fulfillment.php',
 );
 foreach ($required_plugins as $plugin) {
     $active = is_plugin_active($plugin);
@@ -70,6 +72,84 @@ $check($bridge_enabled, 'GitHub Bridge', 'Bridge ist nicht aktiviert.');
 $check((bool) preg_match('/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/', $repository), 'GitHub repository', 'owner/repo fehlt oder ist ungültig.');
 $check($token !== '', 'GitHub token', 'GitHub-Token ist nicht konfiguriert.');
 $check((bool) wp_next_scheduled('themisdb_github_bridge_sync_links'), 'GitHub cron', 'Stündlicher Bridge-Sync ist nicht geplant.');
+$build_settings = class_exists('TDBF_Dispatcher') ? TDBF_Dispatcher::settings() : array();
+$build_repository = trim((string) ($build_settings['repository'] ?? get_option('tdbf_github_repository', $repository)));
+$build_workflow = trim((string) ($build_settings['workflow'] ?? get_option('tdbf_github_workflow', 'build-licensed-release.yml')));
+$build_ref = trim((string) ($build_settings['ref'] ?? get_option('tdbf_github_ref', 'main')));
+$check(
+    (bool) preg_match('/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/', $build_repository),
+    'Build repository',
+    'Build-Repository fehlt oder ist ungültig.'
+);
+$check($build_workflow !== '', 'Build workflow', 'GitHub Actions Build-Workflow fehlt.');
+$check($build_ref !== '', 'Build ref', 'GitHub Build-Ref fehlt.');
+$check(
+    defined('THEMISDB_BUILD_CALLBACK_SECRET') && '' !== trim((string) THEMISDB_BUILD_CALLBACK_SECRET),
+    'Build callback secret',
+    'THEMISDB_BUILD_CALLBACK_SECRET fehlt oder ist leer.'
+);
+$build_storage = defined('THEMISDB_BUILD_STORAGE_DIR') ? wp_normalize_path((string) THEMISDB_BUILD_STORAGE_DIR) : '';
+$web_root = wp_normalize_path(untrailingslashit(ABSPATH)) . '/';
+$build_storage_is_absolute = path_is_absolute($build_storage) || (bool) preg_match('/^[A-Za-z]:\//', $build_storage);
+$check(
+    $build_storage !== ''
+    && $build_storage_is_absolute
+    && strpos(trailingslashit($build_storage), $web_root) !== 0,
+    'Build artifact storage',
+    'THEMISDB_BUILD_STORAGE_DIR muss absolut und ausserhalb des WordPress-Webroots liegen.'
+);
+$check(
+    (bool) wp_next_scheduled('themisdb_build_fulfillment_dispatch'),
+    'Build dispatch cron',
+    'Build-Dispatcher-Cron ist nicht geplant.'
+);
+$transfer_storage = class_exists('ThemisDB_DB_Transfer_Service')
+    ? ThemisDB_DB_Transfer_Service::validate_transfer_storage()
+    : new WP_Error('transfer_missing', 'Transfer service missing');
+$check(
+    !is_wp_error($transfer_storage),
+    'Backup transfer storage',
+    is_wp_error($transfer_storage) ? $transfer_storage->get_error_message() : 'Transfer-Speicher ist ungueltig.'
+);
+$receiver_enabled = '1' === (string) get_option('themisdb_db_backup_receiver_enabled', '0');
+if ($receiver_enabled) {
+    $receiver_secret = trim((string) get_option('themisdb_db_backup_receiver_secret', ''));
+    $receiver_source = trim((string) get_option('themisdb_db_backup_receiver_source', ''));
+    $check(
+        class_exists('ThemisDB_DB_Transfer_Service') && ThemisDB_DB_Transfer_Service::valid_secret($receiver_secret),
+        'Backup receiver secret',
+        'Transfer-Receiver-Secret muss mindestens 32 Zeichen mit Buchstaben und Zahlen enthalten.'
+    );
+    $check(
+        wp_parse_url($receiver_source, PHP_URL_SCHEME) === 'https',
+        'Backup receiver source',
+        'Transfer-Receiver benötigt eine exakt freigegebene HTTPS-Source-URL.'
+    );
+}
+$remote_transfer_url = trim((string) get_option('themisdb_db_backup_remote_url', ''));
+if ($remote_transfer_url !== '') {
+    $check(
+        defined('DISABLE_WP_CRON') && DISABLE_WP_CRON,
+        'Backup transfer cron',
+        'Remote-Transfer erfordert DISABLE_WP_CRON=true und einen WP-CLI-System-Cron.'
+    );
+    $check(
+        wp_parse_url($remote_transfer_url, PHP_URL_SCHEME) === 'https',
+        'Backup remote URL',
+        'Remote-Transfer-URL muss HTTPS verwenden.'
+    );
+    $check(
+        class_exists('ThemisDB_DB_Transfer_Service')
+        && ThemisDB_DB_Transfer_Service::valid_secret((string) get_option('themisdb_db_backup_remote_secret', '')),
+        'Backup remote secret',
+        'Remote-Transfer-Secret muss mindestens 32 Zeichen mit Buchstaben und Zahlen enthalten.'
+    );
+}
+$transfer_multisite = is_multisite() && (
+    $receiver_enabled
+    || $remote_transfer_url !== ''
+);
+$check(!$transfer_multisite, 'Backup transfer scope', 'One-way Transfer ist im MVP nur fuer Single-Site freigegeben.');
 
 global $wpdb;
 $bridge_table = $wpdb->prefix . 'themisdb_github_links';

@@ -1,0 +1,12 @@
+{
+  "name": "ThemisDB Site Sync",
+  "version": "1.0.18",
+  "homepage": "https://github.com/makr-code/wordpressPlugins",
+  "description": "Delta-first signed WordPress site updates distributed through GitHub Releases.",
+  "author": "ThemisDB Team",
+  "author_uri": "https://github.com/makr-code/wordpressPlugins",
+  "requires": "5.8",
+  "tested": "6.7",
+  "requires_php": "7.4",
+  "lifecycle": "active"
+}

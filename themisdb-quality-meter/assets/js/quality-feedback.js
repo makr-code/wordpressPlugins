@@ -11,6 +11,39 @@
 ( function () {
     'use strict';
 
+    function ensureVisitorCookie() {
+        var cookieToken = document.cookie.match( /(?:^|;\s*)aqm_feedback_visitor=([A-Za-z0-9]{32,64})(?:;|$)/ );
+        if ( cookieToken ) {
+            return cookieToken[1];
+        }
+        var token = '';
+        try {
+            token = window.localStorage.getItem( 'aqm_feedback_visitor' ) || '';
+        } catch ( e ) {}
+        if ( /^[A-Za-z0-9]{32,64}$/.test( token ) ) {
+            return token;
+        }
+        var bytes = new Uint8Array( 48 );
+        if ( window.crypto && window.crypto.getRandomValues ) {
+            window.crypto.getRandomValues( bytes );
+        } else {
+            for ( var i = 0; i < bytes.length; i++ ) {
+                bytes[i] = Math.floor( Math.random() * 256 );
+            }
+        }
+        var alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+        for ( var j = 0; j < bytes.length; j++ ) {
+            token += alphabet[ bytes[j] % alphabet.length ];
+        }
+        document.cookie = 'aqm_feedback_visitor=' + token
+            + '; path=/; SameSite=Lax'
+            + ( location.protocol === 'https:' ? '; Secure' : '' );
+        try {
+            window.localStorage.setItem( 'aqm_feedback_visitor', token );
+        } catch ( e2 ) {}
+        return token;
+    }
+
     // ── Toast ────────────────────────────────────────────────────────────────
 
     /** Zeigt einen kurzen Toast; bevorzugt im Widget, sonst am Body. */
@@ -55,13 +88,18 @@
 
     // ── REST-Persistenz ───────────────────────────────────────────────────────
 
-    function saveFeedback( config, payload, onSuccess ) {
-        var body = JSON.stringify( Object.assign( { post_id: config.postId }, payload ) );
+    function saveFeedback( config, payload, onSuccess, onError ) {
+        var body = JSON.stringify( Object.assign( {
+            post_id: config.postId,
+            aqm_nonce: config.nonce,
+            visitor_token: config.visitor,
+        }, payload ) );
         fetch( config.restUrl, {
             method:  'POST',
             headers: {
                 'Content-Type': 'application/json',
                 'X-AQM-Nonce':  config.nonce,
+                'X-AQM-Visitor': config.visitor,
             },
             body: body,
         } )
@@ -72,7 +110,9 @@
             }
         } )
         .catch( function () {
-            /* Stille Fehler – kein UI-Absturz, Toast genügt. */
+            if ( typeof onError === 'function' ) {
+                onError();
+            }
         } );
     }
 
@@ -110,12 +150,15 @@
                 note.innerHTML = 'Schieberegler: Ihre Bewertung';
             }
             showToast( widget, 'Bewertung zurückgesetzt.' );
+        }, function () {
+            showToast( widget, 'Bewertung konnte nicht gespeichert werden.' );
         } );
     }
 
     // ── Widget-Initialisierung ────────────────────────────────────────────────
 
     function initWidget( widget ) {
+        var visitor = ensureVisitorCookie();
         // Plugin-Attribut (data-aqm) hat Vorrang; Fallback auf Theme-Legacy (data-qf)
         var raw = widget.getAttribute( 'data-aqm' ) || widget.getAttribute( 'data-qf' );
         if ( ! raw ) { return; }
@@ -123,6 +166,7 @@
         var config;
         try { config = JSON.parse( raw ); } catch ( e ) { return; }
         if ( ! config.postId || ! config.restUrl ) { return; }
+        config.visitor = visitor;
 
         var debounceTimer = null;
 
@@ -167,6 +211,8 @@
                             }
                         }
                         showToast( widget, 'Bewertung gespeichert ✓' );
+                    }, function () {
+                        showToast( widget, 'Bewertung konnte nicht gespeichert werden.' );
                     } );
                 }, 400 );
             } );

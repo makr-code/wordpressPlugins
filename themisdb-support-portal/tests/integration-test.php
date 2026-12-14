@@ -72,6 +72,10 @@ foreach (array('wp_ajax_', 'wp_ajax_nopriv_') as $hook) {
     integration_check(has_action($hook . 'themisdb_contact') !== false, 'Contact workflow registered in support plugin: ' . $hook);
 }
 integration_check(has_action('themisdb_license_recovery_expire') !== false, 'Recovery cleanup is registered');
+$uninstall_source = file_get_contents( dirname( __DIR__ ) . '/uninstall.php' );
+foreach ( array( 'support_messages', 'support_tickets', 'customer_sessions', 'customer_accounts', 'incident_log', 'mail_log' ) as $owned_table ) {
+    integration_check( false !== strpos( $uninstall_source, 'themisdb_' . $owned_table ), 'Uninstall removes Support-owned table: ' . $owned_table );
+}
 $recovery_login = do_shortcode('[themisdb_support_login]');
 integration_check(strpos($recovery_login, esc_url(wp_lostpassword_url(home_url('/support/')))) !== false, 'Support uses the native WordPress password reset');
 integration_check(substr_count($recovery_login, 'class="themisdb-support-recovery-form"') === 1, 'Support renders exactly one recovery form');
