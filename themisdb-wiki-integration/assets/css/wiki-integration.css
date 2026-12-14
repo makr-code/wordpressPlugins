@@ -419,3 +419,55 @@
         border-color: #444c56;
     }
 }
+/* Wikipedia / wiki term previews */
+a.tv3-wikipedia-link {
+    text-decoration-line: underline;
+    text-decoration-style: dotted;
+    text-underline-offset: 0.15em;
+}
+
+.wiki-link-preview {
+    position: absolute;
+    z-index: 10000;
+    width: min(20rem, calc(100vw - 1rem));
+    padding: 0.85rem 1rem;
+    border: 1px solid rgba(15, 23, 42, 0.16);
+    border-radius: 0.65rem;
+    background: rgba(255, 255, 255, 0.98);
+    color: #1e293b;
+    box-shadow: 0 14px 38px rgba(15, 23, 42, 0.18);
+    line-height: 1.45;
+}
+
+.wiki-link-preview[hidden] {
+    display: none;
+}
+
+.wiki-link-preview-title {
+    margin-bottom: 0.35rem;
+    color: #0f172a;
+    font-weight: 700;
+}
+
+.wiki-link-preview-excerpt {
+    font-size: 0.9rem;
+}
+
+.wiki-link-preview-more {
+    display: inline-block;
+    margin-top: 0.55rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+@media (prefers-color-scheme: dark) {
+    .wiki-link-preview {
+        border-color: rgba(148, 163, 184, 0.28);
+        background: rgba(15, 23, 42, 0.98);
+        color: #e2e8f0;
+    }
+
+    .wiki-link-preview-title {
+        color: #f8fafc;
+    }
+}

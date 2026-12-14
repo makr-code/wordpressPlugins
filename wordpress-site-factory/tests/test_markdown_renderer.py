@@ -48,6 +48,30 @@ def test_mojibake_signature_detects_corrupted_source_text():
     assert not docs_import.has_mojibake_signature("Die Überwachung ist kritisch.")
 
 
+def test_blog_document_evaluation_assigns_frontpage_tags(tmp_path):
+    article = tmp_path / "2025-09-01-release" / "article.md"
+    article.parent.mkdir()
+    body = (
+        "# Release Sicherheit\n\n"
+        + "\n\n".join(f"## Abschnitt {index}\n\n" + ("Relevante Analyse. " * 220) for index in range(1, 7))
+        + "\n\n## Quellen\n\n[Referenz](https://example.test/source)\n"
+    )
+    article.write_text(body, encoding="utf-8")
+    for name in ("featured.png", "context-1.png", "example.mp4", "example.mp3"):
+        (article.parent / name).write_bytes(b"media")
+    (article.parent / "process.yaml").write_text(
+        "quality_score: 92\nimpact_score: 90\nreadability_score: 88\n",
+        encoding="utf-8",
+    )
+
+    evaluation = docs_import.evaluate_blog_document(article, body, article.parent.name, "Release Sicherheit")
+
+    assert evaluation["score"] >= 88
+    assert evaluation["tier"] == "hero"
+    assert {"hero", "recommended", "announcement"}.issubset(evaluation["tags"])
+    assert evaluation["metrics"]["media_files"] == 4
+
+
 def test_good_markdown_renders_structured_html():
     html = docs_import.markdown_to_html(
         load_fixture("good.md"),
@@ -61,6 +85,88 @@ def test_good_markdown_renders_structured_html():
     assert "<blockquote>" in html
     assert "<!--" not in html
     assert "http://localhost/wordpress/about-page" in html
+
+
+def test_bold_section_titles_bare_urls_and_references_are_semantic():
+    html = docs_import.markdown_to_html(
+        "**Warum dieses Thema wichtig ist.**\n\nText.\n\n## Quellen\n\n- https://example.test/source\n",
+        current_relative_path="pages/structured.md",
+        doc_lookup={},
+        base_url="http://localhost/wordpress",
+    )
+
+    assert "<h2>Warum dieses Thema wichtig ist.</h2>" in html
+    assert '<a href="https://example.test/source"' in html
+    assert '<details class="tv3-references-details open">' in html
+    assert 'class="ieee-references"' in html
+
+
+def test_context_images_are_distributed_across_sections():
+    html = "<h2>A</h2><p>One</p><h2>B</h2><p>Two</p><h2>C</h2><p>Three</p><h2>D</h2><p>Four</p>"
+    figures = [f'<figure>IMAGE {index}</figure>' for index in range(2)]
+
+    result = docs_import.distribute_context_images(html, figures)
+
+    assert result.index("IMAGE 0") > result.index("<h2>A</h2>")
+    assert result.index("IMAGE 1") > result.index("<h2>C</h2>")
+
+
+def test_wikipedia_links_are_limited_and_skip_code_references_and_links():
+    html = (
+        '<p>WordPress und Markdown und WordPress.</p>'
+        '<pre>Python WordPress</pre>'
+        '<p><a href="https://example.test">YAML</a></p>'
+        '<details><p>DSGVO</p></details>'
+    )
+
+    linked = docs_import.inject_wikipedia_links(html, max_links=8)
+
+    assert linked.count("class=\"tv3-wikipedia-link\"") == 2
+    assert linked.count("de.wikipedia.org/wiki/WordPress") == 1
+    assert linked.count("de.wikipedia.org/wiki/Markdown") == 1
+    assert 'data-wiki-language="de"' in linked
+    assert 'data-wiki-page="WordPress"' in linked
+    assert "<pre>Python WordPress</pre>" in linked
+    assert "https://example.test" in linked
+    assert 'href="https://de.wikipedia.org/wiki/Datenschutz-Grundverordnung"' not in linked
+
+
+def test_internal_links_preserve_query_and_fragment():
+    html = docs_import.markdown_to_html(
+        "[About](../about.md?view=full#team)\n",
+        current_relative_path="pages/good.md",
+        doc_lookup={"about.md": "about-page"},
+        base_url="http://localhost/wordpress",
+    )
+
+    assert 'href="http://localhost/wordpress/about-page?view=full#team"' in html
+    assert docs_import.resolve_markdown_link_target(
+        "https://example.test/spec?view=full#section",
+        doc_lookup={},
+        base_url="http://localhost/wordpress",
+    ) == "https://example.test/spec?view=full#section"
+
+
+def test_local_document_links_upload_the_target(tmp_path, monkeypatch):
+    document = tmp_path / "files" / "spec.pdf"
+    document.parent.mkdir()
+    document.write_bytes(b"%PDF-1.4 test")
+    monkeypatch.setattr(
+        docs_import,
+        "upload_media_asset",
+        lambda *args, **kwargs: "http://localhost/wordpress/wp-content/uploads/spec.pdf",
+    )
+
+    markdown = docs_import.rewrite_markdown_assets(
+        "[Specification](../files/spec.pdf#page=2)\n",
+        current_relative_path="pages/start.md",
+        base_url="http://localhost/wordpress",
+        user="test",
+        password="secret",
+        repo_root=tmp_path,
+    )
+
+    assert markdown == "[Specification](http://localhost/wordpress/wp-content/uploads/spec.pdf#page=2)\n"
 
 
 def test_mixed_markdown_removes_comments_and_keeps_table():

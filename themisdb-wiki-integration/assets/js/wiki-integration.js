@@ -409,11 +409,21 @@
         cache: {},
         timer: null,
         $preview: null,
+        $activeLink: null,
+
+        message: function(key, fallback) {
+            if (typeof themisdbWiki !== 'undefined' &&
+                themisdbWiki.messages &&
+                themisdbWiki.messages[key]) {
+                return themisdbWiki.messages[key];
+            }
+            return fallback;
+        },
 
         init: function() {
             var self = this;
 
-            $(document).on('mouseenter', 'a.wikilink', function() {
+            $(document).on('mouseenter focusin', 'a.wikilink, a.tv3-wikipedia-link', function() {
                 var $link = $(this);
                 clearTimeout(self.timer);
 
@@ -422,9 +432,22 @@
                 }, 350);
             });
 
-            $(document).on('mouseleave', 'a.wikilink', function() {
+            $(document).on('mouseleave focusout', 'a.wikilink, a.tv3-wikipedia-link', function() {
                 clearTimeout(self.timer);
                 self.hideDelayed();
+            });
+
+            $(document).on('click', 'a.tv3-wikipedia-link', function(e) {
+                if (window.matchMedia('(hover: none)').matches) {
+                    e.preventDefault();
+                    self.show($(this));
+                }
+            });
+
+            $(document).on('keydown', function(e) {
+                if (e.key === 'Escape') {
+                    self.hide();
+                }
             });
 
             $(document).on('mouseenter', '.wiki-link-preview', function() {
@@ -438,7 +461,7 @@
 
         ensurePreviewNode: function() {
             if (!this.$preview || !this.$preview.length) {
-                this.$preview = $('<div class="wiki-link-preview" role="tooltip" aria-live="polite"></div>').appendTo('body');
+                this.$preview = $('<div id="themisdb-wiki-link-preview" class="wiki-link-preview" role="tooltip" aria-live="polite" hidden></div>').appendTo('body');
             }
             return this.$preview;
         },
@@ -451,24 +474,38 @@
                 return;
             }
 
+            self.$activeLink = $link;
+            $link.attr('aria-describedby', 'themisdb-wiki-link-preview');
+
             var $preview = self.ensurePreviewNode();
             self.position($preview, $link);
-            $preview.html('<div class="wiki-link-preview-loading">Loading preview...</div>').show();
+            $preview.removeAttr('hidden');
+            var loading = $('<div>').text(self.message('loading', 'Vorschau wird geladen …')).html();
+            $preview.html('<div class="wiki-link-preview-loading">' + loading + '</div>').show();
 
-            if (self.cache[pageName]) {
-                self.render($preview, self.cache[pageName]);
+            var cacheKey = ($link.data('wiki-language') || '') + ':' + pageName;
+            if (self.cache[cacheKey]) {
+                self.render($preview, self.cache[cacheKey]);
                 return;
             }
 
-            self.fetch(pageName, function(payload) {
-                self.cache[pageName] = payload;
+            self.fetch($link, pageName, function(payload) {
+                if (!self.$activeLink || self.$activeLink[0] !== $link[0]) {
+                    return;
+                }
+                self.cache[cacheKey] = payload;
                 self.render($preview, payload);
                 self.position($preview, $link);
             });
         },
 
         hide: function() {
+            if (this.$activeLink) {
+                this.$activeLink.removeAttr('aria-describedby');
+            }
+            this.$activeLink = null;
             if (this.$preview) {
+                this.$preview.attr('hidden', 'hidden');
                 this.$preview.hide();
             }
         },
@@ -498,12 +535,26 @@
             $preview.css({ top: top, left: left });
         },
 
-        fetch: function(pageName, done) {
+        fetch: function($link, pageName, done) {
+            var self = this;
             var nonce = (typeof themisdbWiki !== 'undefined') ? themisdbWiki.search_nonce : '';
             var ajaxUrl = (typeof themisdbWiki !== 'undefined') ? themisdbWiki.ajaxurl : '';
+            var previewUrl = (typeof themisdbWiki !== 'undefined') ? themisdbWiki.preview_url : '';
+            var language = ($link.data('wiki-language') || '').toString().trim();
+
+            if (language && previewUrl) {
+                $.getJSON(previewUrl, { language: language, page: pageName })
+                    .done(function(payload) {
+                        done(payload);
+                    })
+                    .fail(function() {
+                        done({ title: pageName, excerpt: self.message('unavailable', 'Vorschau nicht verfügbar.'), url: $link.attr('href') || '' });
+                    });
+                return;
+            }
 
             if (!ajaxUrl) {
-                done({ title: pageName, excerpt: 'Preview unavailable.' });
+                done({ title: pageName, excerpt: self.message('unavailable', 'Vorschau nicht verfügbar.') });
                 return;
             }
 
@@ -512,7 +563,7 @@
                 query: pageName,
                 nonce: nonce
             }).done(function(response) {
-                var payload = { title: pageName, excerpt: 'No preview available.' };
+                var payload = { title: pageName, excerpt: self.message('no_preview', 'Keine Vorschau verfügbar.') };
 
                 if (response && response.success && response.data && response.data.results && response.data.results.length) {
                     var results = response.data.results;
@@ -529,23 +580,26 @@
 
                     payload = {
                         title: best.title || pageName,
-                        excerpt: best.excerpt || 'No preview excerpt found.'
+                        excerpt: best.excerpt || self.message('no_excerpt', 'Kein Vorschautext gefunden.')
                     };
                 }
 
                 done(payload);
             }).fail(function() {
-                done({ title: pageName, excerpt: 'Preview unavailable.' });
+                done({ title: pageName, excerpt: self.message('unavailable', 'Vorschau nicht verfügbar.') });
             });
         },
 
         render: function($preview, payload) {
             var title = $('<div>').text(payload.title || '').html();
-            var excerpt = payload.excerpt || '';
+            var excerpt = $('<div>').text(payload.excerpt || '').html();
+            var url = payload.url ? $('<div>').text(payload.url).html() : '';
+            var openWiki = $('<div>').text(this.message('open_wiki', 'Wikipedia öffnen')).html();
 
             $preview.html(
                 '<div class="wiki-link-preview-title">' + title + '</div>' +
-                '<div class="wiki-link-preview-excerpt">' + excerpt + '</div>'
+                '<div class="wiki-link-preview-excerpt">' + excerpt + '</div>' +
+                (url ? '<a class="wiki-link-preview-more" href="' + url + '" target="_blank" rel="noopener">' + openWiki + '</a>' : '')
             );
         }
     };
