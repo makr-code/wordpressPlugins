@@ -4,7 +4,7 @@
  * Plugin URI: https://github.com/makr-code/wordpressPlugins
  * Update URI: https://github.com/makr-code/wordpressPlugins
  * Description: Plugin for ThemisDB.
- * Version: 1.1.0
+ * Version: 1.1.1
  * Author: makr-code
  * Author URI: https://github.com/makr-code/wordpressPlugins
  * License: MIT
@@ -19,7 +19,7 @@
 ║ ThemisDB - Hybrid Database System                                   ║
 ╠═════════════════════════════════════════════════════════════════════╣
   File:            themisdb-wiki-integration.php                      ║
-    Version:         1.0.2                                              ║
+    Version:         1.1.1                                              ║
   Last Modified:   2026-03-09 04:08:23                                ║
   Author:          makr-code                                            ║
 ╠═════════════════════════════════════════════════════════════════════╣
@@ -47,7 +47,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Plugin constants
-define('THEMISDB_WIKI_VERSION', '1.1.0');
+define('THEMISDB_WIKI_VERSION', '1.1.1');
 define('THEMISDB_WIKI_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('THEMISDB_WIKI_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('THEMISDB_WIKI_PLUGIN_FILE', __FILE__);
@@ -242,6 +242,13 @@ class ThemisDB_Wiki_Integration {
                 'nonce'        => wp_create_nonce('themisdb_wiki_nonce'),
                 'search_nonce' => wp_create_nonce('themisdb_wiki_search_nonce'),
                 'preview_url'  => rest_url('themisdb/v1/wikipedia-preview'),
+                'messages'     => array(
+                    'loading'      => __('Vorschau wird geladen …', 'themisdb-wiki-integration'),
+                    'unavailable'  => __('Vorschau nicht verfügbar.', 'themisdb-wiki-integration'),
+                    'no_preview'   => __('Keine Vorschau verfügbar.', 'themisdb-wiki-integration'),
+                    'no_excerpt'   => __('Kein Vorschautext gefunden.', 'themisdb-wiki-integration'),
+                    'open_wiki'    => __('Wikipedia öffnen', 'themisdb-wiki-integration'),
+                ),
             ));
         }
     }
@@ -255,19 +262,32 @@ class ThemisDB_Wiki_Integration {
                 'language' => array(
                     'required' => true,
                     'sanitize_callback' => 'sanitize_key',
+                    'validate_callback' => array($this, 'validate_wikipedia_language'),
                 ),
                 'page' => array(
                     'required' => true,
                     'sanitize_callback' => 'sanitize_text_field',
+                    'validate_callback' => array($this, 'validate_wikipedia_page'),
                 ),
             ),
         ));
     }
 
+    public function validate_wikipedia_language($language) {
+        return in_array(sanitize_key((string) $language), array('de', 'en'), true);
+    }
+
+    public function validate_wikipedia_page($page) {
+        $page = (string) $page;
+        $length = function_exists('mb_strlen') ? mb_strlen($page, 'UTF-8') : strlen($page);
+
+        return '' !== trim($page) && $length <= 200 && 0 === preg_match('/[\x00-\x1F\x7F]/u', $page);
+    }
+
     public function wikipedia_preview(WP_REST_Request $request) {
         $language = sanitize_key((string) $request->get_param('language'));
         $page = sanitize_text_field((string) $request->get_param('page'));
-        if (!in_array($language, array('de', 'en'), true) || '' === $page) {
+        if (!$this->validate_wikipedia_language($language) || !$this->validate_wikipedia_page($page)) {
             return new WP_Error('themisdb_wikipedia_invalid', 'Invalid Wikipedia reference.', array('status' => 400));
         }
 

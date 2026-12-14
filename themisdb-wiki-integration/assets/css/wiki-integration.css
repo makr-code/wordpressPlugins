@@ -439,6 +439,10 @@ a.tv3-wikipedia-link {
     line-height: 1.45;
 }
 
+.wiki-link-preview[hidden] {
+    display: none;
+}
+
 .wiki-link-preview-title {
     margin-bottom: 0.35rem;
     color: #0f172a;
