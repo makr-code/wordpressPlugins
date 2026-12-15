@@ -1465,7 +1465,9 @@ function themisdb_v3_get_post_author_items( int $post_id, int $avatar_size = 40,
     }
 
     if ( ! empty( $items ) ) {
-        return themisdb_v3_sort_author_items_prioritize_humans( $items );
+        return themisdb_v3_sort_author_items_prioritize_humans(
+            themisdb_v3_dedupe_author_items( $items )
+        );
     }
 
     $author_id = (int) get_post_field( 'post_author', $post_id );
@@ -1506,6 +1508,48 @@ function themisdb_v3_get_post_author_items( int $post_id, int $avatar_size = 40,
             'bio'    => trim( (string) get_the_author_meta( 'description', $author_id ) ),
         ),
     );
+}
+
+/**
+ * Merge equivalent Co-Authors Plus and metadata-fallback author records.
+ *
+ * @param array<int,array<string,mixed>> $items Normalized author records.
+ * @return array<int,array<string,mixed>>
+ */
+function themisdb_v3_dedupe_author_items( array $items ): array {
+    $unique = array();
+    foreach ( $items as $item ) {
+        $item_id   = absint( (int) ( $item['id'] ?? 0 ) );
+        $item_slug = sanitize_title( (string) ( $item['slug'] ?? '' ) );
+        $item_name = sanitize_title( (string) ( $item['name'] ?? '' ) );
+        $matched   = false;
+
+        foreach ( $unique as $index => $existing ) {
+            $existing_id   = absint( (int) ( $existing['id'] ?? 0 ) );
+            $existing_slug = sanitize_title( (string) ( $existing['slug'] ?? '' ) );
+            $existing_name = sanitize_title( (string) ( $existing['name'] ?? '' ) );
+            $same = ( $item_id > 0 && $item_id === $existing_id )
+                || ( '' !== $item_slug && $item_slug === $existing_slug )
+                || ( '' !== $item_name && $item_name === $existing_name );
+            if ( ! $same ) {
+                continue;
+            }
+
+            foreach ( array( 'id', 'name', 'slug', 'url', 'avatar', 'bio' ) as $key ) {
+                if ( empty( $unique[ $index ][ $key ] ) && ! empty( $item[ $key ] ) ) {
+                    $unique[ $index ][ $key ] = $item[ $key ];
+                }
+            }
+            $matched = true;
+            break;
+        }
+
+        if ( ! $matched ) {
+            $unique[] = $item;
+        }
+    }
+
+    return array_values( $unique );
 }
 
 /**
@@ -1580,6 +1624,9 @@ function themisdb_v3_render_author_avatar_html( array $author, int $size = 40, s
     }
 
     if ( '' !== $avatar ) {
+        if ( preg_match( '/<img\b[^>]*>/i', $avatar, $match ) ) {
+            $avatar = $match[0];
+        }
         // Real avatar (img tag) or AI-brand SVG already built by get_post_author_items().
         return '<span class="' . esc_attr( $base_class ) . '">' . $avatar . '</span>';
     }
