@@ -96,9 +96,6 @@
         badge.className = 'aqm-delta'
             + ( value > 0 ? ' aqm-delta-positive' : value < 0 ? ' aqm-delta-negative' : ' aqm-delta-neutral' )
             + ( preview ? ' aqm-delta-preview' : '' );
-        var slider = row.querySelector( '.aqm-slider' );
-        var position = slider ? Math.max( 8, Math.min( 92, Number( slider.value ) || 0 ) ) : 50;
-        badge.style.left = position + '%';
         badge.hidden = false;
         badge.setAttribute( 'aria-label', ( preview ? 'Vorschau der Änderung: ' : 'Änderung: ' ) + ( value > 0 ? '+' : '' ) + value );
     }

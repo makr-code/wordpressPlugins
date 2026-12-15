@@ -85,12 +85,14 @@ class AQM_Shortcode {
                 '<div class="aqm-row" data-criterion="%1$s">
   <span class="aqm-label">%2$s<span class="aqm-ai-hint"> · %3$d</span></span>
   <span class="aqm-bars">
-    <span class="aqm-delta" aria-live="polite" hidden>Δ 0</span>
     <span class="aqm-bar-wrap"><span class="aqm-bar" style="width:%3$d%%"></span></span>
     <input type="range" class="aqm-slider" min="0" max="100"
            value="%3$d" data-ai="%4$d" data-key="%1$s">
   </span>
-  <span class="aqm-val">%3$d</span>
+  <span class="aqm-value-group">
+    <span class="aqm-val">%3$d</span>
+    <span class="aqm-delta" aria-live="polite" hidden>Δ 0</span>
+  </span>
 </div>',
                 esc_attr( $key ),
                 $label,
