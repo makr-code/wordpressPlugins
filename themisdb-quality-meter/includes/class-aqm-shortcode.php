@@ -89,7 +89,10 @@ class AQM_Shortcode {
     <input type="range" class="aqm-slider" min="0" max="100"
            value="%3$d" data-ai="%4$d" data-key="%1$s">
   </span>
-  <span class="aqm-val">%3$d</span>
+  <span class="aqm-value-group">
+    <span class="aqm-val">%3$d</span>
+    <span class="aqm-delta" aria-live="polite" hidden>Δ 0</span>
+  </span>
 </div>',
                 esc_attr( $key ),
                 $label,

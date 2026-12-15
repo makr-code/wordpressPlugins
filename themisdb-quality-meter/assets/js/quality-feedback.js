@@ -86,6 +86,51 @@
         }
     }
 
+    function updateDelta( row, delta, preview ) {
+        var badge = row.querySelector( '.aqm-delta' );
+        if ( ! badge ) {
+            return;
+        }
+        var value = Number( delta ) || 0;
+        badge.textContent = ( preview ? 'Vorschau ' : 'Δ ' ) + ( value > 0 ? '+' : '' ) + value;
+        badge.className = 'aqm-delta'
+            + ( value > 0 ? ' aqm-delta-positive' : value < 0 ? ' aqm-delta-negative' : ' aqm-delta-neutral' )
+            + ( preview ? ' aqm-delta-preview' : '' );
+        badge.hidden = false;
+        badge.setAttribute( 'aria-label', ( preview ? 'Vorschau der Änderung: ' : 'Änderung: ' ) + ( value > 0 ? '+' : '' ) + value );
+    }
+
+    function applyServerScores( widget, payload ) {
+        var scores = payload && payload.scores;
+        var deltas = payload && payload.deltas;
+        if ( ! scores ) {
+            return;
+        }
+        Object.keys( scores ).forEach( function ( key ) {
+            var row = widget.querySelector( '.aqm-row[data-criterion="' + key + '"]' );
+            if ( ! row ) {
+                return;
+            }
+            var score = scores[ key ];
+            var slider = row.querySelector( '.aqm-slider' );
+            var combined = Number( score.combined );
+            var bar = row.querySelector( '.aqm-bar' );
+            var value = row.querySelector( '.aqm-val' );
+            if ( bar ) {
+                bar.style.width = combined + '%';
+                bar.style.background = hslColor( combined );
+            }
+            if ( value ) {
+                value.textContent = combined;
+            }
+            row.dataset.aqmBaseline = String( combined );
+            if ( slider && payload.feedback && Object.prototype.hasOwnProperty.call( payload.feedback, key ) ) {
+                slider.value = Number( payload.feedback[ key ] );
+            }
+            updateDelta( row, Number( deltas && deltas[ key ] ) || 0, false );
+        } );
+    }
+
     // ── REST-Persistenz ───────────────────────────────────────────────────────
 
     function saveFeedback( config, payload, onSuccess, onError ) {
@@ -129,6 +174,7 @@
             var row = slider.closest( '.aqm-row, .aqm-row' );
             if ( row ) {
                 updateBar( row, aiVal, aiVal, false );
+                updateDelta( row, 0, false );
             }
         } );
 
@@ -142,7 +188,8 @@
             }
         } );
 
-        saveFeedback( config, payload, function () {
+        saveFeedback( config, payload, function ( data ) {
+            applyServerScores( widget, data );
             // Legacy-Theme: Feedback-Hinweis zurücksetzen
             var note = widget.querySelector( '.aqm-feedback-note' );
             if ( note ) {
@@ -179,7 +226,16 @@
                 var userVal = parseInt( slider.value, 10 );
                 var row     = slider.closest( '.aqm-row, .aqm-row' );
                 if ( row ) {
+                    var baseline = parseInt(
+                        row.dataset.aqmBaseline || row.querySelector( '.aqm-val' ).textContent,
+                        10
+                    );
+                    if ( ! row.dataset.aqmBaseline ) {
+                        row.dataset.aqmBaseline = String( baseline );
+                    }
                     updateBar( row, aiVal, userVal, true );
+                    var preview = Math.round( aiVal * 0.6 + userVal * 0.4 );
+                    updateDelta( row, preview - baseline, true );
                 }
             } );
 
@@ -196,7 +252,8 @@
                         }
                     } );
 
-                    saveFeedback( config, payload, function () {
+                    saveFeedback( config, payload, function ( data ) {
+                        applyServerScores( widget, data );
                         // Legacy-Theme: Feedback-Hinweis aktualisieren
                         var note = widget.querySelector( '.aqm-feedback-note' );
                         if ( note ) {
