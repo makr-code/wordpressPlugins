@@ -48,6 +48,13 @@
     container-type: inline-size;
 }
 
+.aqm-widget br,
+.aqm-widget > p:empty,
+.aqm-row > p:empty {
+    display: none;
+    margin: 0;
+}
+
 /* ── Titel ────────────────────────────────────────────────────────────────── */
 .aqm-title,
 .aqm-title {

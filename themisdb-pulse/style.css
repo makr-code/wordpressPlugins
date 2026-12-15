@@ -4,7 +4,7 @@ Theme URI: https://github.com/makr-code/wordpressPlugins
 Author: ThemisDB Team
 Author URI: https://github.com/makr-code
 Description: Moderne v3-Basis für redaktionelle Inhalte, lokale Qualitätssicherung und neue UI-Iterationen.
-Version: 3.5.1
+Version: 3.5.2
 Requires at least: 7.1
 Tested up to: 7.1
 Requires PHP: 7.4
@@ -3808,8 +3808,12 @@ body.tv3-motion-reduced * {
     margin-bottom: var(--wp--preset--spacing--6);
 }
 
-.tv3-article-footer-grid-shell {
+.tv3-content-main > .tv3-article-footer-grid-shell {
     margin-top: var(--wp--preset--spacing--8);
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
 }
 
 .tv3-single-tags {
@@ -6387,24 +6391,55 @@ body.tv3-lightbox-open {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     clear: both;
-    gap: 1.5rem;
+    gap: 0;
     margin-top: var(--wp--preset--spacing--8);
-    padding-top: var(--wp--preset--spacing--6);
+    padding: var(--wp--preset--spacing--6) 0 0;
+    background: transparent;
+    border: 0;
     border-top: 1px solid var(--tv3-border-soft);
+    border-radius: 0;
+    box-shadow: none;
 }
 
 @media (max-width: 768px) {
     .tv3-article-footer-grid {
         grid-template-columns: 1fr;
     }
+
+    .tv3-footer-col {
+        padding: 1.25rem 0;
+    }
+
+    .tv3-footer-col + .tv3-footer-col {
+        border-left: 0;
+        border-top: 1px solid var(--tv3-border-soft);
+    }
+
+    .tv3-footer-col:first-child,
+    .tv3-footer-col:last-child {
+        padding-right: 0;
+        padding-left: 0;
+    }
 }
 
 .tv3-footer-col {
-    background: #f8fafc;
-    border: 1px solid #e4eaf2;
-    border-radius: 10px;
-    padding: 1.25rem;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    padding: 0 1.25rem;
     min-width: 0;
+}
+
+.tv3-footer-col + .tv3-footer-col {
+    border-left: 1px solid var(--tv3-border-soft);
+}
+
+.tv3-footer-col:first-child {
+    padding-left: 0;
+}
+
+.tv3-footer-col:last-child {
+    padding-right: 0;
 }
 
 .tv3-footer-col-title {
@@ -6416,6 +6451,10 @@ body.tv3-lightbox-open {
     margin: 0 0 0.9rem !important;
     padding-bottom: 0.5rem;
     border-bottom: 1px solid #e4eaf2;
+}
+
+.tv3-footer-quality .aqm-title {
+    display: none;
 }
 
 /* ── Author Cards ── */
