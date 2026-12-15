@@ -2354,6 +2354,7 @@ def inject_wikipedia_links(markup: str, max_links: int = 12) -> str:
     blocked_parents = {"a", "code", "pre", "script", "style", "summary"}
     linked_terms: set[str] = set()
     linked_count = 0
+    changed = False
 
     for node in list(soup.find_all(string=True)):
         if linked_count >= max_links or not isinstance(node, NavigableString):
@@ -2397,8 +2398,9 @@ def inject_wikipedia_links(markup: str, max_links: int = 12) -> str:
             cursor = token_at + len(token)
         fragment.append(updated[cursor:])
         node.replace_with(fragment)
+        changed = True
 
-    return str(soup)
+    return str(soup) if changed else markup
 
 
 def render_target_blocks_to_html(blocks: Iterable[Dict[str, Any]], current_relative_path: str = "", doc_lookup: Optional[Dict[str, str]] = None, base_url: str = "") -> str:
