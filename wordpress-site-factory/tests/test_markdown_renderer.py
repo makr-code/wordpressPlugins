@@ -131,6 +131,12 @@ def test_wikipedia_links_are_limited_and_skip_code_references_and_links():
     assert 'href="https://de.wikipedia.org/wiki/Datenschutz-Grundverordnung"' not in linked
 
 
+def test_wikipedia_injection_returns_original_when_no_terms_match():
+    html = '<section><img src="https://example.test/image.jpg"></section><p>Neutraler Text.</p>'
+
+    assert docs_import.inject_wikipedia_links(html) == html
+
+
 def test_wikipedia_only_update_preserves_existing_media(monkeypatch, tmp_path):
     source = tmp_path / "sources" / "article"
     source.mkdir(parents=True)
