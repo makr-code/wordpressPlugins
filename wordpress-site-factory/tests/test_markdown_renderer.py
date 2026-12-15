@@ -131,6 +131,44 @@ def test_wikipedia_links_are_limited_and_skip_code_references_and_links():
     assert 'href="https://de.wikipedia.org/wiki/Datenschutz-Grundverordnung"' not in linked
 
 
+def test_wikipedia_only_update_preserves_existing_media(monkeypatch, tmp_path):
+    source = tmp_path / "sources" / "article"
+    source.mkdir(parents=True)
+    article = source / "article.md"
+    article.write_text("# WordPress article\n", encoding="utf-8")
+    (source / "meta.json").write_text(
+        '{"slug":"wordpress-article","status":"publish","title":"WordPress article"}',
+        encoding="utf-8",
+    )
+    original = '<section><img src="https://example.test/featured.jpg"></section><p>WordPress</p>'
+    monkeypatch.setattr(
+        docs_import,
+        "existing_wp_doc",
+        lambda *args, **kwargs: {"id": 42, "slug": "wordpress-article", "content": {"raw": original}},
+    )
+    updates = []
+    monkeypatch.setattr(
+        docs_import,
+        "rest_request",
+        lambda base, user, password, path, method="GET", payload=None: updates.append(payload) or payload,
+    )
+
+    result = docs_import.run_wikipedia_only_update(
+        blog_sources_root=source.parent,
+        dry_run=False,
+        base_url="http://localhost/wordpress",
+        user="test",
+        password="secret",
+        window_size=1,
+    )
+
+    assert result["results"][0]["action"] == "updated"
+    assert result["results"][0]["links_added"] == 1
+    assert "featured.jpg" in updates[0]["content"]
+    assert "<p>WordPress</p>" not in updates[0]["content"]
+    assert updates[0].keys() == {"content"}
+
+
 def test_internal_links_preserve_query_and_fragment():
     html = docs_import.markdown_to_html(
         "[About](../about.md?view=full#team)\n",

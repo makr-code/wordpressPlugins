@@ -3564,6 +3564,107 @@ def run_import(
     }
 
 
+def run_wikipedia_only_update(
+    manifest_path: Path = DOCS_CACHE_PATH,
+    dry_run: bool = False,
+    base_url: str = DEFAULT_BASE_URL,
+    user: str = DEFAULT_USER,
+    password: str = DEFAULT_PASSWORD,
+    limit: Optional[int] = None,
+    include_low_quality: bool = False,
+    blog_sources_root: Optional[Path] = None,
+    offset: int = 0,
+    window_size: Optional[int] = None,
+    max_links: int = 12,
+) -> Dict[str, Any]:
+    if blog_sources_root is not None:
+        documents = build_blog_documents_from_sources(blog_sources_root)
+        source_label = str(blog_sources_root)
+    else:
+        documents = list(load_json(manifest_path).get("documents", []))
+        source_label = str(manifest_path)
+
+    filtered_docs = []
+    skipped = []
+    for doc in documents:
+        suitability = doc.get("suitability") if isinstance(doc.get("suitability"), dict) else {}
+        readiness = suitability.get("readiness") if isinstance(suitability, dict) else None
+        if not include_low_quality and readiness and readiness != "ready":
+            skipped.append({"title": doc.get("title"), "slug": doc.get("slug"), "suitability": suitability})
+            continue
+        filtered_docs.append(doc)
+
+    start_index = max(int(offset or 0), 0)
+    selection_size = window_size if window_size is not None else limit
+    if selection_size is not None:
+        selection_size = max(int(selection_size), 0)
+    docs = (
+        filtered_docs[start_index:]
+        if selection_size is None
+        else filtered_docs[start_index : start_index + selection_size]
+    )
+    results = []
+    failed = []
+    for doc in docs:
+        try:
+            post = existing_wp_doc(
+                base_url,
+                user,
+                password,
+                str(doc.get("source_path") or ""),
+                str(doc.get("slug") or ""),
+                str(doc.get("title") or ""),
+            )
+            if not isinstance(post, dict):
+                results.append({
+                    "action": "missing",
+                    "title": doc.get("title"),
+                    "slug": doc.get("slug"),
+                    "links_added": 0,
+                })
+                continue
+            content = post.get("content") if isinstance(post.get("content"), dict) else {}
+            raw_content = str(content.get("raw") or content.get("rendered") or "")
+            enriched = inject_wikipedia_links(raw_content, max_links=max(0, int(max_links)))
+            links_added = max(0, enriched.count("tv3-wikipedia-link") - raw_content.count("tv3-wikipedia-link"))
+            if enriched == raw_content:
+                action = "unchanged"
+            elif dry_run:
+                action = "would-update"
+            else:
+                rest_request(
+                    base_url,
+                    user,
+                    password,
+                    f"wp-json/wp/v2/posts/{int(post['id'])}",
+                    method="POST",
+                    payload={"content": enriched},
+                )
+                action = "updated"
+            results.append({
+                "action": action,
+                "title": doc.get("title"),
+                "slug": doc.get("slug"),
+                "post_id": int(post["id"]),
+                "links_added": links_added,
+                "total_links": enriched.count("tv3-wikipedia-link"),
+            })
+        except Exception as exc:
+            failed.append({"title": doc.get("title"), "slug": doc.get("slug"), "error": str(exc)})
+
+    return {
+        "source": source_label,
+        "count": len(docs),
+        "dry_run": dry_run,
+        "offset": start_index,
+        "window_size": selection_size,
+        "total_filtered": len(filtered_docs),
+        "skipped": make_json_safe(skipped),
+        "results": make_json_safe(results),
+        "failed": make_json_safe(failed),
+    }
+
+
 
 def write_utf8(text: str) -> None:
     try:
@@ -3596,6 +3697,8 @@ def main() -> None:
     parser.add_argument("--module", action="append", default=[], help="Restrict the import to a specific source module (repeatable, e.g. --module website --module api)")
     parser.add_argument("--source-class", action="append", default=[], help="Restrict the import to a source class such as public, developer, feature-teaser, internal (repeatable)")
     parser.add_argument("--update-only", action="store_true", help="Only update existing posts; skip creates when no post matches source slug/path/title")
+    parser.add_argument("--wikipedia-only", action="store_true", help="Only enrich existing post HTML with Wikipedia term links; do not re-upload media or replace other metadata")
+    parser.add_argument("--wikipedia-max-links", type=int, default=12, help="Maximum Wikipedia links to add per post in --wikipedia-only mode")
     parser.add_argument("--json", action="store_true", help="Print JSON result")
     args = parser.parse_args()
 
@@ -3603,21 +3706,36 @@ def main() -> None:
     resolved_credentials = resolve_runtime_credentials(args.base_url, args.user, args.password)
     RUNTIME_REST_ROUTE_STYLE = str(resolved_credentials.get("rest_route_style") or RUNTIME_REST_ROUTE_STYLE).strip().lower() or RUNTIME_REST_ROUTE_STYLE
 
-    result = run_import(
-        Path(args.manifest),
-        dry_run=args.dry_run,
-        base_url=args.base_url,
-        user=resolved_credentials["user"],
-        password=resolved_credentials["password"],
-        limit=args.limit if args.window_size is None else None,
-        include_low_quality=args.include_low_quality,
-        blog_sources_root=blog_root,
-        update_only=args.update_only,
-        offset=args.offset,
-        window_size=args.window_size,
-        modules=args.module,
-        source_classes=args.source_class,
-    )
+    if args.wikipedia_only:
+        result = run_wikipedia_only_update(
+            Path(args.manifest),
+            dry_run=args.dry_run,
+            base_url=args.base_url,
+            user=resolved_credentials["user"],
+            password=resolved_credentials["password"],
+            limit=args.limit if args.window_size is None else None,
+            include_low_quality=args.include_low_quality,
+            blog_sources_root=blog_root,
+            offset=args.offset,
+            window_size=args.window_size,
+            max_links=args.wikipedia_max_links,
+        )
+    else:
+        result = run_import(
+            Path(args.manifest),
+            dry_run=args.dry_run,
+            base_url=args.base_url,
+            user=resolved_credentials["user"],
+            password=resolved_credentials["password"],
+            limit=args.limit if args.window_size is None else None,
+            include_low_quality=args.include_low_quality,
+            blog_sources_root=blog_root,
+            update_only=args.update_only,
+            offset=args.offset,
+            window_size=args.window_size,
+            modules=args.module,
+            source_classes=args.source_class,
+        )
     if args.json:
         payload = {
             "source": result["source"],
