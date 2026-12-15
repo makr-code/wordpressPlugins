@@ -6,7 +6,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class TDSS_State {
 	const SCHEMA_VERSION = 1;
-	const POLICY_VERSION = 3;
+	const POLICY_VERSION = 5;
 
 	public static function activate() {
 		global $wpdb;
@@ -113,6 +113,11 @@ class TDSS_State {
 				'themisdb_relation_graph',
 				'themisdb_custom_taxonomies',
 				'themisdb_document_metadata',
+				'tv3_quality_score',
+				'tv3_impact_score',
+				'tv3_readability_score',
+				'tv3_fidelity_score',
+				'tv3_quality_summary',
 				'cap-user_login',
 				'cap-user_email',
 				'cap-display_name',
@@ -236,6 +241,11 @@ class TDSS_State {
 				'themisdb_relation_graph',
 				'themisdb_custom_taxonomies',
 				'themisdb_document_metadata',
+				'tv3_quality_score',
+				'tv3_impact_score',
+				'tv3_readability_score',
+				'tv3_fidelity_score',
+				'tv3_quality_summary',
 				'cap-user_login',
 				'cap-user_email',
 				'cap-display_name',
@@ -276,7 +286,10 @@ class TDSS_State {
 
 	public static function storage_dir() {
 		if ( defined( 'THEMISDB_SITE_SYNC_STORAGE_DIR' ) ) {
-			$dir = wp_normalize_path( (string) THEMISDB_SITE_SYNC_STORAGE_DIR );
+			$dir = (string) THEMISDB_SITE_SYNC_STORAGE_DIR;
+			if ( ! path_is_absolute( $dir ) ) {
+				$dir = wp_normalize_path( $dir );
+			}
 		} else {
 			$upload = wp_upload_dir();
 			$dir = trailingslashit( $upload['basedir'] ) . 'themisdb-site-sync';

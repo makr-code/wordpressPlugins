@@ -98,7 +98,9 @@ $policy_migration->setAccessible( true );
 $policy_migration->invoke( null );
 tdss_check(
 	TDSS_State::option_allowed( 'show_on_front' )
-		&& TDSS_State::meta_allowed( 'themisdb_document_metadata' ),
+		&& TDSS_State::meta_allowed( 'themisdb_document_metadata' )
+		&& TDSS_State::meta_allowed( 'tv3_quality_score' )
+		&& TDSS_State::meta_allowed( 'tv3_fidelity_score' ),
 	'Existing installations receive new Factory compatibility policy entries'
 );
 update_option( 'tdss_mode', 'receiver', false );
@@ -264,7 +266,12 @@ foreach ( $nav_build['operations'] as $nav_operation ) {
 }
 tdss_check(
 	is_array( $nav_option_operation )
-		&& 0 === strpos( (string) ( $nav_option_operation['value']['primary'] ?? '' ), 'tdss_term:' ),
+		&& 0 === strpos( (string) ( $nav_option_operation['value']['primary'] ?? '' ), 'tdss_term:' )
+		&& in_array(
+			substr( (string) $nav_option_operation['value']['primary'], strlen( 'tdss_term:' ) ),
+			array_column( $nav_build['operations'], 'entity_uuid' ),
+			true
+		),
 	'Menu locations are exported from the active theme modification as term references'
 );
 if ( null === $old_nav_menu_locations ) {

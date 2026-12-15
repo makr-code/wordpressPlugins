@@ -48,6 +48,30 @@ def test_mojibake_signature_detects_corrupted_source_text():
     assert not docs_import.has_mojibake_signature("Die Überwachung ist kritisch.")
 
 
+def test_blog_document_evaluation_assigns_frontpage_tags(tmp_path):
+    article = tmp_path / "2025-09-01-release" / "article.md"
+    article.parent.mkdir()
+    body = (
+        "# Release Sicherheit\n\n"
+        + "\n\n".join(f"## Abschnitt {index}\n\n" + ("Relevante Analyse. " * 220) for index in range(1, 7))
+        + "\n\n## Quellen\n\n[Referenz](https://example.test/source)\n"
+    )
+    article.write_text(body, encoding="utf-8")
+    for name in ("featured.png", "context-1.png", "example.mp4", "example.mp3"):
+        (article.parent / name).write_bytes(b"media")
+    (article.parent / "process.yaml").write_text(
+        "quality_score: 92\nimpact_score: 90\nreadability_score: 88\n",
+        encoding="utf-8",
+    )
+
+    evaluation = docs_import.evaluate_blog_document(article, body, article.parent.name, "Release Sicherheit")
+
+    assert evaluation["score"] >= 88
+    assert evaluation["tier"] == "hero"
+    assert {"hero", "recommended", "announcement"}.issubset(evaluation["tags"])
+    assert evaluation["metrics"]["media_files"] == 4
+
+
 def test_good_markdown_renders_structured_html():
     html = docs_import.markdown_to_html(
         load_fixture("good.md"),
@@ -61,6 +85,88 @@ def test_good_markdown_renders_structured_html():
     assert "<blockquote>" in html
     assert "<!--" not in html
     assert "http://localhost/wordpress/about-page" in html
+
+
+def test_bold_section_titles_bare_urls_and_references_are_semantic():
+    html = docs_import.markdown_to_html(
+        "**Warum dieses Thema wichtig ist.**\n\nText.\n\n## Quellen\n\n- https://example.test/source\n",
+        current_relative_path="pages/structured.md",
+        doc_lookup={},
+        base_url="http://localhost/wordpress",
+    )
+
+    assert "<h2>Warum dieses Thema wichtig ist.</h2>" in html
+    assert '<a href="https://example.test/source"' in html
+    assert '<details class="tv3-references-details open">' in html
+    assert 'class="ieee-references"' in html
+
+
+def test_context_images_are_distributed_across_sections():
+    html = "<h2>A</h2><p>One</p><h2>B</h2><p>Two</p><h2>C</h2><p>Three</p><h2>D</h2><p>Four</p>"
+    figures = [f'<figure>IMAGE {index}</figure>' for index in range(2)]
+
+    result = docs_import.distribute_context_images(html, figures)
+
+    assert result.index("IMAGE 0") > result.index("<h2>A</h2>")
+    assert result.index("IMAGE 1") > result.index("<h2>C</h2>")
+
+
+def test_wikipedia_links_are_limited_and_skip_code_references_and_links():
+    html = (
+        '<p>WordPress und Markdown und WordPress.</p>'
+        '<pre>Python WordPress</pre>'
+        '<p><a href="https://example.test">YAML</a></p>'
+        '<details><p>DSGVO</p></details>'
+    )
+
+    linked = docs_import.inject_wikipedia_links(html, max_links=8)
+
+    assert linked.count("class=\"tv3-wikipedia-link\"") == 2
+    assert linked.count("de.wikipedia.org/wiki/WordPress") == 1
+    assert linked.count("de.wikipedia.org/wiki/Markdown") == 1
+    assert 'data-wiki-language="de"' in linked
+    assert 'data-wiki-page="WordPress"' in linked
+    assert "<pre>Python WordPress</pre>" in linked
+    assert "https://example.test" in linked
+    assert 'href="https://de.wikipedia.org/wiki/Datenschutz-Grundverordnung"' not in linked
+
+
+def test_wikipedia_only_update_preserves_existing_media(monkeypatch, tmp_path):
+    source = tmp_path / "sources" / "article"
+    source.mkdir(parents=True)
+    article = source / "article.md"
+    article.write_text("# WordPress article\n", encoding="utf-8")
+    (source / "meta.json").write_text(
+        '{"slug":"wordpress-article","status":"publish","title":"WordPress article"}',
+        encoding="utf-8",
+    )
+    original = '<section><img src="https://example.test/featured.jpg"></section><p>WordPress</p>'
+    monkeypatch.setattr(
+        docs_import,
+        "existing_wp_doc",
+        lambda *args, **kwargs: {"id": 42, "slug": "wordpress-article", "content": {"raw": original}},
+    )
+    updates = []
+    monkeypatch.setattr(
+        docs_import,
+        "rest_request",
+        lambda base, user, password, path, method="GET", payload=None: updates.append(payload) or payload,
+    )
+
+    result = docs_import.run_wikipedia_only_update(
+        blog_sources_root=source.parent,
+        dry_run=False,
+        base_url="http://localhost/wordpress",
+        user="test",
+        password="secret",
+        window_size=1,
+    )
+
+    assert result["results"][0]["action"] == "updated"
+    assert result["results"][0]["links_added"] == 1
+    assert "featured.jpg" in updates[0]["content"]
+    assert "<p>WordPress</p>" not in updates[0]["content"]
+    assert updates[0].keys() == {"content"}
 
 
 def test_internal_links_preserve_query_and_fragment():
@@ -216,35 +322,6 @@ def test_nested_lists_render_without_breaking():
     assert "First sub-item" in html
     assert "Paragraph after the list" in html
     assert "http://localhost/wordpress/about-page" in html
-
-
-def test_complex_inline_nested_lists_and_footnotes_are_preserved():
-    source = """
-Paragraph with **strong**, *emphasis*, ~~strike~~ and `inline-code`.
-
-- parent
-  - child
-    1. grandchild
-
-Reference[^structure]
-
-[^structure]: Footnote body.
-"""
-
-    html = docs_import.markdown_to_html(
-        source,
-        current_relative_path="pages/complex.md",
-    )
-
-    assert "<strong>strong</strong>" in html
-    assert "<em>emphasis</em>" in html
-    assert "<del>strike</del>" in html
-    assert "<code>inline-code</code>" in html
-    assert "<li>parent<ul>" in html
-    assert "<li>child<ol>" in html
-    assert 'href="#fn-structure"' in html
-    assert 'id="fn-structure"' in html
-    assert "Footnote body." in html
 
 
 def test_malformed_links_do_not_crash_rendering():

@@ -24,6 +24,7 @@
     --aqm-bar-radius:   4px;
 
     --aqm-slider-accent: #4f46e5;
+    --aqm-control-height: 20px;
 
     --aqm-val-width:    2.8ch;
     --aqm-row-gap:      0.5rem;
@@ -80,14 +81,18 @@
 /* ── Bars-Bereich ─────────────────────────────────────────────────────────── */
 .aqm-bars {
     flex: 1 1 auto;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
+    position: relative;
+    min-width: 0;
+    height: var(--aqm-control-height);
+    display: block;
 }
 
 .aqm-bar-wrap {
-    display: block;
-    width: 100%;
+    position: absolute;
+    top: 50%;
+    left: 0;
+    right: 0;
+    transform: translateY(-50%);
     background: var(--aqm-bar-bg);
     border-radius: var(--aqm-bar-radius);
     height: var(--aqm-bar-height);
@@ -104,11 +109,65 @@
 }
 
 /* ── Slider ───────────────────────────────────────────────────────────────── */
-.aqm-slider {
+input.aqm-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    position: absolute;
+    inset: 0;
     width: 100%;
+    height: var(--aqm-control-height);
+    padding: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background-color: transparent !important;
     accent-color: var(--aqm-slider-accent);
     cursor: pointer;
     margin: 0;
+    outline: none;
+    z-index: 1;
+}
+
+.aqm-slider::-webkit-slider-runnable-track {
+    height: var(--aqm-bar-height);
+    background: transparent;
+    border-radius: var(--aqm-bar-radius);
+}
+
+.aqm-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    margin-top: -3px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: var(--aqm-slider-accent);
+    box-shadow: 0 0 0 2px #fff, 0 0 0 3px color-mix(in srgb, var(--aqm-slider-accent) 30%, transparent);
+}
+
+.aqm-slider::-moz-range-track {
+    height: var(--aqm-bar-height);
+    background: transparent;
+    border: 0;
+    border-radius: var(--aqm-bar-radius);
+}
+
+.aqm-slider::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: var(--aqm-slider-accent);
+}
+
+.aqm-slider[data-active="1"]::-webkit-slider-thumb,
+.aqm-slider[data-active="1"]::-moz-range-thumb {
+    background: #16a34a;
+}
+
+.aqm-slider:focus-visible::-webkit-slider-thumb,
+.aqm-slider:focus-visible::-moz-range-thumb {
+    box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--aqm-slider-accent);
 }
 
 /* ── Zahlenwert ───────────────────────────────────────────────────────────── */
@@ -194,5 +253,14 @@
     }
     .aqm-label {
         min-width: 100%;
+        flex-basis: 100%;
+    }
+    .aqm-bars {
+        width: calc(100% - 3.5rem);
+        flex: 1 1 calc(100% - 3.5rem);
+        max-width: calc(100% - 3.5rem);
+    }
+    .aqm-val {
+        flex: 0 0 2.8ch;
     }
 }
