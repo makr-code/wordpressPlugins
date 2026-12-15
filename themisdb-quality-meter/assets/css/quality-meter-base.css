@@ -179,6 +179,44 @@ input.aqm-slider {
     flex-shrink: 0;
 }
 
+.aqm-value-group {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.35rem;
+    min-width: 5.5rem;
+}
+
+.aqm-delta {
+    min-width: 2.8rem;
+    padding: 0.08rem 0.3rem;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    line-height: 1.25;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+.aqm-delta-positive {
+    color: #166534;
+    background: #dcfce7;
+}
+
+.aqm-delta-negative {
+    color: #991b1b;
+    background: #fee2e2;
+}
+
+.aqm-delta-neutral {
+    color: #475569;
+    background: #e2e8f0;
+}
+
+.aqm-delta-preview {
+    opacity: 0.72;
+}
+
 /* ── Summary ──────────────────────────────────────────────────────────────── */
 .aqm-summary,
 .aqm-summary {
@@ -262,5 +300,8 @@ input.aqm-slider {
     }
     .aqm-val {
         flex: 0 0 2.8ch;
+    }
+    .aqm-value-group {
+        min-width: 5.5rem;
     }
 }

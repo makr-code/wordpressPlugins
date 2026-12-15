@@ -87,6 +87,7 @@ class AQM_Rest {
         $already_counted = is_array( $previous );
         $stored = $previous ?: array();
         $new_values      = array();
+        $before_scores   = AQM_Meta::get_combined_scores( $post_id );
 
         foreach ( array_keys( AQM_Config::criteria() ) as $criterion ) {
             $val = $req->get_param( $criterion );
@@ -123,7 +124,22 @@ class AQM_Rest {
         }
         update_post_meta( $post_id, AQM_Config::uf_count_meta(), $new_count );
 
-        return new WP_REST_Response( array( 'saved' => true, 'feedback' => $stored ), 200 );
+        $after_scores = AQM_Meta::get_combined_scores( $post_id );
+        $deltas = array();
+        foreach ( $after_scores as $criterion => $score ) {
+            $before = (int) ( $before_scores[ $criterion ]['combined'] ?? $score['combined'] );
+            $deltas[ $criterion ] = (int) $score['combined'] - $before;
+        }
+
+        return new WP_REST_Response(
+            array(
+                'saved'    => true,
+                'feedback' => $stored,
+                'scores'   => $after_scores,
+                'deltas'   => $deltas,
+            ),
+            200
+        );
     }
 
     // -------------------------------------------------------------------------
