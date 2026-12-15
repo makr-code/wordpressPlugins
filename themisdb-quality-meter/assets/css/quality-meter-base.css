@@ -179,12 +179,15 @@ input.aqm-slider {
     flex-shrink: 0;
 }
 
+.aqm-value-group {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.3rem;
+    flex-shrink: 0;
+}
+
 .aqm-delta {
-    position: absolute;
-    top: -0.15rem;
-    left: 50%;
-    z-index: 2;
-    transform: translate(-50%, -100%);
     min-width: 2.2rem;
     padding: 0.04rem 0.24rem;
     border-radius: 999px;
@@ -291,11 +294,14 @@ input.aqm-slider {
         flex-basis: 100%;
     }
     .aqm-bars {
-        width: calc(100% - 3.5rem);
-        flex: 1 1 calc(100% - 3.5rem);
-        max-width: calc(100% - 3.5rem);
+        width: auto;
+        flex: 1 1 0;
+        max-width: none;
     }
     .aqm-val {
         flex: 0 0 2.8ch;
+    }
+    .aqm-value-group {
+        min-width: 0;
     }
 }
