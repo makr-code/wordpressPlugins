@@ -37,6 +37,15 @@ pulse_layout_check( in_array( 'content-header', array_column( $config['templateP
 pulse_layout_check( realpath( get_stylesheet_directory() ) === realpath( $theme_directory ), 'Pulse is the active theme under test' );
 pulse_layout_check( 'copilot' === themisdb_v3_detect_ai_author_brand( 'GitHub Copilot', 'github-copilot' ), 'Known AI coauthors resolve to a supported brand' );
 pulse_layout_check( '' === themisdb_v3_detect_ai_author_brand( 'Human Editor', 'editor' ), 'Human authors do not receive an AI avatar brand' );
+$deduped_authors = themisdb_v3_dedupe_author_items(
+	array(
+		array( 'id' => 42, 'name' => 'SwarmUI (Grafiker)', 'slug' => 'swarmui-grafiker', 'url' => '/author/swarmui-grafiker/', 'avatar' => '<img src="avatar.svg" />', 'bio' => 'AI Co-Author Rolle: Grafiker' ),
+		array( 'id' => 0, 'name' => 'SwarmUI (Grafiker)', 'slug' => 'swarmui-grafiker', 'url' => '', 'avatar' => '<img src="avatar.svg" />', 'bio' => '' ),
+		array( 'id' => 7, 'name' => 'Human Editor', 'slug' => 'editor', 'url' => '/author/editor/', 'avatar' => '', 'bio' => '' ),
+	)
+);
+pulse_layout_check( 2 === count( $deduped_authors ), 'Author records deduplicate Co-Authors Plus and metadata fallback entries' );
+pulse_layout_check( 'AI Co-Author Rolle: Grafiker' === $deduped_authors[0]['bio'], 'Author deduplication preserves the richer record' );
 
 foreach ( array( 'header', 'header-frontpage' ) as $slug ) {
     $header_blocks = parse_blocks( file_get_contents( $theme_directory . '/parts/' . $slug . '.html' ) );
