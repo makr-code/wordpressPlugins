@@ -162,7 +162,7 @@ $factory_attachment_id = wp_insert_attachment(
 wp_update_post(
 	array(
 		'ID'           => $selected_post_id,
-		'post_content' => '<video src="' . esc_url( $factory_upload['url'] ) . '"></video>',
+		'post_content' => '<video src="' . esc_url( $factory_upload['url'] ) . '"></video><pre>{"id": ' . (int) $other_post_id . ', "name": "Alice"}</pre>',
 	)
 );
 update_post_meta( $selected_post_id, 'themisdb_source_path', 'docs/factory/example.md' );

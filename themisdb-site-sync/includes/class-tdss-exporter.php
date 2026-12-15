@@ -535,11 +535,30 @@ class TDSS_Exporter {
 		$content = (string) $post->post_content;
 		preg_match_all( '/wp-image-([0-9]+)/', $content, $matches );
 		$ids = array_merge( $ids, array_map( 'intval', $matches[1] ?? array() ) );
-		preg_match_all( '/"id"\\s*:\\s*([0-9]+)/', $content, $block_images );
-		$ids = array_merge( $ids, array_map( 'intval', $block_images[1] ?? array() ) );
-		preg_match_all( '/"ids"\\s*:\\s*\\[([0-9,\\s]+)\\]/', $content, $block_ids );
-		foreach ( $block_ids[1] ?? array() as $list ) {
-			$ids = array_merge( $ids, array_map( 'intval', preg_split( '/\\s*,\\s*/', $list ) ) );
+		preg_match_all( '/<!--\\s*wp:[^\\s>]+(?:\\s+(\\{.*?\\}))?\\s*(?:\\/)?-->/s', $content, $blocks );
+		foreach ( $blocks[1] ?? array() as $attributes_json ) {
+			$attributes = json_decode( $attributes_json, true );
+			if ( is_array( $attributes ) ) {
+				$ids = array_merge( $ids, self::attachment_ids_from_block_attributes( $attributes ) );
+			}
+		}
+		return array_values( array_unique( array_filter( $ids ) ) );
+	}
+
+	private static function attachment_ids_from_block_attributes( $value ) {
+		$ids = array();
+		foreach ( (array) $value as $key => $child ) {
+			if ( 'id' === $key && is_numeric( $child ) ) {
+				$ids[] = (int) $child;
+				continue;
+			}
+			if ( 'ids' === $key && is_array( $child ) ) {
+				$ids = array_merge( $ids, array_map( 'intval', array_filter( $child, 'is_numeric' ) ) );
+				continue;
+			}
+			if ( is_array( $child ) ) {
+				$ids = array_merge( $ids, self::attachment_ids_from_block_attributes( $child ) );
+			}
 		}
 		return array_values( array_unique( array_filter( $ids ) ) );
 	}
