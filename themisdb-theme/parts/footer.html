@@ -1,0 +1,89 @@
+<!-- wp:group {"tagName":"footer","className":"themisdb-footer","layout":{"type":"constrained"}} -->
+<footer class="wp-block-group themisdb-footer" aria-label="Seitenfuß">
+    <!-- wp:group {"className":"themisdb-container","layout":{"type":"constrained"}} -->
+    <div class="wp-block-group themisdb-container">
+        <!-- wp:columns {"style":{"spacing":{"blockGap":{"left":"3rem"},"margin":{"bottom":"3rem"}}}} -->
+        <div class="wp-block-columns" style="margin-bottom:3rem">
+            <!-- wp:column -->
+            <div class="wp-block-column">
+                <!-- wp:group {"layout":{"type":"flex","flexWrap":"nowrap"},"style":{"spacing":{"blockGap":"0.75rem","margin":{"bottom":"1.5rem"}}}} -->
+                <div class="wp-block-group" style="margin-bottom:1.5rem">
+                    <!-- wp:paragraph {"style":{"color":{"background":"#38bdf8","text":"#ffffff"},"border":{"radius":"0.5rem"},"spacing":{"padding":{"top":"0.55rem","right":"0.7rem","bottom":"0.55rem","left":"0.7rem"}}},"fontSize":"sm"} -->
+                    <p class="has-text-color has-background has-sm-font-size" style="border-radius:0.5rem;color:#ffffff;background-color:#38bdf8;padding-top:0.55rem;padding-right:0.7rem;padding-bottom:0.55rem;padding-left:0.7rem"><strong>TDB</strong></p>
+                    <!-- /wp:paragraph -->
+                    <!-- wp:group {"layout":{"type":"constrained"}} -->
+                    <div class="wp-block-group">
+                        <!-- wp:paragraph {"style":{"typography":{"fontSize":"0.875rem","fontWeight":"900","letterSpacing":"-0.04em"},"spacing":{"margin":{"bottom":"0"}}}} -->
+                        <p style="margin-bottom:0;font-size:0.875rem;font-weight:900;letter-spacing:-0.04em">%%THEMISDB_SITE_TITLE%%</p>
+                        <!-- /wp:paragraph -->
+                        <!-- wp:paragraph {"style":{"typography":{"fontSize":"0.5625rem","fontWeight":"700","textTransform":"uppercase","letterSpacing":"0.1em"},"color":{"text":"#475569"},"spacing":{"margin":{"top":"0","bottom":"0"}}}} -->
+                        <p class="has-text-color" style="color:#475569;margin-top:0;margin-bottom:0;font-size:0.5625rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase">%%THEMISDB_SITE_TAGLINE%%</p>
+                        <!-- /wp:paragraph -->
+                    </div>
+                    <!-- /wp:group -->
+                </div>
+                <!-- /wp:group -->
+
+                <!-- wp:html -->%%THEMISDB_FOOTER_DESCRIPTION%%<!-- /wp:html -->
+            </div>
+            <!-- /wp:column -->
+
+            <!-- wp:column -->
+            <div class="wp-block-column">
+                <!-- wp:heading {"level":6,"style":{"typography":{"fontSize":"0.625rem","fontWeight":"900","textTransform":"uppercase","letterSpacing":"0.15em"},"color":{"text":"#475569"},"spacing":{"margin":{"bottom":"1.25rem"}}}} -->
+                <h6 class="wp-block-heading has-text-color" style="color:#475569;margin-bottom:1.25rem;font-size:0.625rem;font-weight:900;letter-spacing:0.15em;text-transform:uppercase">Inhalte</h6>
+                <!-- /wp:heading -->
+
+                <!-- wp:html -->%%THEMISDB_FOOTER_LINKS%%<!-- /wp:html -->
+            </div>
+            <!-- /wp:column -->
+
+            <!-- wp:column -->
+            <div class="wp-block-column">
+                <!-- wp:heading {"level":6,"style":{"typography":{"fontSize":"0.625rem","fontWeight":"900","textTransform":"uppercase","letterSpacing":"0.15em"},"color":{"text":"#475569"},"spacing":{"margin":{"bottom":"1.25rem"}}}} -->
+                <h6 class="wp-block-heading has-text-color" style="color:#475569;margin-bottom:1.25rem;font-size:0.625rem;font-weight:900;letter-spacing:0.15em;text-transform:uppercase">%%THEMISDB_FOOTER_CONTACT_HEADING%%</h6>
+                <!-- /wp:heading -->
+
+                <!-- wp:paragraph {"style":{"typography":{"fontSize":"0.875rem","fontWeight":"600"},"color":{"text":"#cbd5e1"},"spacing":{"margin":{"bottom":"0.75rem"}}}} -->
+                <p class="has-text-color" style="color:#cbd5e1;margin-bottom:0.75rem;font-size:0.875rem;font-weight:600">%%THEMISDB_FOOTER_CONTACT_NAME%%</p>
+                <!-- /wp:paragraph -->
+
+                <!-- wp:paragraph {"style":{"typography":{"fontSize":"0.875rem"},"color":{"text":"#94a3b8"},"spacing":{"margin":{"top":"0","bottom":"0.75rem"}}}} -->
+                <p class="has-text-color" style="color:#94a3b8;margin-top:0;margin-bottom:0.75rem;font-size:0.875rem">%%THEMISDB_FOOTER_CONTACT_SUBLINE%%</p>
+                <!-- /wp:paragraph -->
+
+                <!-- wp:html -->
+                <a href="mailto:%%THEMISDB_CONTACT_EMAIL%%" style="display:flex;align-items:center;gap:0.5rem;color:#94a3b8;text-decoration:none">
+                    <i class="fas fa-envelope" style="color:#38bdf8;font-size:0.75rem"></i>
+                    %%THEMISDB_CONTACT_EMAIL%%
+                </a>
+                <!-- /wp:html -->
+
+                <!-- wp:html -->
+                <div style="margin-top:1.5rem">%%THEMISDB_FOOTER_META%%</div>
+                <!-- /wp:html -->
+            </div>
+            <!-- /wp:column -->
+        </div>
+        <!-- /wp:columns -->
+
+        <!-- wp:group {"layout":{"type":"flex","justifyContent":"space-between","flexWrap":"wrap"},"style":{"border":{"top":{"color":"rgba(255,255,255,0.08)","width":"1px"}},"spacing":{"padding":{"top":"2rem"}}}} -->
+        <div class="wp-block-group" style="border-top-color:rgba(255,255,255,0.08);border-top-width:1px;padding-top:2rem">
+            <!-- wp:paragraph {"style":{"typography":{"fontSize":"0.625rem","fontWeight":"700","textTransform":"uppercase","letterSpacing":"0.1em"},"color":{"text":"#334155"},"spacing":{"margin":{"top":"0","bottom":"0"}}}} -->
+            <p class="has-text-color" style="color:#334155;margin-top:0;margin-bottom:0;font-size:0.625rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase">%%THEMISDB_FOOTER_COPYRIGHT%%</p>
+            <!-- /wp:paragraph -->
+
+            <!-- wp:html -->
+            <div style="display:flex;align-items:center;gap:1.5rem">
+                <button type="button" data-legal-toggle="themisdb-impressum" style="font-size:0.625rem;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:#94a3b8;background:none;border:none;cursor:pointer" aria-expanded="false" aria-controls="themisdb-impressum">%%THEMISDB_IMPRESSUM_TITLE%%</button>
+                <button type="button" data-legal-toggle="themisdb-datenschutz" style="font-size:0.625rem;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:#94a3b8;background:none;border:none;cursor:pointer" aria-expanded="false" aria-controls="themisdb-datenschutz">%%THEMISDB_DATENSCHUTZ_TITLE%%</button>
+            </div>
+            <!-- /wp:html -->
+
+            <!-- wp:html -->%%THEMISDB_FOOTER_NOTICE%%<!-- /wp:html -->
+        </div>
+        <!-- /wp:group -->
+    </div>
+    <!-- /wp:group -->
+</footer>
+<!-- /wp:group -->

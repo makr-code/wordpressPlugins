@@ -241,7 +241,7 @@ class ThemisDB_Docker_Downloads_Shortcodes {
                         <?php endif; ?>
                         
                         <div class="tag-links">
-                            <a href="<?php echo esc_url($tag['tag_url']); ?>" target="_blank" class="docker-hub-link">
+                            <a href="<?php echo esc_url($tag['tag_url']); ?>" target="_blank" rel="noopener noreferrer" class="docker-hub-link">
                                 View on Docker Hub →
                             </a>
                         </div>
@@ -321,7 +321,7 @@ class ThemisDB_Docker_Downloads_Shortcodes {
                                 <button class="copy-btn" data-command="<?php echo esc_attr($tag['pull_command']); ?>">
                                     📋 Copy
                                 </button>
-                                <a href="<?php echo esc_url($tag['tag_url']); ?>" target="_blank" class="hub-link">
+                                <a href="<?php echo esc_url($tag['tag_url']); ?>" target="_blank" rel="noopener noreferrer" class="hub-link">
                                     View
                                 </a>
                             </td>

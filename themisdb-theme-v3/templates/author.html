@@ -1,0 +1,91 @@
+<!-- wp:template-part {"slug":"header","tagName":"header","area":"header"} /-->
+
+<!-- wp:group {"tagName":"main","anchor":"wp--skip-link--target","className":"site-main tv3-front-main tv3-layout-editorial","layout":{"type":"constrained","contentSize":"1200px"},"style":{"spacing":{"padding":{"top":"var:preset|spacing|8","bottom":"var:preset|spacing|12"}}}} -->
+<main id="wp--skip-link--target" class="wp-block-group site-main tv3-front-main tv3-layout-editorial tv3-author-main">
+	<!-- wp:group {"className":"tv3-page-intro-card tv3-post-card","layout":{"type":"constrained","contentSize":"960px"}} -->
+	<div class="wp-block-group tv3-page-intro-card tv3-post-card">
+		<!-- wp:group {"className":"tv3-post-card-body","layout":{"type":"constrained"}} -->
+		<div class="wp-block-group tv3-post-card-body">
+			<!-- wp:group {"className":"tv3-page-author-head","layout":{"type":"flex","flexWrap":"nowrap","verticalAlignment":"center"},"style":{"spacing":{"blockGap":"var:preset|spacing|4","margin":{"bottom":"var:preset|spacing|4"}}}} -->
+			<div class="wp-block-group tv3-page-author-head">
+				<!-- wp:avatar {"size":72,"style":{"border":{"radius":"50%","color":"#dce4ef","width":"2px"}}} /-->
+				<!-- wp:group {"layout":{"type":"default"}} -->
+				<div class="wp-block-group">
+					<!-- wp:query-title {"type":"archive","textAlign":"left","style":{"typography":{"fontSize":"1.875rem","fontWeight":"700","letterSpacing":"-0.02em"},"color":{"text":"#111827"},"spacing":{"margin":{"bottom":"0.2rem"}}}} /-->
+					<!-- wp:post-author {"showAvatar":false,"showBio":false,"byline":"","style":{"typography":{"fontSize":"0.9375rem"},"color":{"text":"#647e96"}}} /-->
+				</div>
+				<!-- /wp:group -->
+			</div>
+			<!-- /wp:group -->
+		</div>
+		<!-- /wp:group -->
+	</div>
+	<!-- /wp:group -->
+
+	<!-- wp:spacer {"height":"20px"} --><div aria-hidden="true" class="wp-block-spacer"></div><!-- /wp:spacer -->
+
+	<!-- wp:group {"className":"tv3-page-content-card tv3-post-card","layout":{"type":"constrained","contentSize":"960px"}} -->
+	<div class="wp-block-group tv3-page-content-card tv3-post-card">
+		<!-- wp:group {"className":"tv3-post-card-body","layout":{"type":"constrained"}} -->
+		<div class="wp-block-group tv3-post-card-body">
+			<!-- wp:columns {"className":"tv3-author-facts-grid","style":{"spacing":{"blockGap":{"left":"var:preset|spacing|4"}}}} -->
+			<div class="wp-block-columns tv3-author-facts-grid">
+				<!-- wp:column -->
+				<div class="wp-block-column">
+					<!-- wp:group {"className":"tv3-author-fact-card","layout":{"type":"constrained"}} -->
+					<div class="wp-block-group tv3-author-fact-card">
+						<!-- wp:paragraph {"className":"tv3-author-fact-title"} -->
+						<p class="tv3-author-fact-title">Kurzprofil</p>
+						<!-- /wp:paragraph -->
+						<!-- wp:shortcode -->
+						[themisdb_v3_author_bio]
+						<!-- /wp:shortcode -->
+					</div>
+					<!-- /wp:group -->
+				</div>
+				<!-- /wp:column -->
+
+				<!-- wp:column -->
+				<div class="wp-block-column">
+					<!-- wp:group {"className":"tv3-author-fact-card","layout":{"type":"constrained"}} -->
+					<div class="wp-block-group tv3-author-fact-card">
+						<!-- wp:paragraph {"className":"tv3-author-fact-title"} -->
+						<p class="tv3-author-fact-title">Publikationen</p>
+						<!-- /wp:paragraph -->
+						<!-- wp:shortcode -->
+						[themisdb_v3_author_stats]
+						<!-- /wp:shortcode -->
+					</div>
+					<!-- /wp:group -->
+				</div>
+				<!-- /wp:column -->
+
+				<!-- wp:column -->
+				<div class="wp-block-column">
+					<!-- wp:group {"className":"tv3-author-fact-card","layout":{"type":"constrained"}} -->
+					<div class="wp-block-group tv3-author-fact-card">
+						<!-- wp:paragraph {"className":"tv3-author-fact-title"} -->
+						<p class="tv3-author-fact-title">Themenschwerpunkte</p>
+						<!-- /wp:paragraph -->
+						<!-- wp:shortcode -->
+						[themisdb_v3_author_focus]
+						<!-- /wp:shortcode -->
+					</div>
+					<!-- /wp:group -->
+				</div>
+				<!-- /wp:column -->
+			</div>
+			<!-- /wp:columns -->
+		</div>
+		<!-- /wp:group -->
+	</div>
+	<!-- /wp:group -->
+
+	<!-- wp:spacer {"height":"28px"} --><div aria-hidden="true" class="wp-block-spacer"></div><!-- /wp:spacer -->
+
+	<!-- wp:themisdb/mixed-cards {"limit":12} /-->
+
+</main>
+<!-- /wp:group -->
+
+<!-- wp:template-part {"slug":"footer","tagName":"footer","area":"footer"} /-->

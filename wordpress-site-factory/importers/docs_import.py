@@ -59,6 +59,67 @@ WIKIPEDIA_TERM_LINKS: List[tuple[str, str, str]] = [
 ]
 
 
+def image_dimension_attributes(path: Path) -> str:
+    try:
+        with Image.open(path) as image:
+            width, height = image.size
+    except Exception:
+        return ""
+    if width <= 0 or height <= 0:
+        return ""
+    return f' width="{int(width)}" height="{int(height)}"'
+
+
+def _normalize_media_url(value: str) -> str:
+    normalized = html_lib.unescape(str(value or "")).strip()
+    normalized = re.sub(r"-\d+x\d+(?=\.[a-z0-9]+(?:[?#]|$))", "", normalized, flags=re.IGNORECASE)
+    return normalized.split("?", 1)[0].split("#", 1)[0]
+
+
+def harden_article_html(markup: str, media_dimensions: Optional[Dict[str, tuple[int, int]]] = None) -> str:
+    content = str(markup or "")
+    content = re.sub(r"<h1\b([^>]*)>", r"<h2\1>", content, flags=re.IGNORECASE)
+    content = re.sub(r"</h1>", "</h2>", content, flags=re.IGNORECASE)
+
+    if media_dimensions:
+        def add_media_dimensions(match: re.Match[str]) -> str:
+            tag = match.group(0)
+            source_match = re.search(r'\bsrc=(["\'])(.*?)\1', tag, flags=re.IGNORECASE)
+            if not source_match:
+                return tag
+            dimensions = media_dimensions.get(_normalize_media_url(source_match.group(2)))
+            if not dimensions:
+                return tag
+            closing = "/>" if tag.endswith("/>") else ">"
+            core = tag[:-len(closing)]
+            width, height = dimensions
+            if not re.search(r"\bwidth=", core, flags=re.IGNORECASE):
+                core += f' width="{int(width)}"'
+            if not re.search(r"\bheight=", core, flags=re.IGNORECASE):
+                core += f' height="{int(height)}"'
+            return core + closing
+
+        content = re.sub(r"<(?:img|video)\b[^>]*>", add_media_dimensions, content, flags=re.IGNORECASE)
+
+    def secure_blank_link(match: re.Match[str]) -> str:
+        tag = match.group(0)
+        rel_match = re.search(r'\brel=(["\'])(.*?)\1', tag, flags=re.IGNORECASE)
+        if rel_match:
+            rel_values = rel_match.group(2).split()
+            for required in ("noopener", "noreferrer"):
+                if required not in rel_values:
+                    rel_values.append(required)
+            return tag[:rel_match.start(2)] + " ".join(rel_values) + tag[rel_match.end(2):]
+        return tag[:-1] + ' rel="noopener noreferrer">'
+
+    return re.sub(
+        r"<a\b(?=[^>]*\btarget=[\"']_blank[\"'])[^>]*>",
+        secure_blank_link,
+        content,
+        flags=re.IGNORECASE,
+    )
+
+
 def load_site_config(required: bool = True) -> Dict[str, Any]:
     if not SITE_CONFIG_PATH.exists():
         if required:
@@ -1713,14 +1774,14 @@ def build_blog_media_html(doc: Dict[str, Any], base_url: str, user: str, passwor
                 caption = f"{doc.get('title') or 'Artikel'} – Kontextbild {context_index}"
             inline_contexts.append(
                 '<figure class="wp-block-image alignwide themisdb-import-context-image">'
-                f'<img src="{html_lib.escape(url, quote=True)}" alt="{html_lib.escape(caption, quote=True)}" loading="lazy" />'
+                f'<img src="{html_lib.escape(url, quote=True)}" alt="{html_lib.escape(caption, quote=True)}"{image_dimension_attributes(path)} loading="lazy" />'
                 f'<figcaption>{html_lib.escape(caption)}</figcaption></figure>'
             )
 
     for path in diagram_paths:
         url, _ = upload_media(path)
         if url:
-            extra_media.append(f'<figure class="themisdb-import-diagram"><img src="{html_lib.escape(url, quote=True)}" alt="Diagram" /></figure>')
+            extra_media.append(f'<figure class="themisdb-import-diagram"><img src="{html_lib.escape(url, quote=True)}" alt="Diagram"{image_dimension_attributes(path)} /></figure>')
 
     for path in media_paths:
         lower = path.suffix.lower()
@@ -1729,7 +1790,7 @@ def build_blog_media_html(doc: Dict[str, Any], base_url: str, user: str, passwor
         if lower in IMAGE_MEDIA_EXTENSIONS:
             url, _ = upload_media(path)
             if url:
-                extra_media.append(f'<figure class="themisdb-import-inline-image"><img src="{html_lib.escape(url, quote=True)}" alt="{html_lib.escape(path.stem, quote=True)}" /></figure>')
+                extra_media.append(f'<figure class="themisdb-import-inline-image"><img src="{html_lib.escape(url, quote=True)}" alt="{html_lib.escape(path.stem, quote=True)}"{image_dimension_attributes(path)} /></figure>')
         elif lower in VIDEO_MEDIA_EXTENSIONS:
             url, _ = upload_media(path)
             if url:
@@ -1755,7 +1816,7 @@ def build_blog_media_html(doc: Dict[str, Any], base_url: str, user: str, passwor
         if featured_kind == "audio":
             parts.append(f'<figure class="themisdb-import-audio"><audio class="themisdb-import-audio-player" controls preload="metadata" src="{html_lib.escape(featured_url, quote=True)}"></audio></figure>')
         else:
-            parts.append(f'<figure class="themisdb-import-media-featured"><img src="{html_lib.escape(featured_url, quote=True)}" alt="Featured image" /></figure>')
+            parts.append(f'<figure class="themisdb-import-media-featured"><img src="{html_lib.escape(featured_url, quote=True)}" alt="Featured image"{image_dimension_attributes(featured_path)} /></figure>')
     if extra_media:
         parts.extend(extra_media)
     parts.append('</section>')
@@ -1897,7 +1958,7 @@ def rewrite_markdown_assets(markdown: str, current_relative_path: str = "", base
                 diagram_path.parent.mkdir(parents=True, exist_ok=True)
                 render_mermaid_to_image(target, diagram_path)
                 uploaded_url = upload_media_asset(base_url, user, password, str(diagram_path), "Mermaid diagram", "Mermaid diagram")
-                replacement = f'<figure class="themisdb-mermaid"><img src="{uploaded_url}" alt="Mermaid diagram" /></figure>'
+                replacement = f'<figure class="themisdb-mermaid"><img src="{uploaded_url}" alt="Mermaid diagram"{image_dimension_attributes(diagram_path)} /></figure>'
             except Exception:
                 replacement = f'<pre class="themisdb-mermaid-fallback">{html_lib.escape(target)}</pre>'
         else:
@@ -1911,7 +1972,7 @@ def rewrite_markdown_assets(markdown: str, current_relative_path: str = "", base
                 else:
                     try:
                         uploaded_url = upload_media_asset(base_url, user, password, str(resolved_path), resolved_path.name, resolved_path.stem)
-                        replacement = f'<img src="{uploaded_url}" alt="{html_lib.escape(resolved_path.stem, quote=True)}" />'
+                        replacement = f'<img src="{uploaded_url}" alt="{html_lib.escape(resolved_path.stem, quote=True)}"{image_dimension_attributes(resolved_path)} />'
                     except Exception:
                         replacement = raw
         replacements[raw] = replacement
@@ -2520,6 +2581,7 @@ def render_target_blocks_to_html(blocks: Iterable[Dict[str, Any]], current_relat
 
     markup = f'<div class="themisdb-formula-content">{"".join(rendered)}</div>' if rendered else ""
     markup = wrap_reference_sections(markup)
+    markup = harden_article_html(markup)
     if mermaid_seen and "mermaid.initialize" not in markup:
         markup += (
             '<script type="module">'
@@ -3566,6 +3628,115 @@ def run_import(
     }
 
 
+def load_wordpress_media_dimensions(
+    base_url: str,
+    user: str,
+    password: str,
+) -> Dict[str, tuple[int, int]]:
+    dimensions: Dict[str, tuple[int, int]] = {}
+    page = 1
+    while True:
+        media = rest_request(
+            base_url,
+            user,
+            password,
+            f"wp-json/wp/v2/media?per_page=100&page={page}&context=edit&_fields=id,source_url,media_details",
+        )
+        if not isinstance(media, list) or not media:
+            break
+        for item in media:
+            details = item.get("media_details") if isinstance(item.get("media_details"), dict) else {}
+            width = int(details.get("width") or 0)
+            height = int(details.get("height") or 0)
+            if width <= 0 or height <= 0:
+                continue
+            source_url = str(item.get("source_url") or "")
+            if source_url:
+                dimensions[_normalize_media_url(source_url)] = (width, height)
+            sizes = details.get("sizes") if isinstance(details.get("sizes"), dict) else {}
+            for size in sizes.values():
+                if not isinstance(size, dict):
+                    continue
+                size_url = str(size.get("source_url") or "")
+                size_width = int(size.get("width") or width)
+                size_height = int(size.get("height") or height)
+                if size_url and size_width > 0 and size_height > 0:
+                    dimensions[_normalize_media_url(size_url)] = (size_width, size_height)
+        if len(media) < 100:
+            break
+        page += 1
+    return dimensions
+
+
+def run_content_hardening_update(
+    dry_run: bool = False,
+    base_url: str = DEFAULT_BASE_URL,
+    user: str = DEFAULT_USER,
+    password: str = DEFAULT_PASSWORD,
+    limit: Optional[int] = None,
+) -> Dict[str, Any]:
+    media_dimensions = load_wordpress_media_dimensions(base_url, user, password)
+    posts: List[Dict[str, Any]] = []
+    page = 1
+    while True:
+        batch = rest_request(
+            base_url,
+            user,
+            password,
+            "wp-json/wp/v2/posts?"
+            f"status=publish&per_page=100&page={page}&context=edit"
+            "&orderby=id&order=asc&_fields=id,slug,title,content",
+        )
+        if not isinstance(batch, list) or not batch:
+            break
+        posts.extend(batch)
+        if limit is not None and len(posts) >= max(int(limit), 0):
+            posts = posts[:max(int(limit), 0)]
+            break
+        if len(batch) < 100:
+            break
+        page += 1
+
+    results: List[Dict[str, Any]] = []
+    failed: List[Dict[str, Any]] = []
+    for post in posts:
+        title = post.get("title") if isinstance(post.get("title"), dict) else {}
+        content = post.get("content") if isinstance(post.get("content"), dict) else {}
+        raw_content = str(content.get("raw") or content.get("rendered") or "")
+        hardened = harden_article_html(raw_content, media_dimensions)
+        if hardened == raw_content:
+            continue
+        try:
+            if not dry_run:
+                rest_request(
+                    base_url,
+                    user,
+                    password,
+                    f"wp-json/wp/v2/posts/{int(post['id'])}",
+                    method="POST",
+                    payload={"content": hardened},
+                )
+            results.append(
+                {
+                    "action": "would-update" if dry_run else "updated",
+                    "title": str(title.get("raw") or title.get("rendered") or ""),
+                    "slug": str(post.get("slug") or ""),
+                    "post_id": int(post["id"]),
+                }
+            )
+        except Exception as exc:
+            failed.append({"post_id": int(post["id"]), "error": str(exc)})
+
+    return {
+        "source": str(base_url),
+        "count": len(posts),
+        "dry_run": dry_run,
+        "results": make_json_safe(results),
+        "failed": make_json_safe(failed),
+        "media_dimensions": len(media_dimensions),
+    }
+
+
 def run_wikipedia_only_update(
     manifest_path: Path = DOCS_CACHE_PATH,
     dry_run: bool = False,
@@ -3701,6 +3872,7 @@ def main() -> None:
     parser.add_argument("--update-only", action="store_true", help="Only update existing posts; skip creates when no post matches source slug/path/title")
     parser.add_argument("--wikipedia-only", action="store_true", help="Only enrich existing post HTML with Wikipedia term links; do not re-upload media or replace other metadata")
     parser.add_argument("--wikipedia-max-links", type=int, default=12, help="Maximum Wikipedia links to add per post in --wikipedia-only mode")
+    parser.add_argument("--harden-content-only", action="store_true", help="Only harden existing published post HTML and add dimensions from media metadata")
     parser.add_argument("--json", action="store_true", help="Print JSON result")
     args = parser.parse_args()
 
@@ -3708,7 +3880,15 @@ def main() -> None:
     resolved_credentials = resolve_runtime_credentials(args.base_url, args.user, args.password)
     RUNTIME_REST_ROUTE_STYLE = str(resolved_credentials.get("rest_route_style") or RUNTIME_REST_ROUTE_STYLE).strip().lower() or RUNTIME_REST_ROUTE_STYLE
 
-    if args.wikipedia_only:
+    if args.harden_content_only:
+        result = run_content_hardening_update(
+            dry_run=args.dry_run,
+            base_url=args.base_url,
+            user=resolved_credentials["user"],
+            password=resolved_credentials["password"],
+            limit=args.limit,
+        )
+    elif args.wikipedia_only:
         result = run_wikipedia_only_update(
             Path(args.manifest),
             dry_run=args.dry_run,
@@ -3743,6 +3923,8 @@ def main() -> None:
             "source": result["source"],
             "count": result["count"],
             "dry_run": result["dry_run"],
+            "changed": len(result["results"]),
+            "media_dimensions": result.get("media_dimensions"),
             "results": result["results"][:10],
             "failed": result.get("failed", [])[:10],
         }

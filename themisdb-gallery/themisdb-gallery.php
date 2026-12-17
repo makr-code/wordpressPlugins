@@ -4,7 +4,7 @@
  * Plugin URI: https://github.com/makr-code/wordpressPlugins
  * Update URI: https://github.com/makr-code/wordpressPlugins
  * Description: Plugin for ThemisDB.
- * Version: 1.0.2
+ * Version: 1.0.4
  * Author: makr-code
  * Author URI: https://github.com/makr-code/wordpressPlugins
  * License: MIT
@@ -19,7 +19,7 @@
 ║ ThemisDB - Hybrid Database System                                   ║
 ╠═════════════════════════════════════════════════════════════════════╣
   File:            themisdb-gallery.php                               ║
-  Version:         1.0.2                                              ║
+  Version:         1.0.4                                              ║
   Last Modified:   2026-03-09 04:08:19                                ║
   Author:          makr-code                                            ║
 ╠═════════════════════════════════════════════════════════════════════╣
@@ -55,7 +55,7 @@ if (version_compare(PHP_VERSION, '7.2', '<')) {
 }
 
 // Plugin constants
-define('THEMISDB_GALLERY_VERSION', '1.0.2');
+define('THEMISDB_GALLERY_VERSION', '1.0.4');
 define('THEMISDB_GALLERY_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('THEMISDB_GALLERY_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('THEMISDB_GALLERY_PLUGIN_BASENAME', plugin_basename(__FILE__));
@@ -148,8 +148,13 @@ register_activation_hook(__FILE__, 'themisdb_gallery_activate');
 function themisdb_gallery_deactivate() {
     // Clear transients
     global $wpdb;
-    $wpdb->query("DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_themisdb_gallery_%'");
-    $wpdb->query("DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_timeout_themisdb_gallery_%'");
+    $wpdb->query(
+        $wpdb->prepare(
+            "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s",
+            $wpdb->esc_like('_transient_themisdb_gallery_') . '%',
+            $wpdb->esc_like('_transient_timeout_themisdb_gallery_') . '%'
+        )
+    );
 }
 register_deactivation_hook(__FILE__, 'themisdb_gallery_deactivate');
 

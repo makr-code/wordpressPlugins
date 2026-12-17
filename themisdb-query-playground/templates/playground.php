@@ -188,7 +188,7 @@ if (!defined('ABSPATH')) {
             <small>
                 <?php printf(
                     __('Powered by %s', 'themisdb-query-playground'),
-                    '<a href="https://github.com/makr-code/wordpressPlugins" target="_blank">ThemisDB</a>'
+                    '<a href="https://github.com/makr-code/wordpressPlugins" target="_blank" rel="noopener noreferrer">ThemisDB</a>'
                 ); ?>
             </small>
         </p>

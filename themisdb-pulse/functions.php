@@ -686,11 +686,35 @@ function themisdb_v3_get_docs_url( string $path = 'getting-started' ): string {
         $path = 'getting-started';
     }
 
-    $page = get_page_by_path( 'docs/' . $path );
-    if ( $page instanceof WP_Post ) {
-        $permalink = get_permalink( $page );
-        if ( is_string( $permalink ) && '' !== $permalink ) {
-            return $permalink;
+    $aliases = array(
+        'getting-started' => 'getting-started',
+        'api'             => 'api-in-themisdb',
+        'architecture'    => 'core-in-themisdb',
+        'sql'             => 'aql-in-themisdb',
+        'docker'          => 'server-in-themisdb',
+        'changelog'       => 'updates-in-themisdb',
+    );
+    $candidates = array_values(
+        array_unique(
+            array_filter(
+                array(
+                    $aliases[ $path ] ?? '',
+                    'docs/' . $path,
+                    $path,
+                )
+            )
+        )
+    );
+
+    foreach ( $candidates as $candidate ) {
+        foreach ( array( 'page', 'post' ) as $post_type ) {
+            $page = get_page_by_path( $candidate, OBJECT, $post_type );
+            if ( $page instanceof WP_Post ) {
+                $permalink = get_permalink( $page );
+                if ( is_string( $permalink ) && '' !== $permalink ) {
+                    return $permalink;
+                }
+            }
         }
     }
 
@@ -2708,7 +2732,7 @@ function themisdb_v3_get_card_placeholder_media_markup( $post_id = 0, $title = '
         $card_title = __( 'Placeholder', 'themisdb-v3' );
     }
 
-    return '<figure class="tv3-card-placeholder-media tv3-card-placeholder-media--' . esc_attr( $section_key ) . '"><img src="' . themisdb_v3_get_image_attr_src( $placeholder_url ) . '" alt="' . esc_attr( $card_title ) . '" loading="lazy" decoding="async"></figure>';
+    return '<figure class="tv3-card-placeholder-media tv3-card-placeholder-media--' . esc_attr( $section_key ) . '"><img src="' . themisdb_v3_get_image_attr_src( $placeholder_url ) . '" alt="' . esc_attr( $card_title ) . '" width="800" height="500" loading="lazy" decoding="async"></figure>';
 }
 
 function themisdb_v3_render_matrix_cards_container( string $shortcode, string $cards_html, array $config = array(), bool $has_more = false ) {
@@ -3758,7 +3782,7 @@ function themisdb_v3_render_blog_cards_shortcode( $atts = array() ) {
                 <?php endif; ?>
                 <?php if ( ! empty( $thumb_url ) ) : ?>
                     <figure class="tv3-blog-grid-card-media<?php echo esc_attr( $is_priority ? ' is-priority' : '' ); ?>">
-                        <img src="<?php echo themisdb_v3_get_image_attr_src( $thumb_url ); ?>" alt="<?php echo esc_attr( wp_strip_all_tags( get_the_title( $post_id ) ) ); ?>" loading="lazy" decoding="async">
+                        <img src="<?php echo themisdb_v3_get_image_attr_src( $thumb_url ); ?>" alt="<?php echo esc_attr( wp_strip_all_tags( get_the_title( $post_id ) ) ); ?>" width="800" height="500" loading="lazy" decoding="async">
                     </figure>
                 <?php else : ?>
                     <p class="tv3-docs-grid-icon">📰</p>
@@ -4338,6 +4362,57 @@ function themisdb_v3_rewrite_root_relative_links( $block_content, $block ) {
 }
 
 add_filter( 'the_content', 'themisdb_v3_ensure_image_alt_text', 20 );
+
+/**
+ * Hide generated excerpts when a page renders its content through shortcodes.
+ *
+ * WordPress otherwise derives an excerpt from rendered plugin markup and repeats
+ * the entire functional interface between the page title and shortcode output.
+ *
+ * @param string       $excerpt Current excerpt.
+ * @param WP_Post|null $post    Current post.
+ * @return string
+ */
+function themisdb_v3_hide_generated_shortcode_page_excerpt( $excerpt, $post = null ) {
+    if ( ! $post instanceof WP_Post ) {
+        $post = get_post( $post );
+    }
+    if (
+        ! $post instanceof WP_Post
+        || 'page' !== $post->post_type
+    ) {
+        return (string) $excerpt;
+    }
+
+    $renders_shortcode_interface = (bool) preg_match(
+        '/\[[a-z0-9_-]+(?:[^\]]*)\]/i',
+        (string) $post->post_content
+    );
+    $functional_templates = array(
+        'support',
+        'features',
+        'downloads',
+        'download',
+        'blog',
+        'beitraege',
+        'shop',
+        'portal',
+        'community',
+    );
+
+    if ( $renders_shortcode_interface && in_array( (string) $post->post_name, $functional_templates, true ) ) {
+        return '';
+    }
+
+    if ( '' !== trim( (string) $post->post_excerpt ) ) {
+        return (string) $excerpt;
+    }
+
+    return $renders_shortcode_interface ? '' : (string) $excerpt;
+}
+
+add_filter( 'get_the_excerpt', 'themisdb_v3_hide_generated_shortcode_page_excerpt', 10, 2 );
+
 /**
  * Ensure rendered post content images always have a meaningful alt attribute.
  *

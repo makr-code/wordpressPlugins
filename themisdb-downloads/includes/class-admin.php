@@ -248,7 +248,7 @@ class ThemisDB_Downloads_Admin {
                                    value="<?php echo esc_attr($token); ?>" 
                                    class="regular-text"
                                    placeholder="ghp_...">
-                            <p class="description">Optional: Erhöht das API Rate Limit. <a href="https://github.com/settings/tokens" target="_blank">Token erstellen</a></p>
+                            <p class="description">Optional: Erhöht das API Rate Limit. <a href="https://github.com/settings/tokens" target="_blank" rel="noopener noreferrer">Token erstellen</a></p>
                         </td>
                     </tr>
                     

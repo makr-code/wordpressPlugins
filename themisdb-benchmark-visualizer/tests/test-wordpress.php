@@ -79,6 +79,18 @@ $missing = function () { return 'C:\\nonexistent-bv-test-catalog.json'; };
 add_filter('pre_option_themisdb_bv_catalog_path', $missing);
 bv_check(is_wp_error(bv_call('load_catalog_benchmark_data', 'vector_search', 'latency')), 'Missing catalog is an explicit error, never demo data');
 remove_filter('pre_option_themisdb_bv_catalog_path', $missing);
+$bundled_payload = json_decode(
+    (string) file_get_contents(THEMISDB_BV_PLUGIN_DIR . 'assets/data/benchmark_catalog.json'),
+    true
+);
+$bundled = bv_call('parse_catalog_records', $bundled_payload['records'], 'latency', 'vector_search', true);
+bv_check(
+    ! empty($bundled_payload['demo'])
+        && is_array($bundled)
+        && !empty($bundled['labels'])
+        && !empty($bundled['datasets']),
+    'Bundled demo catalog renders as an explicitly labeled demo on standalone hosts'
+);
 $fixture = tempnam(sys_get_temp_dir(), 'bv-measurement-');
 $fixture_filter = function () use ($fixture) { return $fixture; };
 add_filter('pre_option_themisdb_bv_catalog_path', $fixture_filter);

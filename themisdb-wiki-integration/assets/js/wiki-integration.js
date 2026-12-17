@@ -599,7 +599,7 @@
             $preview.html(
                 '<div class="wiki-link-preview-title">' + title + '</div>' +
                 '<div class="wiki-link-preview-excerpt">' + excerpt + '</div>' +
-                (url ? '<a class="wiki-link-preview-more" href="' + url + '" target="_blank" rel="noopener">' + openWiki + '</a>' : '')
+                (url ? '                <a class="wiki-link-preview-more" href="' + url + '" target="_blank" rel="noopener noreferrer">' + openWiki + '</a>' : '')
             );
         }
     };

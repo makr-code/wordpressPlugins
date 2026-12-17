@@ -136,7 +136,7 @@ $_ttd_url = function ( $tab ) use ( $_ttd_page ) {
                     <p class="description">
                         <?php _e( 'Persönlicher GitHub-Token für private Repositories und höhere API-Rate-Limits.', 'themisdb-test-dashboard' ); ?><br>
                         <strong><?php _e( 'Benötigte Berechtigungen:', 'themisdb-test-dashboard' ); ?></strong> <code>repo</code> <?php _e( 'oder', 'themisdb-test-dashboard' ); ?> <code>public_repo</code><br>
-                        <a href="https://github.com/settings/tokens/new" target="_blank" rel="noopener"><?php _e( 'Token erstellen', 'themisdb-test-dashboard' ); ?> &rarr;</a>
+                        <a href="https://github.com/settings/tokens/new" target="_blank" rel="noopener noreferrer"><?php _e( 'Token erstellen', 'themisdb-test-dashboard' ); ?> &rarr;</a>
                     </p>
                 </td>
             </tr>

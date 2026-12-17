@@ -93,6 +93,56 @@ foreach ( array( 'page', 'single' ) as $slug ) {
 }
 pulse_layout_check( $contents['page'][0]['attrs'] === $contents['single'][0]['attrs'], 'Pages and posts use identical content layout attributes' );
 
+$docs_template = file_get_contents( $theme_directory . '/templates/page-docs.html' );
+$docs_css = file_get_contents( $theme_directory . '/style.css' );
+pulse_layout_check(
+    false !== strpos( $docs_template, '[themisdb_v3_docs_cards' ),
+    'Docs landing template renders the dynamic documentation library'
+);
+pulse_layout_check(
+    false !== strpos( $docs_css, '.wp-block-columns.tv3-docs-layout-columns' )
+        && false !== strpos( $docs_css, 'display: grid !important' ),
+    'Docs columns override the Gutenberg flex layout deterministically'
+);
+$placeholder = themisdb_v3_get_card_placeholder_media_markup( 0, 'Test card', 'docs' );
+pulse_layout_check(
+    false !== strpos( $placeholder, 'width="800"' ) && false !== strpos( $placeholder, 'height="500"' ),
+    'Card placeholders reserve their intrinsic image dimensions'
+);
+$footer_markup = file_get_contents( $theme_directory . '/parts/footer.html' );
+pulse_layout_check(
+    false === strpos( $footer_markup, 'url":"#"' )
+        && false === strpos( $footer_markup, '"openInNewTab":true' ),
+    'Footer social links contain real destinations and do not open unsafe placeholders'
+);
+$shortcode_page = new WP_Post(
+    (object) array(
+        'ID'           => 0,
+        'post_type'    => 'page',
+        'post_name'    => 'support',
+        'post_excerpt' => 'Previously generated interface summary',
+        'post_content' => '[themisdb_support_dashboard]',
+    )
+);
+pulse_layout_check(
+    '' === themisdb_v3_hide_generated_shortcode_page_excerpt( 'Generated plugin interface text', $shortcode_page ),
+    'Shortcode pages do not repeat generated interface text as an excerpt'
+);
+foreach (
+    array(
+        'api'          => 'api-in-themisdb',
+        'architecture' => 'core-in-themisdb',
+        'sql'          => 'aql-in-themisdb',
+        'docker'       => 'server-in-themisdb',
+        'changelog'    => 'updates-in-themisdb',
+    ) as $route => $post_slug
+) {
+    pulse_layout_check(
+        false !== strpos( themisdb_v3_get_docs_url( $route ), '/' . $post_slug . '/' ),
+        "Docs $route route resolves to an existing product article"
+    );
+}
+
 $header = parse_blocks( file_get_contents( $theme_directory . '/parts/content-header.html' ) );
 $titles = pulse_find_blocks( $header, 'core/post-title' );
 pulse_layout_check( count( $titles ) === 1 && $titles[0]['attrs']['level'] === 1, 'Shared header supplies exactly one H1' );

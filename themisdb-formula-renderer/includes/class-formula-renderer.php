@@ -339,9 +339,9 @@ class ThemisDB_Formula_Renderer {
             <div class="themisdb-formula-resources">
                 <h2><?php _e('Ressourcen', 'themisdb-formula-renderer'); ?></h2>
                 <ul>
-                    <li><a href="https://katex.org/" target="_blank">KaTeX Dokumentation</a></li>
-                    <li><a href="https://katex.org/docs/supported.html" target="_blank">Unterstützte LaTeX-Befehle</a></li>
-                    <li><a href="https://en.wikibooks.org/wiki/LaTeX/Mathematics" target="_blank">LaTeX Mathematik Guide</a></li>
+                    <li><a href="https://katex.org/" target="_blank" rel="noopener noreferrer">KaTeX Dokumentation</a></li>
+                    <li><a href="https://katex.org/docs/supported.html" target="_blank" rel="noopener noreferrer">Unterstützte LaTeX-Befehle</a></li>
+                    <li><a href="https://en.wikibooks.org/wiki/LaTeX/Mathematics" target="_blank" rel="noopener noreferrer">LaTeX Mathematik Guide</a></li>
                 </ul>
             </div>
             <?php endif; ?>

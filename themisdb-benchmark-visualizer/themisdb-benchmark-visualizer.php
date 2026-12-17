@@ -4,7 +4,7 @@
  * Plugin URI: https://github.com/makr-code/wordpressPlugins
  * Update URI: https://github.com/makr-code/wordpressPlugins
  * Description: Plugin for ThemisDB.
- * Version: 1.5.0
+ * Version: 1.5.1
  * Author: makr-code
  * Author URI: https://github.com/makr-code/wordpressPlugins
  * License: MIT
@@ -47,7 +47,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Define plugin constants
-define('THEMISDB_BV_VERSION', '1.5.0');
+define('THEMISDB_BV_VERSION', '1.5.1');
 define('THEMISDB_BV_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('THEMISDB_BV_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('THEMISDB_BV_PLUGIN_FILE', __FILE__);
@@ -638,6 +638,7 @@ class ThemisDB_Benchmark_Visualizer {
         if ($env_path) {
             $possible_paths[] = $env_path;
         }
+        $possible_paths[] = THEMISDB_BV_PLUGIN_DIR . 'assets/data/benchmark_catalog.json';
 
         foreach ($possible_paths as $path) {
             if (is_string($path) && is_file($path)) {
@@ -658,7 +659,8 @@ class ThemisDB_Benchmark_Visualizer {
             return new WP_Error('invalid_catalog', __('Benchmark-Katalog enthaelt keine gueltige records-Liste.', 'themisdb-benchmark-visualizer'));
         }
 
-        $parsed_data = $this->parse_catalog_records($payload['records'], $metric, $category);
+        $is_bundled_demo = ! empty( $payload['demo'] );
+        $parsed_data = $this->parse_catalog_records($payload['records'], $metric, $category, $is_bundled_demo);
         if (is_wp_error($parsed_data)) {
             return $parsed_data;
         }
@@ -670,7 +672,11 @@ class ThemisDB_Benchmark_Visualizer {
             'category' => $category,
             'summary' => $parsed_data['summary'],
             'description' => $description,
-            'source' => array('type' => 'catalog', 'file' => basename($catalog_path), 'modified' => gmdate('c', filemtime($catalog_path))),
+            'source' => array(
+                'type' => $is_bundled_demo ? 'demo' : 'catalog',
+                'file' => basename($catalog_path),
+                'modified' => gmdate('c', filemtime($catalog_path)),
+            ),
         );
     }
 

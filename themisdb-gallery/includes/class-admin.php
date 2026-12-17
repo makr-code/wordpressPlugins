@@ -79,7 +79,7 @@ class ThemisDB_Gallery_Admin {
             array($this, 'render_text_field'),
             'themisdb-gallery',
             'themisdb_gallery_api_keys',
-            array('option' => 'themisdb_gallery_unsplash_key', 'description' => __('Erhalten Sie einen kostenlosen API-Schlüssel auf <a href="https://unsplash.com/developers" target="_blank">unsplash.com/developers</a>', 'themisdb-gallery'))
+            array('option' => 'themisdb_gallery_unsplash_key', 'description' => __('Erhalten Sie einen kostenlosen API-Schlüssel auf <a href="https://unsplash.com/developers" target="_blank" rel="noopener noreferrer">unsplash.com/developers</a>', 'themisdb-gallery'))
         );
         
         register_setting('themisdb_gallery_options', 'themisdb_gallery_pexels_key', array('sanitize_callback' => 'sanitize_text_field'));
@@ -89,7 +89,7 @@ class ThemisDB_Gallery_Admin {
             array($this, 'render_text_field'),
             'themisdb-gallery',
             'themisdb_gallery_api_keys',
-            array('option' => 'themisdb_gallery_pexels_key', 'description' => __('Erhalten Sie einen kostenlosen API-Schlüssel auf <a href="https://www.pexels.com/api/" target="_blank">pexels.com/api</a>', 'themisdb-gallery'))
+            array('option' => 'themisdb_gallery_pexels_key', 'description' => __('Erhalten Sie einen kostenlosen API-Schlüssel auf <a href="https://www.pexels.com/api/" target="_blank" rel="noopener noreferrer">pexels.com/api</a>', 'themisdb-gallery'))
         );
         
         register_setting('themisdb_gallery_options', 'themisdb_gallery_pixabay_key', array('sanitize_callback' => 'sanitize_text_field'));
@@ -99,7 +99,7 @@ class ThemisDB_Gallery_Admin {
             array($this, 'render_text_field'),
             'themisdb-gallery',
             'themisdb_gallery_api_keys',
-            array('option' => 'themisdb_gallery_pixabay_key', 'description' => __('Erhalten Sie einen kostenlosen API-Schlüssel auf <a href="https://pixabay.com/api/docs/" target="_blank">pixabay.com/api</a>', 'themisdb-gallery'))
+            array('option' => 'themisdb_gallery_pixabay_key', 'description' => __('Erhalten Sie einen kostenlosen API-Schlüssel auf <a href="https://pixabay.com/api/docs/" target="_blank" rel="noopener noreferrer">pixabay.com/api</a>', 'themisdb-gallery'))
         );
         
         register_setting('themisdb_gallery_options', 'themisdb_gallery_openai_key', array('sanitize_callback' => 'sanitize_text_field'));
@@ -109,7 +109,7 @@ class ThemisDB_Gallery_Admin {
             array($this, 'render_text_field'),
             'themisdb-gallery',
             'themisdb_gallery_api_keys',
-            array('option' => 'themisdb_gallery_openai_key', 'description' => __('Für AI-Bildgenerierung mit DALL-E. Erhalten Sie einen API-Schlüssel auf <a href="https://platform.openai.com/api-keys" target="_blank">platform.openai.com</a>', 'themisdb-gallery'))
+            array('option' => 'themisdb_gallery_openai_key', 'description' => __('Für AI-Bildgenerierung mit DALL-E. Erhalten Sie einen API-Schlüssel auf <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">platform.openai.com</a>', 'themisdb-gallery'))
         );
         
         // General settings section
@@ -617,8 +617,13 @@ add_action('wp_ajax_themisdb_gallery_clear_cache', function() {
     }
     
     global $wpdb;
-    $wpdb->query("DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_themisdb_gallery_%'");
-    $wpdb->query("DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_timeout_themisdb_gallery_%'");
+    $wpdb->query(
+        $wpdb->prepare(
+            "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s",
+            $wpdb->esc_like('_transient_themisdb_gallery_') . '%',
+            $wpdb->esc_like('_transient_timeout_themisdb_gallery_') . '%'
+        )
+    );
     
     wp_send_json_success(array('message' => __('Cache erfolgreich geleert', 'themisdb-gallery')));
 });

@@ -361,11 +361,14 @@ class TDSS_Receiver {
 				return $meta_result;
 			}
 			if ( 'attachment' === $type && ! empty( $operation['asset']['sha256'] ) ) {
-				require_once ABSPATH . 'wp-admin/includes/image.php';
-				$file = get_attached_file( $post_id, true );
-				$metadata = $file ? wp_generate_attachment_metadata( $post_id, $file ) : array();
-				if ( ! empty( $metadata ) ) {
-					wp_update_attachment_metadata( $post_id, $metadata );
+				$metadata = wp_get_attachment_metadata( $post_id );
+				if ( ! is_array( $metadata ) || empty( $metadata ) ) {
+					require_once ABSPATH . 'wp-admin/includes/image.php';
+					$file = get_attached_file( $post_id, true );
+					$metadata = $file ? wp_generate_attachment_metadata( $post_id, $file ) : array();
+					if ( ! empty( $metadata ) ) {
+						wp_update_attachment_metadata( $post_id, $metadata );
+					}
 				}
 			}
 			self::apply_post_terms( $post_id, (array) ( $operation['terms'] ?? array() ), $revision, $rollback );

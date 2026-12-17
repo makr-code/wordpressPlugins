@@ -73,12 +73,12 @@
                     if (response.success && response.data.images) {
                         displayResults(response.data.images);
                     } else {
-                        $results.html('<div class="themisdb-admin-error">' + (response.data.message || themisdbGalleryAdmin.noResults) + '</div>');
+                        $results.html('<div class="themisdb-admin-error">' + escapeHtml(response.data.message || themisdbGalleryAdmin.noResults) + '</div>');
                     }
                 },
                 error: function() {
                     $btn.prop('disabled', false).text('Suchen');
-                    $results.html('<div class="themisdb-admin-error">' + themisdbGalleryAdmin.error + '</div>');
+                    $results.html('<div class="themisdb-admin-error">' + escapeHtml(themisdbGalleryAdmin.error) + '</div>');
                 }
             });
         }
@@ -107,12 +107,12 @@
                     if (response.success && response.data.image) {
                         displayResults([response.data.image]);
                     } else {
-                        $results.html('<div class="themisdb-admin-error">' + (response.data.message || themisdbGalleryAdmin.error) + '</div>');
+                        $results.html('<div class="themisdb-admin-error">' + escapeHtml(response.data.message || themisdbGalleryAdmin.error) + '</div>');
                     }
                 },
                 error: function() {
                     $btn.prop('disabled', false).text('AI Generieren');
-                    $results.html('<div class="themisdb-admin-error">' + themisdbGalleryAdmin.error + '</div>');
+                    $results.html('<div class="themisdb-admin-error">' + escapeHtml(themisdbGalleryAdmin.error) + '</div>');
                 }
             });
         }
@@ -124,16 +124,16 @@
             var $results = $('#themisdb-gallery-results');
             
             if (!images || images.length === 0) {
-                $results.html('<div class="themisdb-admin-error">' + themisdbGalleryAdmin.noResults + '</div>');
+                $results.html('<div class="themisdb-admin-error">' + escapeHtml(themisdbGalleryAdmin.noResults) + '</div>');
                 return;
             }
             
             var html = '<div class="themisdb-admin-image-grid">';
             
             images.forEach(function(image) {
-                html += '<div class="themisdb-admin-image-item" data-image=\'' + JSON.stringify(image) + '\'>';
+                html += '<div class="themisdb-admin-image-item" data-image=\'' + escapeHtml(JSON.stringify(image)) + '\'>';
                 html += '<img src="' + escapeHtml(image.thumb) + '" alt="' + escapeHtml(image.title) + '" />';
-                html += '<button class="themisdb-insert-image-btn">' + themisdbGalleryAdmin.insertImage + '</button>';
+                html += '<button class="themisdb-insert-image-btn">' + escapeHtml(themisdbGalleryAdmin.insertImage) + '</button>';
                 html += '<div class="themisdb-admin-image-overlay">';
                 html += '<div class="themisdb-admin-image-source">' + escapeHtml(image.source) + '</div>';
                 html += '<div>' + escapeHtml(image.author) + '</div>';
@@ -174,7 +174,7 @@
                     if (response.success) {
                         // Insert into editor
                         var html = '<figure class="wp-block-image">';
-                        html += '<img src="' + response.data.url + '" alt="' + imageData.title + '" />';
+                        html += '<img src="' + escapeHtml(response.data.url) + '" alt="' + escapeHtml(imageData.title) + '" />';
                         if (response.data.attribution) {
                             html += '<figcaption>' + response.data.attribution + '</figcaption>';
                         }

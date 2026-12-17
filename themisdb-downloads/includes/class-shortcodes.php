@@ -148,7 +148,7 @@ class ThemisDB_Downloads_Shortcodes {
                 $html = '<span class="themisdb-date">' . date_i18n(get_option('date_format'), strtotime($latest['published_at'])) . '</span>';
                 break;
             case 'link':
-                $html = '<a href="' . esc_url($latest['html_url']) . '" class="themisdb-link" target="_blank">Neueste Version: ' . esc_html($latest['version']) . '</a>';
+                $html = '<a href="' . esc_url($latest['html_url']) . '" class="themisdb-link" target="_blank" rel="noopener noreferrer">Neueste Version: ' . esc_html($latest['version']) . '</a>';
                 break;
             default:
                 $html = esc_html($latest['version']);
@@ -260,7 +260,8 @@ class ThemisDB_Downloads_Shortcodes {
                                         <div class="download-info">
                                             <a href="<?php echo esc_url($asset['download_url']); ?>" 
                                                class="download-link" 
-                                               target="_blank">
+                                               target="_blank"
+                                               rel="noopener noreferrer">
                                                 <?php echo esc_html($asset['name']); ?>
                                             </a>
                                             <div class="download-meta">
@@ -329,7 +330,8 @@ class ThemisDB_Downloads_Shortcodes {
                                 <?php if (strpos($asset['name'], 'SHA256') === false): ?>
                                     <a href="<?php echo esc_url($asset['download_url']); ?>" 
                                        class="download-link-compact"
-                                       target="_blank">
+                                       target="_blank"
+                                       rel="noopener noreferrer">
                                         <?php echo esc_html($asset['name']); ?>
                                     </a>
                                 <?php endif; ?>
@@ -381,7 +383,8 @@ class ThemisDB_Downloads_Shortcodes {
                                 <td>
                                     <a href="<?php echo esc_url($asset['download_url']); ?>" 
                                        class="button button-small"
-                                       target="_blank">
+                                       target="_blank"
+                                       rel="noopener noreferrer">
                                         Download
                                     </a>
                                 </td>

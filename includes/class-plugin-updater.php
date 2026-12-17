@@ -331,7 +331,7 @@ class ThemisDB_Plugin_Updater {
         $table = $wpdb->prefix . 'themisdb_update_check_log';
         
         // Create table if not exists
-        if ($wpdb->get_var("SHOW TABLES LIKE '$table'") !== $table) {
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) !== $table) {
             return;
         }
         

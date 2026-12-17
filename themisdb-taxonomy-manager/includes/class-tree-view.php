@@ -251,6 +251,7 @@ class ThemisDB_Tree_View {
                     <a href="<?php echo esc_url(get_term_link($term)); ?>" 
                        class="tree-action-view" 
                        target="_blank"
+                       rel="noopener noreferrer"
                        aria-label="<?php printf(esc_attr__('View %s', 'themisdb-taxonomy'), esc_attr($term->name)); ?>"><?php _e('View', 'themisdb-taxonomy'); ?></a>
                 </span>
             </div>

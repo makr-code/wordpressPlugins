@@ -4,7 +4,7 @@
  * Plugin URI: https://github.com/makr-code/wordpressPlugins
  * Update URI: https://github.com/makr-code/wordpressPlugins
  * Description: Plugin for ThemisDB.
- * Version: 1.1.1
+ * Version: 1.1.2
  * Author: makr-code
  * Author URI: https://github.com/makr-code/wordpressPlugins
  * License: MIT
@@ -19,7 +19,7 @@
 ║ ThemisDB - Hybrid Database System                                   ║
 ╠═════════════════════════════════════════════════════════════════════╣
   File:            themisdb-wiki-integration.php                      ║
-    Version:         1.1.1                                              ║
+    Version:         1.1.2                                              ║
   Last Modified:   2026-03-09 04:08:23                                ║
   Author:          makr-code                                            ║
 ╠═════════════════════════════════════════════════════════════════════╣
@@ -47,7 +47,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Plugin constants
-define('THEMISDB_WIKI_VERSION', '1.1.1');
+define('THEMISDB_WIKI_VERSION', '1.1.2');
 define('THEMISDB_WIKI_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('THEMISDB_WIKI_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('THEMISDB_WIKI_PLUGIN_FILE', __FILE__);
@@ -860,7 +860,11 @@ class ThemisDB_Wiki_Integration {
         
         // Delete all transients starting with 'github_'
         $wpdb->query(
-            "DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_github_%' OR option_name LIKE '_transient_timeout_github_%'"
+            $wpdb->prepare(
+                "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s",
+                $wpdb->esc_like('_transient_github_') . '%',
+                $wpdb->esc_like('_transient_timeout_github_') . '%'
+            )
         );
     }
 }

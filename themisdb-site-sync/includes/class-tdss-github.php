@@ -162,7 +162,58 @@ class TDSS_GitHub {
 	}
 
 	private function upload_asset( $upload_url, $path, $name ) {
-		$body = file_get_contents( $path );
+		$stream = fopen( $path, 'rb' );
+		$size = filesize( $path );
+		if ( false === $stream || false === $size ) {
+			return new WP_Error( 'tdss_asset_read', 'Release-Asset konnte nicht gelesen werden.' );
+		}
+		if ( function_exists( 'curl_init' ) ) {
+			$headers = $this->headers(
+				array(
+					'Content-Type'   => 'application/zip',
+					'Content-Length' => (string) $size,
+				)
+			);
+			$curl_headers = array();
+			foreach ( $headers as $header => $value ) {
+				$curl_headers[] = $header . ': ' . $value;
+			}
+			$curl = curl_init( $upload_url . '?name=' . rawurlencode( $name ) );
+			curl_setopt_array(
+				$curl,
+				array(
+					CURLOPT_POST           => true,
+					CURLOPT_UPLOAD         => true,
+					CURLOPT_CUSTOMREQUEST  => 'POST',
+					CURLOPT_INFILE         => $stream,
+					CURLOPT_INFILESIZE     => $size,
+					CURLOPT_HTTPHEADER     => $curl_headers,
+					CURLOPT_RETURNTRANSFER => true,
+					CURLOPT_TIMEOUT        => 300,
+				)
+			);
+			$body = curl_exec( $curl );
+			$status = (int) curl_getinfo( $curl, CURLINFO_RESPONSE_CODE );
+			$error = curl_error( $curl );
+			curl_close( $curl );
+			fclose( $stream );
+			if ( false === $body ) {
+				return new WP_Error( 'tdss_asset_upload', 'Release-Asset konnte nicht gestreamt werden.', array( 'error' => $error ) );
+			}
+			$decoded = json_decode( (string) $body, true );
+			if ( $status >= 200 && $status < 300 ) {
+				return is_array( $decoded ) ? $decoded : array();
+			}
+			$message = is_array( $decoded ) ? (string) ( $decoded['message'] ?? '' ) : '';
+			return new WP_Error(
+				'github_http_' . $status,
+				'' !== $message ? $message : 'GitHub API request failed.',
+				array( 'status' => $status )
+			);
+		}
+		rewind( $stream );
+		$body = stream_get_contents( $stream );
+		fclose( $stream );
 		if ( false === $body ) {
 			return new WP_Error( 'tdss_asset_read', 'Release-Asset konnte nicht gelesen werden.' );
 		}

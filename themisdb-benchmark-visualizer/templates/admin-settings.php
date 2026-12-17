@@ -431,7 +431,7 @@ $_tbv_url = function ( $tab ) use ( $_tbv_page ) {
         <p>
             <strong><?php _e( 'Version:', 'themisdb-benchmark-visualizer' ); ?></strong> <?php echo esc_html( THEMISDB_BV_VERSION ); ?>&nbsp;&nbsp;
             <strong><?php _e( 'GitHub:', 'themisdb-benchmark-visualizer' ); ?></strong>
-            <a href="https://github.com/makr-code/wordpressPlugins" target="_blank" rel="noopener">makr-code/wordpressPlugins</a>
+            <a href="https://github.com/makr-code/wordpressPlugins" target="_blank" rel="noopener noreferrer">makr-code/wordpressPlugins</a>
         </p>
     </div>
 

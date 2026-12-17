@@ -61,10 +61,14 @@
             var lightbox = $('<div class="themisdb-lightbox">' +
                 '<div class="themisdb-lightbox-overlay"></div>' +
                 '<div class="themisdb-lightbox-content">' +
-                '<img src="' + imageUrl + '" alt="' + imageTitle + '" />' +
+                '<img alt="" />' +
                 '<button class="themisdb-lightbox-close">&times;</button>' +
                 '</div>' +
                 '</div>');
+            lightbox.find('img').attr({
+                src: imageUrl,
+                alt: imageTitle || ''
+            });
             
             $('body').append(lightbox);
             lightbox.fadeIn(200);

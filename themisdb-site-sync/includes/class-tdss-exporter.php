@@ -304,7 +304,9 @@ class TDSS_Exporter {
 				continue;
 			}
 			foreach ( self::dependency_post_ids( $post ) as $dependency_id ) {
-				$dependency_queue[] = (int) $dependency_id;
+				if ( self::dependency_needs_operation( (int) $dependency_id, $base_revision ) ) {
+					$dependency_queue[] = (int) $dependency_id;
+				}
 			}
 			$post_terms = wp_get_object_terms(
 				$post->ID,
@@ -344,7 +346,10 @@ class TDSS_Exporter {
 				$seen_posts
 			);
 			foreach ( self::dependency_post_ids( $dependency ) as $dependency_id ) {
-				if ( ! in_array( (int) $dependency_id, $dependency_queue, true ) ) {
+				if (
+					self::dependency_needs_operation( (int) $dependency_id, $base_revision )
+					&& ! in_array( (int) $dependency_id, $dependency_queue, true )
+				) {
 					$dependency_queue[] = (int) $dependency_id;
 				}
 			}
@@ -751,6 +756,21 @@ class TDSS_Exporter {
 		$table = $wpdb->prefix . 'tdss_changes';
 		$placeholders = implode( ',', array_fill( 0, count( $change_ids ), '%d' ) );
 		$wpdb->query( $wpdb->prepare( "UPDATE {$table} SET processed_revision = %d WHERE id IN ({$placeholders})", array_merge( array( $revision ), $change_ids ) ) );
+	}
+
+	private static function dependency_needs_operation( $post_id, $base_revision ) {
+		if ( 0 === (int) $base_revision ) {
+			return true;
+		}
+		global $wpdb;
+		$table = $wpdb->prefix . 'tdss_changes';
+		$processed_revision = $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT processed_revision FROM {$table} WHERE entity_type = 'post' AND entity_id = %d",
+				(int) $post_id
+			)
+		);
+		return null === $processed_revision || 0 === (int) $processed_revision;
 	}
 
 	private static function store_release( $revision, $base_revision, $tag, $asset, $sha256, $path ) {

@@ -73,12 +73,12 @@
                     if (response.success && response.data.images) {
                         displayResults(response.data.images);
                     } else {
-                        $results.html('<div class="themisdb-media-error" style="text-align: center; padding: 40px; color: #a00;">' + (response.data.message || themisdbGalleryMediaTab.noResults) + '</div>');
+                        $results.html('<div class="themisdb-media-error" style="text-align: center; padding: 40px; color: #a00;">' + escapeHtml(response.data.message || themisdbGalleryMediaTab.noResults) + '</div>');
                     }
                 },
                 error: function() {
                     $btn.prop('disabled', false).text(themisdbGalleryMediaTab.searchBtn);
-                    $results.html('<div class="themisdb-media-error" style="text-align: center; padding: 40px; color: #a00;">' + themisdbGalleryMediaTab.error + '</div>');
+                    $results.html('<div class="themisdb-media-error" style="text-align: center; padding: 40px; color: #a00;">' + escapeHtml(themisdbGalleryMediaTab.error) + '</div>');
                 }
             });
         }
@@ -107,12 +107,12 @@
                     if (response.success && response.data.image) {
                         displayResults([response.data.image]);
                     } else {
-                        $results.html('<div class="themisdb-media-error" style="text-align: center; padding: 40px; color: #a00;">' + (response.data.message || themisdbGalleryMediaTab.error) + '</div>');
+                        $results.html('<div class="themisdb-media-error" style="text-align: center; padding: 40px; color: #a00;">' + escapeHtml(response.data.message || themisdbGalleryMediaTab.error) + '</div>');
                     }
                 },
                 error: function() {
                     $btn.prop('disabled', false).text(themisdbGalleryMediaTab.generateAIBtn);
-                    $results.html('<div class="themisdb-media-error" style="text-align: center; padding: 40px; color: #a00;">' + themisdbGalleryMediaTab.error + '</div>');
+                    $results.html('<div class="themisdb-media-error" style="text-align: center; padding: 40px; color: #a00;">' + escapeHtml(themisdbGalleryMediaTab.error) + '</div>');
                 }
             });
         }
@@ -124,20 +124,20 @@
             var $results = $('#themisdb-gallery-media-results');
             
             if (!images || images.length === 0) {
-                $results.html('<div class="themisdb-media-error" style="text-align: center; padding: 40px; color: #a00;">' + themisdbGalleryMediaTab.noResults + '</div>');
+                $results.html('<div class="themisdb-media-error" style="text-align: center; padding: 40px; color: #a00;">' + escapeHtml(themisdbGalleryMediaTab.noResults) + '</div>');
                 return;
             }
             
             var html = '<div class="themisdb-media-image-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 15px; padding: 10px;">';
             
             images.forEach(function(image) {
-                html += '<div class="themisdb-media-image-item" data-image=\'' + JSON.stringify(image) + '\' style="position: relative; border: 1px solid #ddd; border-radius: 4px; overflow: hidden; cursor: pointer; transition: all 0.2s;">';
+                html += '<div class="themisdb-media-image-item" data-image=\'' + escapeHtml(JSON.stringify(image)) + '\' style="position: relative; border: 1px solid #ddd; border-radius: 4px; overflow: hidden; cursor: pointer; transition: all 0.2s;">';
                 html += '<img src="' + escapeHtml(image.thumb) + '" alt="' + escapeHtml(image.title) + '" style="width: 100%; height: 150px; object-fit: cover; display: block;" />';
                 html += '<div class="themisdb-media-image-overlay" style="position: absolute; bottom: 0; left: 0; right: 0; background: rgba(0,0,0,0.8); color: white; padding: 8px; font-size: 11px; opacity: 0; transition: opacity 0.2s;">';
                 html += '<div style="font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">' + escapeHtml(image.source) + '</div>';
                 html += '<div style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">' + escapeHtml(image.author) + '</div>';
                 html += '</div>';
-                html += '<button class="themisdb-insert-media-image-btn button button-primary" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); opacity: 0; transition: opacity 0.2s; z-index: 10;">' + themisdbGalleryMediaTab.insertImage + '</button>';
+                html += '<button class="themisdb-insert-media-image-btn button button-primary" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); opacity: 0; transition: opacity 0.2s; z-index: 10;">' + escapeHtml(themisdbGalleryMediaTab.insertImage) + '</button>';
                 html += '</div>';
             });
             

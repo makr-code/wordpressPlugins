@@ -515,6 +515,10 @@ class ThemisDB_Admin_Dashboard {
      */
     public static function ajax_refresh_metrics() {
         check_ajax_referer('themisdb_dashboard_nonce', 'nonce');
+        if (!current_user_can('manage_options')) {
+            wp_send_json_error(array('message' => __('Keine Berechtigung.', 'themisdb-order-request')), 403);
+            return;
+        }
 
         $widget = isset($_POST['widget']) ? sanitize_key($_POST['widget']) : '';
 

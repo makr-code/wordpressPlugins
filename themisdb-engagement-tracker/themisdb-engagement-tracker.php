@@ -4,7 +4,7 @@
  * Plugin URI: https://github.com/makr-code/wordpressPlugins
  * Update URI: https://github.com/makr-code/wordpressPlugins
  * Description: Tracks post views, read completions and podcast plays. Exposes an engagement bonus via filter so any theme can incorporate runtime signals into its relevance score.
- * Version: 1.0.2
+ * Version: 1.0.3
  * Author: makr-code
  * Author URI: https://github.com/makr-code/wordpressPlugins
  * License: MIT
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-define( 'TDET_VERSION', '1.0.2' );
+define( 'TDET_VERSION', '1.0.3' );
 define( 'TDET_FILE', __FILE__ );
 define( 'TDET_DIR', plugin_dir_path( __FILE__ ) );
 define( 'TDET_URL', plugin_dir_url( __FILE__ ) );

@@ -227,7 +227,7 @@ class ThemisDB_Compendium_Downloads {
                 $output .= '<p class="themisdb-item-size">' . $this->format_file_size($size) . '</p>';
             }
             
-            $output .= '<a href="' . esc_url($url) . '" class="themisdb-download-button" data-asset="' . esc_attr($name) . '" target="_blank" rel="noopener">';
+            $output .= '<a href="' . esc_url($url) . '" class="themisdb-download-button" data-asset="' . esc_attr($name) . '" target="_blank" rel="noopener noreferrer">';
             $output .= '<span class="themisdb-button-icon">⬇️</span> ';
             $output .= __('PDF herunterladen', 'themisdb-compendium-downloads');
             $output .= '</a>';
@@ -241,7 +241,7 @@ class ThemisDB_Compendium_Downloads {
         // Footer with GitHub link
         $output .= '<div class="themisdb-compendium-footer">';
         $output .= '<p class="themisdb-github-link">';
-        $output .= '<a href="' . esc_url($release_data['html_url']) . '" target="_blank" rel="noopener">';
+        $output .= '<a href="' . esc_url($release_data['html_url']) . '" target="_blank" rel="noopener noreferrer">';
         $output .= '<span class="themisdb-github-icon">🔗</span> ';
         $output .= __('Alle Versionen auf GitHub anzeigen', 'themisdb-compendium-downloads');
         $output .= '</a>';

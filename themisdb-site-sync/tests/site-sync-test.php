@@ -214,6 +214,34 @@ tdss_check(
 	in_array( $factory_attachment_uuid, array_column( $article_build['operations'], 'entity_uuid' ), true ),
 	'Factory media referenced by upload URL is included as a dependency'
 );
+global $wpdb;
+$factory_change_table = $wpdb->prefix . 'tdss_changes';
+TDSS_State::record_change( 'post', $factory_attachment_id, $factory_attachment_uuid, 'upsert' );
+$wpdb->update(
+	$factory_change_table,
+	array( 'processed_revision' => 47 ),
+	array( 'entity_type' => 'post', 'entity_id' => $factory_attachment_id ),
+	array( '%d' ),
+	array( '%s', '%d' )
+);
+$incremental_article_build = $build_method->invoke(
+	null,
+	47,
+	48,
+	trailingslashit( $article_storage ),
+	array( $selected_post_id )
+);
+$incremental_uuids = array_column( $incremental_article_build['operations'], 'entity_uuid' );
+tdss_check(
+	in_array( TDSS_State::post_uuid( $selected_post_id ), $incremental_uuids, true )
+		&& ! in_array( $factory_attachment_uuid, $incremental_uuids, true ),
+	'Incremental article deltas reference synchronized media without repackaging it'
+);
+$wpdb->delete(
+	$factory_change_table,
+	array( 'entity_type' => 'post', 'entity_id' => $factory_attachment_id ),
+	array( '%s', '%d' )
+);
 if ( $guest_author_id ) {
 	tdss_check(
 		in_array( TDSS_State::post_uuid( $guest_author_id ), array_column( $article_build['operations'], 'entity_uuid' ), true ),

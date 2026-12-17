@@ -80,7 +80,8 @@ def test_good_markdown_renders_structured_html():
         base_url="http://localhost/wordpress",
     )
     assert "<table>" in html
-    assert "<h1>" in html
+    assert "<h1>" not in html
+    assert "<h2>" in html
     assert "<pre><code" in html
     assert "<blockquote>" in html
     assert "<!--" not in html
@@ -135,6 +136,38 @@ def test_wikipedia_injection_returns_original_when_no_terms_match():
     html = '<section><img src="https://example.test/image.jpg"></section><p>Neutraler Text.</p>'
 
     assert docs_import.inject_wikipedia_links(html) == html
+
+
+def test_article_html_hardening_demotes_h1_and_secures_blank_links():
+    html = '<h1>Duplicate title</h1><a href="https://example.test" target="_blank">Example</a>'
+
+    result = docs_import.harden_article_html(html)
+
+    assert "<h1" not in result
+    assert "<h2>Duplicate title</h2>" in result
+    assert 'rel="noopener noreferrer"' in result
+
+
+def test_article_html_hardening_adds_wordpress_media_dimensions():
+    source = "https://themisdb.org/wp-content/uploads/2026/04/example-640x360.png?resize=1"
+    html = f'<img src="{source}" alt="Example" />'
+
+    result = docs_import.harden_article_html(
+        html,
+        {"https://themisdb.org/wp-content/uploads/2026/04/example.png": (1920, 1080)},
+    )
+
+    assert 'width="1920"' in result
+    assert 'height="1080"' in result
+
+
+def test_image_dimension_attributes_are_added_for_real_images(tmp_path):
+    from PIL import Image
+
+    image = tmp_path / "example.png"
+    Image.new("RGB", (640, 360), "white").save(image)
+
+    assert docs_import.image_dimension_attributes(image) == ' width="640" height="360"'
 
 
 def test_wikipedia_only_update_preserves_existing_media(monkeypatch, tmp_path):
@@ -393,7 +426,8 @@ def test_markdown_standard_features_render_cleanly():
         doc_lookup={"about.md": "about-page"},
         base_url="http://localhost/wordpress",
     )
-    assert "<h1>" in html
+    assert "<h1>" not in html
+    assert "<h2>Markdown Standards Check</h2>" in html
     assert "<h2>" in html
     assert "<table>" in html
     assert "<blockquote>" in html
@@ -410,7 +444,8 @@ def test_markdown_advanced_standard_features_render_cleanly():
         doc_lookup={"about.md": "about-page"},
         base_url="http://localhost/wordpress",
     )
-    assert "<h1>" in html
+    assert "<h1>" not in html
+    assert "<h2>Advanced Markdown Standards</h2>" in html
     assert "<h2>" in html
     assert "<table>" in html
     assert "<blockquote>" in html

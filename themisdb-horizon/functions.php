@@ -629,7 +629,7 @@ function themisdb_theme_render_downloads_from_plugin( $html, $releases, $atts ) 
 				if ( '' === $name || '' === $url ) {
 					continue;
 				}
-				echo '<li><a href="' . esc_url( $url ) . '" target="_blank" rel="noopener" style="color:#0c4a6e;text-decoration:none;font-weight:700;">' . esc_html( $name ) . '</a></li>';
+				echo '<li><a href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer" style="color:#0c4a6e;text-decoration:none;font-weight:700;">' . esc_html( $name ) . '</a></li>';
 				$count++;
 			}
 			echo '</ul>';
@@ -674,7 +674,7 @@ function themisdb_theme_render_docker_downloads_from_plugin( $html, $tags, $atts
 		}
 
 		if ( ! empty( $tag_url ) ) {
-			echo '<a href="' . esc_url( $tag_url ) . '" target="_blank" rel="noopener" style="color:#0c4a6e;text-decoration:none;font-weight:700;">' . esc_html__( 'Auf Docker Hub öffnen', 'themisdb-theme' ) . '</a>';
+			echo '<a href="' . esc_url( $tag_url ) . '" target="_blank" rel="noopener noreferrer" style="color:#0c4a6e;text-decoration:none;font-weight:700;">' . esc_html__( 'Auf Docker Hub öffnen', 'themisdb-theme' ) . '</a>';
 		}
 		echo '</article>';
 	}
@@ -733,7 +733,7 @@ function themisdb_theme_render_compendium_downloads_from_plugin( $html, $release
 		if ( $size > 0 ) {
 			echo '<p style="margin:0 0 .7rem;color:#64748b;font-size:.78rem;">' . esc_html( size_format( $size ) ) . '</p>';
 		}
-		echo '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener" style="color:#0c4a6e;text-decoration:none;font-weight:700;">' . esc_html__( 'PDF herunterladen', 'themisdb-theme' ) . '</a>';
+		echo '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer" style="color:#0c4a6e;text-decoration:none;font-weight:700;">' . esc_html__( 'PDF herunterladen', 'themisdb-theme' ) . '</a>';
 		echo '</article>';
 	}
 	echo '</div>';
@@ -762,7 +762,7 @@ function themisdb_theme_render_latest_from_plugin( $html, $payload, $atts ) {
 	}
 
 	if ( 'link' === $show && '' !== $url ) {
-		return '<a href="' . esc_url( $url ) . '" class="themisdb-link" target="_blank" rel="noopener">' . esc_html__( 'Neueste Version:', 'themisdb-theme' ) . ' ' . esc_html( $version ) . '</a>';
+		return '<a href="' . esc_url( $url ) . '" class="themisdb-link" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Neueste Version:', 'themisdb-theme' ) . ' ' . esc_html( $version ) . '</a>';
 	}
 
 	return '<span class="themisdb-version">' . esc_html( $version ) . '</span>';
@@ -900,7 +900,7 @@ function themisdb_theme_render_release_timeline_from_plugin( $html, $timeline_da
 			echo '<p style="margin:0 0 .55rem;color:#475569;font-size:.9rem;">' . esc_html( $name ) . '</p>';
 		}
 		if ( '' !== $url ) {
-			echo '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener" style="color:#0c4a6e;text-decoration:none;font-weight:700;">' . esc_html__( 'Release öffnen', 'themisdb-theme' ) . '</a>';
+			echo '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer" style="color:#0c4a6e;text-decoration:none;font-weight:700;">' . esc_html__( 'Release öffnen', 'themisdb-theme' ) . '</a>';
 		}
 		echo '</article>';
 	}

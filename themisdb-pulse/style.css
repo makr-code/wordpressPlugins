@@ -4,7 +4,7 @@ Theme URI: https://github.com/makr-code/wordpressPlugins
 Author: ThemisDB Team
 Author URI: https://github.com/makr-code
 Description: Moderne v3-Basis für redaktionelle Inhalte, lokale Qualitätssicherung und neue UI-Iterationen.
-Version: 3.5.2
+Version: 3.5.6
 Requires at least: 7.1
 Tested up to: 7.1
 Requires PHP: 7.4
@@ -5641,6 +5641,7 @@ body.tv3-lightbox-open {
 }
 
 .tv3-docs-main-shell {
+    width: 100%;
     padding-top: 0.75rem;
     padding-bottom: 2rem;
     max-width: 1200px;
@@ -5970,11 +5971,33 @@ body.tv3-lightbox-open {
     text-decoration: none;
 }
 
-.tv3-docs-layout-columns {
-    display: grid;
+.wp-block-columns.tv3-docs-layout-columns {
+    display: grid !important;
     grid-template-columns: 280px minmax(0, 1fr);
     align-items: start;
     column-gap: clamp(1rem, 2vw, 2rem);
+    width: 100%;
+    max-width: 100%;
+    flex-wrap: nowrap !important;
+}
+
+.wp-block-columns.tv3-docs-layout-columns > .wp-block-column {
+    flex: initial !important;
+    flex-basis: auto !important;
+    min-width: 0;
+}
+
+.tv3-docs-content-col .tv3-docs-grid-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.tv3-docs-library {
+    margin-top: 2rem;
+}
+
+.tv3-docs-library-intro {
+    color: #64748b;
+    margin-bottom: 1.5rem;
 }
 
 .tv3-docs-sidebar-col-fixed {
@@ -5988,7 +6011,7 @@ body.tv3-lightbox-open {
 }
 
 @media (max-width: 980px) {
-    .tv3-docs-layout-columns {
+    .wp-block-columns.tv3-docs-layout-columns {
         grid-template-columns: 1fr;
     }
 
@@ -5999,6 +6022,10 @@ body.tv3-lightbox-open {
 
     .tv3-docs-hero {
         grid-template-columns: 1fr;
+    }
+
+    .tv3-docs-content-col .tv3-docs-grid-cards {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .tv3-docs-structure-grid {
@@ -6030,6 +6057,10 @@ body.tv3-lightbox-open {
 
     .tv3-docs-sidebar-nav-list a {
         padding: 0.6rem 0.7rem;
+    }
+
+    .tv3-docs-content-col .tv3-docs-grid-cards {
+        grid-template-columns: 1fr;
     }
 }
 

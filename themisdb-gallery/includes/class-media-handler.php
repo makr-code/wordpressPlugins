@@ -241,7 +241,7 @@ class ThemisDB_Gallery_Media_Handler {
         if (!empty($image_data['author'])) {
             if (!empty($image_data['author_url'])) {
                 $parts[] = sprintf(
-                    'Foto von <a href="%s" target="_blank" rel="noopener">%s</a>',
+                    'Foto von <a href="%s" target="_blank" rel="noopener noreferrer">%s</a>',
                     esc_url($image_data['author_url']),
                     esc_html($image_data['author'])
                 );
@@ -254,7 +254,7 @@ class ThemisDB_Gallery_Media_Handler {
         if (!empty($image_data['source'])) {
             if (!empty($image_data['source_url'])) {
                 $parts[] = sprintf(
-                    'auf <a href="%s" target="_blank" rel="noopener">%s</a>',
+                    'auf <a href="%s" target="_blank" rel="noopener noreferrer">%s</a>',
                     esc_url($image_data['source_url']),
                     esc_html($image_data['source'])
                 );
@@ -267,7 +267,7 @@ class ThemisDB_Gallery_Media_Handler {
         if (!empty($image_data['license'])) {
             if (!empty($image_data['license_url'])) {
                 $parts[] = sprintf(
-                    '(<a href="%s" target="_blank" rel="noopener">%s</a>)',
+                    '(<a href="%s" target="_blank" rel="noopener noreferrer">%s</a>)',
                     esc_url($image_data['license_url']),
                     esc_html($image_data['license'])
                 );
