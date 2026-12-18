@@ -22,6 +22,33 @@ def load_fixture(name: str) -> str:
     return (FIXTURE_DIR / name).read_text(encoding="utf-8")
 
 
+def test_module_excerpt_replaces_raw_mixed_language_source_copy():
+    excerpt = docs_import.normalize_document_excerpt(
+        "Voice in ThemisDB",
+        "Das Modul Voice stellt speech-driven interaction, session orchestration, and voice-runtime utilities. "
+        "Fuer Querschnittskontext wird das Modul mit dem Compendium verknuepft. Kern-Features im Detail.",
+        ["documentation", "voice"],
+    )
+
+    assert excerpt == (
+        "Dokumentation zum Modul Voice: Architektur, zentrale Funktionen, "
+        "Integrationspunkte und betriebliche Hinweise für ThemisDB."
+    )
+
+
+def test_editorial_excerpt_keeps_substantive_custom_summary():
+    summary = "Beschreibt Aufbau, Konfiguration und typische Integrationswege des Voice-Moduls in ThemisDB."
+
+    assert docs_import.normalize_document_excerpt("Voice in ThemisDB", summary, ["voice"]) == summary
+
+
+def test_module_acronyms_are_normalized_in_titles():
+    assert docs_import.normalize_document_title("Api in ThemisDB") == "API in ThemisDB"
+    assert docs_import.normalize_document_title("Ai in ThemisDB") == "AI in ThemisDB"
+    assert docs_import.normalize_document_title("Rag in ThemisDB") == "RAG in ThemisDB"
+    assert docs_import.normalize_document_title("Ethics-Ai in ThemisDB") == "Ethics-AI in ThemisDB"
+
+
 def test_missing_site_config_is_nonfatal_and_uses_safe_defaults(monkeypatch, tmp_path):
     monkeypatch.setattr(docs_import, "SITE_CONFIG_PATH", tmp_path / "missing-site.json")
     assert docs_import.load_site_config(required=False) == {}

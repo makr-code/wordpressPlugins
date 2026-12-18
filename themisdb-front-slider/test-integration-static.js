@@ -209,7 +209,9 @@ const cssChecks = [
   { name: '.themisdb-fs-wrapper', pattern: /\.themisdb-fs-wrapper/ },
   { name: 'CSS custom properties', pattern: /--tfs-/ },
   { name: 'Transform animations', pattern: /transform|translateX/ },
-  { name: 'Responsive design', pattern: /@media/ }
+  { name: 'Responsive design', pattern: /@media/ },
+  { name: 'Slider clips translated slides', pattern: /overflow:\s*hidden\s*!important/ },
+  { name: 'Slider paint is contained', pattern: /contain:\s*paint/ }
 ];
 
 cssChecks.forEach(check => {

@@ -1200,9 +1200,69 @@ def normalize_post_status(value: Any, default_status: str = "publish") -> str:
     return default_status if status in {"publish", "private", "pending"} else "draft"
 
 
+def normalize_document_title(title: str) -> str:
+    text = re.sub(r"\s+", " ", str(title or "")).strip()
+    module_match = re.match(r"^(.+?)\s+in\s+ThemisDB$", text, flags=re.IGNORECASE)
+    if not module_match:
+        return text
+    labels = {
+        "ai": "AI",
+        "api": "API",
+        "aql": "AQL",
+        "cdc": "CDC",
+        "llm": "LLM",
+        "rag": "RAG",
+        "rpc-grpc": "RPC-gRPC",
+    }
+    module = module_match.group(1).strip()
+    module = labels.get(module.lower(), module)
+    module = re.sub(r"\bAi\b", "AI", module)
+    module = re.sub(r"\bApi\b", "API", module)
+    module = re.sub(r"\bAql\b", "AQL", module)
+    module = re.sub(r"\bLlm\b", "LLM", module)
+    module = re.sub(r"\bRag\b", "RAG", module)
+    module = re.sub(r"\bRpc-Grpc\b", "RPC-gRPC", module)
+    return f"{module} in ThemisDB"
+
+
 def build_excerpt(title: str, tags: List[str]) -> str:
-    suffix = ", ".join(tags[:3]) if tags else "documentation"
-    return f"{title} — {suffix}"
+    clean_title = re.sub(r"\s+", " ", str(title or "")).strip()
+    module_match = re.match(r"^(.+?)\s+in\s+ThemisDB$", clean_title, flags=re.IGNORECASE)
+    if module_match:
+        labels = {
+            "ai": "AI",
+            "api": "API",
+            "aql": "AQL",
+            "cdc": "CDC",
+            "llm": "LLM",
+            "rag": "RAG",
+            "rpc-grpc": "RPC-gRPC",
+        }
+        module = module_match.group(1).strip()
+        module = labels.get(module.lower(), module)
+        return (
+            f"Dokumentation zum Modul {module}: Architektur, zentrale Funktionen, "
+            "Integrationspunkte und betriebliche Hinweise für ThemisDB."
+        )
+    suffix = ", ".join(tags[:3]) if tags else "ThemisDB"
+    return f"Dokumentation zu {clean_title or 'ThemisDB'} mit technischen Grundlagen und praktischen Hinweisen zu {suffix}."
+
+
+def normalize_document_excerpt(title: str, raw_excerpt: str, tags: Optional[List[str]] = None) -> str:
+    text = re.sub(r"\s+", " ", repair_mojibake_text(str(raw_excerpt or ""))).strip()
+    source_markers = (
+        r"\bDas Modul\b",
+        r"\bFuer Querschnittskontext\b",
+        r"\bKern-Features im Detail\b",
+        r"\bBatch \d+\b",
+        r"\bImplements?\b",
+        r"\bruntime surfaces?\b",
+        r"\bIt (?:combines|validates|provides)\b",
+        r"\bincluding\b",
+    )
+    if not text or len(text) < 40 or len(text) > 320 or any(re.search(pattern, text, flags=re.IGNORECASE) for pattern in source_markers):
+        return build_excerpt(title, list(tags or []))
+    return text
 
 
 def read_source_text(doc: Dict[str, Any]) -> str:
@@ -3205,11 +3265,17 @@ def discover_source_documents(manifest_path: Path = DOCS_CACHE_PATH, blog_source
 
 def resolve_document_metadata(doc: Dict[str, Any]) -> Dict[str, Any]:
     metadata = extract_doc_metadata(doc)
-    title = str(doc.get("title") or metadata.get("title") or "Untitled document").strip() or "Untitled document"
+    title = normalize_document_title(str(doc.get("title") or metadata.get("title") or "Untitled document"))
+    if not title:
+        title = "Untitled document"
     slug = str(doc.get("slug") or metadata.get("slug") or slugify_text(title)).strip() or slugify_text(title)
     status = normalize_post_status(metadata.get("status"), default_status="publish")
     source_path = str(doc.get("source_path") or metadata.get("source_path") or doc.get("relative_path") or "").strip()
-    raw_excerpt = str((doc.get("excerpt") or metadata.get("summary") or "")).strip()
+    raw_excerpt = normalize_document_excerpt(
+        title,
+        str((doc.get("excerpt") or metadata.get("summary") or "")).strip(),
+        coerce_term_list(doc.get("tags", [])),
+    )
     return {
         "title": title,
         "slug": slug,
@@ -3443,11 +3509,15 @@ def normalize_post_payload(doc: Dict[str, Any], base_url: str = "", user: str = 
             featured_media_id = media_id
 
     payload = {
-        "title": doc.get("title", "Untitled document"),
+        "title": normalize_document_title(str(doc.get("title") or "Untitled document")),
         "slug": doc.get("slug", "document"),
         "status": normalize_post_status(metadata.get("status"), default_status="publish"),
         "content": content_body,
-        "excerpt": str(doc.get("excerpt") or metadata.get("summary") or build_excerpt(doc.get("title", "Untitled document"), tags)),
+        "excerpt": normalize_document_excerpt(
+            str(doc.get("title", "Untitled document")),
+            str(doc.get("excerpt") or metadata.get("summary") or ""),
+            tags,
+        ),
         "date": metadata["date"] or metadata["published_at"] or metadata["created_at"],
         "date_gmt": (metadata["date"] or metadata["published_at"] or metadata["created_at"]).replace("+00:00", "+00:00") if (metadata["date"] or metadata["published_at"] or metadata["created_at"]) else None,
         "modified": metadata["modified_at"] or metadata["date"] or metadata["created_at"],

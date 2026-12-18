@@ -486,7 +486,7 @@ class ThemisDB_Support_Shortcodes {
                             <div class="themisdb-support-tabs__layout">
                                 <div>
                                     <h2 class="themisdb-support-tabs__h3"><?php esc_html_e('Kundenüberblick', 'themisdb-support-portal'); ?></h2>
-                                    <p class="themisdb-support-tabs__text"><?php esc_html_e('Erste Grundstruktur: Profil, Status und direkte Sprünge in die Fachbereiche.', 'themisdb-support-portal'); ?></p>
+                                    <p class="themisdb-support-tabs__text"><?php esc_html_e('Ihr Profil, offene Vorgänge und direkte Einstiege in Support, Lizenzen und Aufträge an einem Ort.', 'themisdb-support-portal'); ?></p>
                                     <div class="themisdb-support-tabs__list">
                                         <?php if (!empty($visible_areas)) : ?>
                                             <?php foreach (array_slice($visible_areas, 0, 4) as $area) : ?>
@@ -511,7 +511,7 @@ class ThemisDB_Support_Shortcodes {
                                 <div class="themisdb-support-tabs__layout">
                                     <div>
                                         <h2 class="themisdb-support-tabs__h3"><?php esc_html_e('Support', 'themisdb-support-portal'); ?></h2>
-                                        <p class="themisdb-support-tabs__text"><?php esc_html_e('Grundstruktur für den Support-Bereich.', 'themisdb-support-portal'); ?></p>
+                                        <p class="themisdb-support-tabs__text"><?php esc_html_e('Erstellen und verfolgen Sie Support-Anfragen mit Priorität, Verlauf und Antworten.', 'themisdb-support-portal'); ?></p>
                                     </div>
                                     <div class="themisdb-support-tabs__benchmark-box">
                                         <?php echo do_shortcode('[themisdb_support_portal]'); ?>
@@ -525,7 +525,7 @@ class ThemisDB_Support_Shortcodes {
                                 <div class="themisdb-support-tabs__layout">
                                     <div>
                                         <h2 class="themisdb-support-tabs__h3"><?php esc_html_e('Lizenzen', 'themisdb-support-portal'); ?></h2>
-                                        <p class="themisdb-support-tabs__text"><?php esc_html_e('Grundstruktur für die Lizenzverwaltung.', 'themisdb-support-portal'); ?></p>
+                                        <p class="themisdb-support-tabs__text"><?php esc_html_e('Verwalten Sie verfügbare Lizenzen, Laufzeiten und Wiederherstellungsoptionen.', 'themisdb-support-portal'); ?></p>
                                     </div>
                                     <div class="themisdb-support-tabs__benchmark-box">
                                         <?php echo do_shortcode('[themisdb_license_portal]'); ?>
@@ -580,7 +580,7 @@ class ThemisDB_Support_Shortcodes {
                                 <div class="themisdb-support-tabs__layout">
                                     <div>
                                         <h2 class="themisdb-support-tabs__h3"><?php esc_html_e('B2B', 'themisdb-support-portal'); ?></h2>
-                                        <p class="themisdb-support-tabs__text"><?php esc_html_e('Grundstruktur für das B2B-Portal.', 'themisdb-support-portal'); ?></p>
+                                        <p class="themisdb-support-tabs__text"><?php esc_html_e('Bearbeiten Sie B2B-Vorgänge und organisationsbezogene Kundeninformationen.', 'themisdb-support-portal'); ?></p>
                                     </div>
                                     <div class="themisdb-support-tabs__benchmark-box">
                                         <?php echo do_shortcode('[themisdb_b2b_portal]'); ?>
@@ -1192,7 +1192,20 @@ class ThemisDB_Support_Shortcodes {
                 function lcMsg(msg, isError) {
                     var el = document.getElementById('themisdb-lc-messages');
                     if (!el) return;
-                    el.innerHTML = '<div class="themisdb-support-notice themisdb-support-notice-' + (isError ? 'error' : 'success') + '">' + msg + '</div>';
+                    el.textContent = '';
+                    var notice = document.createElement('div');
+                    notice.className = 'themisdb-support-notice themisdb-support-notice-' + (isError ? 'error' : 'success');
+                    notice.textContent = String(msg || '');
+                    el.appendChild(notice);
+                }
+
+                function lcEscape(value) {
+                    return String(value == null ? '' : value)
+                        .replace(/&/g, '&amp;')
+                        .replace(/</g, '&lt;')
+                        .replace(/>/g, '&gt;')
+                        .replace(/"/g, '&quot;')
+                        .replace(/'/g, '&#039;');
                 }
 
                 function loadRequests() {
@@ -1219,10 +1232,10 @@ class ThemisDB_Support_Shortcodes {
                                     if (r.log && r.log.length) {
                                         logHtml = r.log.map(function(e) {
                                             return '<li style="display:flex;gap:8px;padding:4px 0;border-bottom:1px solid #eee;font-size:11px;">'
-                                                +'<span style="color:#aaa;min-width:130px;">'+e.created_at+'</span>'
-                                                +'<strong style="min-width:90px;">'+e.event+'</strong>'
-                                                +'<span style="color:#555;min-width:100px;">'+e.actor_name+'</span>'
-                                                +'<span>'+e.note+'</span></li>';
+                                                +'<span style="color:#aaa;min-width:130px;">'+lcEscape(e.created_at)+'</span>'
+                                                +'<strong style="min-width:90px;">'+lcEscape(e.event)+'</strong>'
+                                                +'<span style="color:#555;min-width:100px;">'+lcEscape(e.actor_name)+'</span>'
+                                                +'<span>'+lcEscape(e.note)+'</span></li>';
                                         }).join('');
                                     } else {
                                         logHtml = '<li style="color:#aaa;font-size:11px;">Keine Eintraege</li>';
@@ -1251,11 +1264,11 @@ class ThemisDB_Support_Shortcodes {
                                     timelineHtml += '</div>';
                                     
                                     return '<tr style="cursor:pointer;" onclick="var d=document.getElementById(\'lclog'+r.id+'\');if(d)d.style.display=d.style.display===\'none\'?\'\':\'none\';">'
-                                        +'<td style="padding:5px 10px;"><strong>#'+r.id+'</strong></td>'
-                                        +'<td style="padding:5px 10px;">'+r.request_type+'</td>'
-                                        +'<td style="padding:5px 10px;"><span style="display:inline-block;padding:1px 8px;border-radius:3px;background:'+sc+';color:#fff;font-size:11px;">'+r.status+'</span></td>'
-                                        +'<td style="padding:5px 10px;">'+(r.effective_at||'—')+'</td>'
-                                        +'<td style="padding:5px 10px;">'+(r.created_at||'—')+'</td>'
+                                        +'<td style="padding:5px 10px;"><strong>#'+lcEscape(r.id)+'</strong></td>'
+                                        +'<td style="padding:5px 10px;">'+lcEscape(r.request_type)+'</td>'
+                                        +'<td style="padding:5px 10px;"><span style="display:inline-block;padding:1px 8px;border-radius:3px;background:'+sc+';color:#fff;font-size:11px;">'+lcEscape(r.status)+'</span></td>'
+                                        +'<td style="padding:5px 10px;">'+lcEscape(r.effective_at||'—')+'</td>'
+                                        +'<td style="padding:5px 10px;">'+lcEscape(r.created_at||'—')+'</td>'
                                         +'</tr>'
                                         +'<tr id="lclog'+r.id+'" style="display:none;"><td colspan="5" style="background:#f9f9f9;padding:12px 20px;">'
                                         +'<div style="margin-bottom:12px;">'+timelineHtml+'</div>'
@@ -1264,6 +1277,9 @@ class ThemisDB_Support_Shortcodes {
                             }
                         })
                         .catch(function() { if (loading) loading.style.display='none'; });
+                }
+
+                var toggleBtn = document.getElementById('themisdb-lifecycle-toggle');
                 var formWrap  = document.getElementById('themisdb-lifecycle-form-wrap');
                 if (toggleBtn && formWrap) {
                     toggleBtn.addEventListener('click', function() {
@@ -1466,7 +1482,20 @@ class ThemisDB_Support_Shortcodes {
                 function lcMsg(msg, isError) {
                     var el = document.getElementById('themisdb-lc-messages');
                     if (!el) return;
-                    el.innerHTML = '<div class="themisdb-support-notice themisdb-support-notice-' + (isError ? 'error' : 'success') + '">' + msg + '</div>';
+                    el.textContent = '';
+                    var notice = document.createElement('div');
+                    notice.className = 'themisdb-support-notice themisdb-support-notice-' + (isError ? 'error' : 'success');
+                    notice.textContent = String(msg || '');
+                    el.appendChild(notice);
+                }
+
+                function lcEscape(value) {
+                    return String(value == null ? '' : value)
+                        .replace(/&/g, '&amp;')
+                        .replace(/</g, '&lt;')
+                        .replace(/>/g, '&gt;')
+                        .replace(/"/g, '&quot;')
+                        .replace(/'/g, '&#039;');
                 }
 
                 function loadRequests() {
@@ -1492,10 +1521,10 @@ class ThemisDB_Support_Shortcodes {
                                     var logHtml = r.log && r.log.length
                                         ? r.log.map(function(e) {
                                             return '<li style="display:flex;gap:8px;padding:4px 0;border-bottom:1px solid #eee;font-size:11px;">'
-                                                +'<span style="color:#aaa;min-width:130px;">'+e.created_at+'</span>'
-                                                +'<strong style="min-width:90px;">'+e.event+'</strong>'
-                                                +'<span style="color:#555;min-width:100px;">'+e.actor_name+'</span>'
-                                                +'<span>'+e.note+'</span></li>';
+                                                +'<span style="color:#aaa;min-width:130px;">'+lcEscape(e.created_at)+'</span>'
+                                                +'<strong style="min-width:90px;">'+lcEscape(e.event)+'</strong>'
+                                                +'<span style="color:#555;min-width:100px;">'+lcEscape(e.actor_name)+'</span>'
+                                                +'<span>'+lcEscape(e.note)+'</span></li>';
                                         }).join('')
                                         : '<li style="color:#aaa;font-size:11px;">Keine Eintraege</li>';
                                     
@@ -1514,11 +1543,11 @@ class ThemisDB_Support_Shortcodes {
                                     timelineHtml += '</div>';
                                     
                                     return '<tr style="cursor:pointer;" onclick="var d=document.getElementById(\'lclog'+r.id+'\');if(d)d.style.display=d.style.display===\'none\'?\'\':\' none\';">'
-                                        +'<td style="padding:5px 10px;"><strong>#'+r.id+'</strong></td>'
-                                        +'<td style="padding:5px 10px;">'+r.request_type+'</td>'
-                                        +'<td style="padding:5px 10px;"><span style="display:inline-block;padding:1px 8px;border-radius:3px;background:'+sc+';color:#fff;font-size:11px;">'+r.status+'</span></td>'
-                                        +'<td style="padding:5px 10px;">'+(r.effective_at||'—')+'</td>'
-                                        +'<td style="padding:5px 10px;">'+(r.created_at||'—')+'</td>'
+                                        +'<td style="padding:5px 10px;"><strong>#'+lcEscape(r.id)+'</strong></td>'
+                                        +'<td style="padding:5px 10px;">'+lcEscape(r.request_type)+'</td>'
+                                        +'<td style="padding:5px 10px;"><span style="display:inline-block;padding:1px 8px;border-radius:3px;background:'+sc+';color:#fff;font-size:11px;">'+lcEscape(r.status)+'</span></td>'
+                                        +'<td style="padding:5px 10px;">'+lcEscape(r.effective_at||'—')+'</td>'
+                                        +'<td style="padding:5px 10px;">'+lcEscape(r.created_at||'—')+'</td>'
                                         +'</tr>'
                                         +'<tr id="lclog'+r.id+'" style="display:none;"><td colspan="5" style="background:#f9f9f9;padding:12px 20px;">'
                                         +'<div style="margin-bottom:12px;">'+timelineHtml+'</div>'

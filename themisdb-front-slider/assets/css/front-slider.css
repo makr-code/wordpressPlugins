@@ -30,7 +30,8 @@
     margin-bottom: 0 !important;
     margin-block-start: 0 !important;
     margin-block-end: 0 !important;
-    overflow: hidden;
+    overflow: hidden !important;
+    contain: paint;
     border-top: 1px solid var(--tfs-border);
     border-bottom: 1px solid var(--tfs-border);
     border-left: 0;
@@ -97,12 +98,15 @@
 }
 
 .themisdb-fs-track-outer {
-    overflow: hidden;
+    overflow: hidden !important;
+    contain: paint;
+    max-width: 100%;
     height: 100%;
 }
 
 .themisdb-fs-track {
     display: flex;
+    max-width: 100%;
     height: 100%;
     transition: transform 1.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
     will-change: transform;

@@ -68,3 +68,23 @@ test('header remains one row and native menu/search work at every breakpoint', a
         await browser.close();
     }
 });
+
+test('blog post grid collapses to one column without horizontal overflow', async () => {
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage({ reducedMotion: 'reduce' });
+        const response = await page.goto(new URL('blog/', baseURL).href);
+        assert.equal(response.status(), 200);
+
+        await page.setViewportSize({ width: 390, height: 844 });
+        const layout = await page.locator('.tv3-post-grid').evaluate(grid => ({
+            columns: getComputedStyle(grid).gridTemplateColumns.split(' ').length,
+            overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        }));
+
+        assert.equal(layout.columns, 1, JSON.stringify(layout));
+        assert.ok(layout.overflow <= 1, JSON.stringify(layout));
+    } finally {
+        await browser.close();
+    }
+});
