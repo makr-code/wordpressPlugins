@@ -56,9 +56,10 @@ backend is always labeled in the overlay. If neither works, the user sees an
 explicit error, not a fake successful map.
 
 The bundled `assets/data/world.geojson` is loaded once per page and rasterized
-onto a spherical texture. Polygon/MultiPolygon rings, holes, date-line wrapping
-and Antarctica are retained. The renderer does not substitute invented landmasses
-if geography fails. The original geography asset is unchanged by the build.
+onto a spherical texture. It is compacted and topology-preservingly simplified to
+0.02 degrees so the complete 258-feature geography remains upload-friendly while
+Polygon/MultiPolygon rings, holes, date-line wrapping and Antarctica are retained.
+The renderer does not substitute invented landmasses if geography fails.
 
 The physical material uses a GeoJSON-derived roughness mask (matte land,
 glossier water), directional studio lighting and a view-dependent atmospheric
@@ -86,6 +87,16 @@ The response contains `nodes`, `source`, `generatedAt`, and `maxNodes`.
 Refresh follows `themisdb_gnm_cache_ttl` (default 120 seconds, minimum 30).
 This is a **read-only public display endpoint**, not a homecall receiver.
 
+When `themisdb_gnm_external_db_enabled` is set, the server reads the
+`hardware_telemetry` table from a separately configured local MariaDB database.
+Remote database hosts are rejected. The password must be stored as an
+authenticated AES-256-GCM value derived from WordPress salts; plaintext or
+malformed secrets are rejected and credentials are never sent to the browser.
+The external reader selects only the timezone bucket and latest aggregate
+timestamp, takes the newest report per `instance_id`, counts distinct instances
+per `timezone_bucket`, and never exposes `instance_id`, hardware details, raw
+location values, network provider data or performance metrics.
+
 ## Existing homecall data
 
 The plugin creates/updates these prefixed tables with `dbDelta()` on activation
@@ -100,14 +111,16 @@ does not add an ingestion endpoint or call a third-party GeoIP service.
 
 Only the newest row for each `instance_id` is considered; legacy rows without an
 ID use IP identity. A newer inactive row suppresses older active reports. Distinct
-instance IDs sharing a NAT address remain distinct before location aggregation.
-Valid coordinates in the homecall override cached coordinates. Otherwise a
-resolved cache entry is used. Zero latitude/longitude is valid; missing, nonnumeric
-and out-of-range values are excluded. Locations with the same coordinates and
-network are aggregated, with instance counts summed and maximum load displayed.
-No arbitrary heartbeat expiry is assumed: the upstream service manages
-`is_active`. `max_nodes` limits newest eligible instance records before location
-aggregation (1–1000); it is not an unlimited global instance total.
+instance IDs sharing a NAT address remain distinct before timezone aggregation.
+The supplied timezone/region is mapped to a canonical timezone city hub such as
+Frankfurt (`Europe/Berlin`), London (`Europe/London`) or Los Angeles
+(`America/Los_Angeles`). Raw GeoIP coordinates and raw city/state labels are never
+published as individual hotspots. Rows without a recognized timezone are
+excluded. Locations in the same timezone are aggregated, with instance counts
+summed and maximum load displayed. No arbitrary heartbeat expiry is assumed: the
+upstream service manages `is_active`. `max_nodes` limits newest eligible instance
+records before timezone aggregation (1–1000); it is not an unlimited global
+instance total.
 
 The public response exposes display geography and an optional supplied network,
 not the raw source-IP column. Database/schema failures return HTTP 503 and are
@@ -117,11 +130,12 @@ shown in the overlay. Deactivation retains tables and settings.
 
 - `production`: real data only, including a genuine empty state; never demo fallback.
 - `demo`: built-in example locations only.
-- `auto`: production when available; otherwise demo if
-  `themisdb_gnm_allow_demo_fallback` is enabled (default).
+- `auto`: production data only. It uses the current telemetry snapshot, including
+  a genuine empty state, and never disguises missing production data as demo.
 
-Demo data is visibly labeled **DEMO / not live homecalls** and marked `is_demo`.
-An actual DB error is not disguised by switching to demo data.
+Demo data is only used by explicit `mode="demo"`, visibly labeled **DEMO / not live
+homecalls**, and marked `is_demo`. Empty production data and database errors are
+never disguised by switching to demo data.
 
 ## Build and tests
 

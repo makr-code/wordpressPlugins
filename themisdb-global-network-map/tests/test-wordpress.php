@@ -41,7 +41,7 @@ $wpdb->query('START TRANSACTION');
 try {
     $base = array(
         'instance_id' => $prefix . '-first', 'ip_address' => '192.0.2.201',
-        'network' => $prefix, 'lat' => 0, 'lon' => 0, 'city' => 'Zero',
+        'network' => $prefix, 'region' => 'Pacific Time', 'lat' => 0, 'lon' => 0, 'city' => 'Zero',
         'country' => 'ZZ', 'instances' => 2, 'load' => 35, 'is_active' => 1,
         'created_at' => '2026-01-01 10:00:00', 'updated_at' => '2026-01-01 10:00:00',
     );
@@ -49,31 +49,48 @@ try {
     $insert($homecalls, array_merge($base, array('instances' => 3, 'updated_at' => '2026-01-02 10:00:00')));
     $insert($homecalls, array_merge($base, array('instance_id' => $prefix . '-nat', 'instances' => 4)));
     $insert($cache, array('ip_address' => $base['ip_address'], 'lat' => 10, 'lon' => 20, 'city' => 'Stale cache', 'geo_status' => 'resolved'));
-    $insert($homecalls, array_merge($base, array('instance_id' => $prefix . '-cached', 'ip_address' => '192.0.2.202', 'network' => $prefix . '-cached', 'lat' => null, 'lon' => null)));
+    $insert($homecalls, array_merge($base, array('instance_id' => $prefix . '-cached', 'ip_address' => '192.0.2.202', 'network' => $prefix . '-cached', 'region' => 'Central European Time', 'lat' => null, 'lon' => null)));
     $insert($cache, array('ip_address' => '192.0.2.202', 'lat' => 0, 'lon' => 0, 'city' => 'Cached zero', 'geo_status' => 'resolved'));
-    $insert($homecalls, array_merge($base, array('instance_id' => $prefix . '-invalid', 'network' => $prefix . '-invalid', 'ip_address' => '192.0.2.203', 'lat' => 91)));
+    $insert($homecalls, array_merge($base, array('instance_id' => $prefix . '-invalid', 'network' => $prefix . '-invalid', 'region' => 'Unknown region', 'ip_address' => '192.0.2.203', 'lat' => 91)));
     $inactive = array_merge($base, array('instance_id' => $prefix . '-inactive', 'network' => $prefix . '-inactive'));
     $insert($homecalls, $inactive);
     $insert($homecalls, array_merge($inactive, array('is_active' => 0, 'updated_at' => '2026-01-03 10:00:00')));
 
     $nodes = $plugin->get_network_nodes('production', 1000);
     $check(!is_wp_error($nodes), 'Production DB query succeeds');
-    $fixtures = array_values(array_filter($nodes, function ($node) use ($prefix) {
-        return strpos($node['network'], $prefix) === 0;
+    $fixture_timezones = array('America/Los_Angeles', 'Europe/Berlin');
+    $fixtures = array_values(array_filter($nodes, function ($node) use ($fixture_timezones) {
+        return in_array($node['network'], $fixture_timezones, true);
     }));
     $by_network = array_column($fixtures, null, 'network');
-    $check(count($fixtures) === 2, 'Invalid and deactivated instances are excluded');
-    $check($by_network[$prefix]['instances'] === 7, 'Latest homecall per instance is counted; distinct NAT instances remain');
-    $check($by_network[$prefix]['lat'] === 0.0 && $by_network[$prefix]['lon'] === 0.0, 'Fresh zero coordinates override stale geocache');
-    $check($by_network[$prefix . '-cached']['city'] === 'Cached zero', 'Resolved geocache accepts equator and prime meridian');
-    $check(empty($by_network[$prefix]['is_demo']), 'Production instances are not labeled demo');
+    $check(count($fixtures) === 2, 'Unknown-timezone and deactivated instances are excluded');
+    $check($by_network['America/Los_Angeles']['instances'] === 7, 'Latest homecall per instance is counted and same-timezone NAT instances aggregate');
+    $check($by_network['America/Los_Angeles']['city'] === 'Los Angeles', 'Pacific telemetry is represented by its timezone city');
+    $check($by_network['Europe/Berlin']['city'] === 'Frankfurt' && $by_network['Europe/Berlin']['lat'] === 50.1109, 'GeoIP locations are replaced by a canonical timezone hub');
+    $check(empty($by_network['America/Los_Angeles']['is_demo']), 'Production instances are not labeled demo');
     $demo = $plugin->get_network_nodes('demo', 2);
     $check(count($demo) === 2 && $demo[0]['is_demo'] === true, 'Explicit demo mode is capped and labeled');
+    $check($plugin->get_network_nodes('auto', 1000) === $nodes, 'Auto mode uses production telemetry when reports are available');
 
     $method = new ReflectionMethod($plugin, 'sanitize_coordinate');
     $method->setAccessible(true);
     $check($method->invoke($plugin, 'invalid', 'lat') === null, 'Nonnumeric coordinates are not converted to zero');
     $check($method->invoke($plugin, 0, 'lat') === 0.0, 'Zero is a valid coordinate');
+    $timezone = new ReflectionMethod($plugin, 'resolve_timezone_anchor');
+    $timezone->setAccessible(true);
+    $check($timezone->invoke($plugin, 'Europe/Paris')['city'] === 'Frankfurt', 'IANA Europe regions aggregate to the canonical Central Europe hub');
+    $check($timezone->invoke($plugin, 'Pacific Time')['city'] === 'Los Angeles', 'Human-readable timezone labels resolve to the canonical hub');
+    $check($timezone->invoke($plugin, 'UTC+01')['city'] === 'Frankfurt', 'Telemetry UTC offset buckets resolve to canonical timezone hubs');
+    $check($timezone->invoke($plugin, 'Bavaria') === array(), 'Non-timezone GeoIP regions do not create individual hotspots');
+    $host = new ReflectionMethod($plugin, 'normalize_external_db_host');
+    $host->setAccessible(true);
+    $check($host->invoke($plugin, ' localhost ') === 'localhost', 'External telemetry accepts the local Unix/socket host');
+    $check($host->invoke($plugin, '127.0.0.1') === '127.0.0.1', 'External telemetry accepts the loopback database host');
+    $check($host->invoke($plugin, 'db.example.test') === '', 'External telemetry rejects remote database hosts');
+    $decrypt = new ReflectionMethod($plugin, 'decrypt_external_db_secret');
+    $decrypt->setAccessible(true);
+    $check($decrypt->invoke($plugin, 'plaintext-secret') === '', 'External telemetry rejects plaintext database secrets');
+    $check($decrypt->invoke($plugin, 'v1:invalid') === '', 'External telemetry rejects malformed encrypted database secrets');
 
     $html = do_shortcode('[themisdb_global_network_map mode="production" height="420" show_controls="false" show_legend="false"]');
     $check(strpos($html, 'data-gnm-config=') !== false && strpos($html, 'mode=production') !== false, 'Shortcode supplies independent per-instance configuration');
@@ -86,6 +103,15 @@ try {
     $request = new WP_REST_Request('GET', '/themisdb-gnm/v1/nodes');
     $request->set_param('max_nodes', 1001);
     $check(rest_do_request($request)->get_status() === 400, 'REST rejects excessive node limit');
+    $request = new WP_REST_Request('GET', '/themisdb-gnm/v1/nodes');
+    $request->set_param('mode', 'production');
+    $request->set_param('max_nodes', 1000);
+    $response_data = rest_do_request($request)->get_data();
+    $check(array_key_exists('latestUpdatedAt', $response_data), 'REST reports the latest telemetry observation timestamp');
+    $wpdb->query("UPDATE $homecalls SET is_active = 0");
+    delete_transient($cache_key);
+    wp_cache_delete('_transient_' . $cache_key, 'options');
+    $check($plugin->get_network_nodes('auto', 1000) === array(), 'Auto mode keeps an empty production snapshot instead of inventing demo data');
     echo "$checks WordPress integration checks passed.\n";
 } finally {
     $wpdb->query('ROLLBACK');

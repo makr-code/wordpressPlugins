@@ -124,6 +124,13 @@ def wrap_html_in_gutenberg_block(content: Any) -> Any:
 def ensure_page(base_url: str, user: str, password: str, page_data: Dict[str, Any]) -> Dict[str, Any]:
     slug = page_data["slug"]
     existing = find_page_by_slug(base_url, user, password, slug)
+    if existing and page_data.get("recovery_only"):
+        return {
+            "id": existing.get("id"),
+            "slug": existing.get("slug") or slug,
+            "status": existing.get("status"),
+            "action": "skipped-existing-recovery-source",
+        }
     parent_id = resolve_parent_page_id(base_url, user, password, page_data.get("parent"))
 
     payload = {
@@ -177,9 +184,10 @@ def load_html_page_content() -> List[Dict[str, Any]]:
         pages.append({
             "title": spec["title"],
             "slug": spec["slug"],
-            "status": "publish",
+            "status": "draft",
             "menu_order": 100,
             "content": content,
+            "recovery_only": True,
         })
     return pages
 
@@ -248,7 +256,8 @@ def generate_pages(config: Dict[str, Any], dry_run: bool = False) -> List[Dict[s
     created = []
     if dry_run:
         for page in page_map.values():
-            print(f"[pages] Dry run: would create '{page['title']}' ({page['slug']})")
+            policy = "recover missing as draft" if page.get("recovery_only") else "create/update"
+            print(f"[pages] Dry run: would {policy} '{page['title']}' ({page['slug']})")
         ensure_nav_menus(base_url, user, password, dry_run=True)
         return created
 

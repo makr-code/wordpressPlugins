@@ -5,7 +5,7 @@ import {
     Float32BufferAttribute, LineBasicMaterial, BackSide, Raycaster, Vector2,
 } from 'three/webgpu';
 import { normalWorld, positionWorld, cameraPosition, color } from 'three/tsl';
-import { clamp, longitudeDelta, latLonToPosition, validateNodes, geoJsonPolygons, drawContinents } from './globe-geo.js';
+import { clamp, longitudeDelta, latLonToPosition, validateNodes, telemetryStatus, geoJsonPolygons, drawContinents } from './globe-geo.js';
 import { DEFAULT_SETTINGS, MODE_ZOOM, SETTINGS_COOKIE, parseSettings, createFlight, sampleFlight, coverDistance } from './globe-motion.js';
 import { MAJOR_CITIES, selectCityLabels } from './globe-cities.js';
 
@@ -131,10 +131,14 @@ class NetworkGlobe {
         card.hidden = true;
         if (!this.focusNode) return;
         const node = this.focusNode;
-        card.querySelector('[data-focus-source]').textContent = this.dataSource === 'demo' ? 'DEMO / example location' : 'REPORTED LOCATION';
+        card.querySelector('[data-focus-source]').textContent = this.dataSource === 'demo'
+            ? 'DEMO / example timezone'
+            : 'REPORTED TIMEZONE';
         card.querySelector('[data-focus-title]').textContent = node.city || node.region || node.country;
         card.querySelector('[data-focus-metrics]').textContent = `${node.instances} instances / ${node.load}% load / ${node.status}`;
-        card.querySelector('[data-focus-location]').textContent = `${node.country} / ${node.lat.toFixed(2)}, ${node.lon.toFixed(2)}`;
+        card.querySelector('[data-focus-location]').textContent = node.region
+            ? `${node.region} / ${node.city || node.country}`
+            : `${node.city || node.country} / timezone hub`;
     }
 
     constructor(root) {
@@ -363,10 +367,10 @@ class NetworkGlobe {
             this.markerMaterials = materials;
             const source = this.root.querySelector('[data-map-source]');
             source.dataset.source = payload.source;
+            source.dataset.generatedAt = payload.generatedAt || '';
+            source.dataset.latestUpdatedAt = payload.latestUpdatedAt || '';
             const instances = this.nodes.reduce((sum, node) => sum + node.instances, 0);
-            source.textContent = payload.source === 'demo'
-                ? `DEMO - ${instances} example instances, not live homecalls`
-                : `${instances} reported instances at ${this.nodes.length} locations`;
+            source.textContent = telemetryStatus(payload);
             this.root.querySelector('[data-map-count]').textContent = `(${this.nodes.length})`;
             const list = this.root.querySelector('[data-map-locations]');
             list.replaceChildren();
@@ -384,7 +388,9 @@ class NetworkGlobe {
             }
             if (!this.nodes.length) {
                 const item = document.createElement('li');
-                item.textContent = 'No geolocated homecalls available.';
+                item.textContent = payload.source === 'production'
+                    ? 'No current telemetry reports are available.'
+                    : 'No geolocated demo homecalls available.';
                 list.append(item);
             }
             this.message('telemetry', '');

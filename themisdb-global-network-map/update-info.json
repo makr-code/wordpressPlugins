@@ -1,6 +1,6 @@
 {
   "name": "ThemisDB Global Network Map",
-  "version": "0.3.0",
+  "version": "0.3.3",
   "homepage": "https://github.com/makr-code/wordpressPlugins",
   "description": "WebGPU globe with GeoJSON continents and geolocated ThemisDB homecall telemetry.",
   "author": "ThemisDB Team",

@@ -276,6 +276,34 @@ DOCX/PPTX/PDF conversions never create WordPress entities directly. They are
 deduplicated and scored first, then remain behind the same
 `draft-and-editorial-approval` gate.
 
+Canonical module feature recovery uses one article per source directory:
+
+```bash
+python wordpress-site-factory/importers/module_feature_manifest.py \
+  --output wordpress-site-factory/output/module_feature_recovery_manifest.json \
+  --csv-output wordpress-site-factory/output/module_feature_recovery_queue.csv
+
+python wordpress-site-factory/importers/recovery_package.py \
+  --manifest wordpress-site-factory/output/module_feature_recovery_manifest.json \
+  --package-dir wordpress-site-factory/output/module-feature-recovery-batch \
+  --zip wordpress-site-factory/output/module-feature-recovery-batch.zip
+```
+
+`security/FEATURES.md`, for example, maps to the canonical WordPress slug
+`security-in-themisdb` rather than the source file's generic title slug.
+
+Public documentation is classified separately from module feature content:
+
+```bash
+python wordpress-site-factory/importers/documentation_recovery_manifest.py \
+  --output wordpress-site-factory/output/documentation_recovery_manifest.json \
+  --csv-output wordpress-site-factory/output/documentation_recovery_queue.csv
+```
+
+Module supporting files are linked to an existing `<module>-in-themisdb`
+article, navigation files remain indexes, maintainer/CI/report sources remain in
+the repository, and only public/developer-review candidates enter a draft gate.
+
 ### Local WordPress credentials (XAMPP)
 
 When `--base-url` points to `localhost` or `127.0.0.1`, the importer can auto-resolve local credentials from:

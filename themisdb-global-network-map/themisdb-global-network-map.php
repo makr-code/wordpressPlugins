@@ -3,7 +3,7 @@
  * Plugin Name: ThemisDB Global Network Map
  * Plugin URI: https://github.com/makr-code/wordpressPlugins
  * Description: WebGPU globe with GeoJSON continents and geolocated ThemisDB homecall telemetry.
- * Version: 0.3.0
+ * Version: 0.3.3
  * Author: makr-code
  * Author URI: https://github.com/makr-code/wordpressPlugins
  * License: MIT
@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('THEMISDB_GNM_VERSION', '0.3.0');
+define('THEMISDB_GNM_VERSION', '0.3.3');
 define('THEMISDB_GNM_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('THEMISDB_GNM_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('THEMISDB_GNM_PLUGIN_FILE', __FILE__);
@@ -113,8 +113,8 @@ class ThemisDB_Global_Network_Map {
             }
         }
         update_option('themisdb_gnm_db_version', THEMISDB_GNM_VERSION, false);
-        add_option('themisdb_gnm_mode', THEMISDB_GNM_MODE_AUTO, '', 'no');
-        add_option('themisdb_gnm_allow_demo_fallback', '1', '', 'no');
+        add_option('themisdb_gnm_mode', THEMISDB_GNM_MODE_PRODUCTION, '', 'no');
+        add_option('themisdb_gnm_allow_demo_fallback', '0', '', 'no');
         add_option('themisdb_gnm_max_nodes', '250', '', 'no');
         add_option('themisdb_gnm_cache_ttl', '120', '', 'no');
     }
@@ -242,7 +242,7 @@ class ThemisDB_Global_Network_Map {
             'title' => '',
             'height' => 540,
             'show_legend' => true,
-            'mode' => get_option('themisdb_gnm_mode', THEMISDB_GNM_MODE_AUTO),
+            'mode' => get_option('themisdb_gnm_mode', THEMISDB_GNM_MODE_PRODUCTION),
             'max_nodes' => get_option('themisdb_gnm_max_nodes', 250),
             'theme' => 'ocean',
             'show_controls' => true,
@@ -287,10 +287,20 @@ class ThemisDB_Global_Network_Map {
         if (!empty($nodes) && !empty($nodes[0]['is_demo'])) {
             $source = 'demo';
         }
+        $latest_updated_at = '';
+        if ($source === 'production') {
+            foreach ($nodes as $node) {
+                $candidate = sanitize_text_field($node['updated_at'] ?? '');
+                if ($candidate !== '' && ($latest_updated_at === '' || strcmp($candidate, $latest_updated_at) > 0)) {
+                    $latest_updated_at = $candidate;
+                }
+            }
+        }
         return rest_ensure_response(array(
             'nodes' => $nodes,
             'source' => $source,
             'generatedAt' => gmdate('c'),
+            'latestUpdatedAt' => $latest_updated_at,
             'maxNodes' => $limit,
         ));
     }
@@ -319,11 +329,7 @@ class ThemisDB_Global_Network_Map {
             return $production_nodes;
         }
 
-        if (THEMISDB_GNM_MODE_PRODUCTION === $mode || !get_option('themisdb_gnm_allow_demo_fallback', true)) {
-            return array();
-        }
-
-        return $this->get_demo_nodes($max_nodes);
+        return array();
     }
 
     private function get_production_nodes($max_nodes = 0) {
@@ -333,6 +339,15 @@ class ThemisDB_Global_Network_Map {
         $cached = get_transient($cache_key);
         if (is_array($cached)) {
             return $cached;
+        }
+
+        if (get_option('themisdb_gnm_external_db_enabled', '0') === '1') {
+            $nodes = $this->get_external_production_nodes($limit);
+            if (is_wp_error($nodes)) {
+                return $nodes;
+            }
+            set_transient($cache_key, $nodes, $cache_ttl);
+            return $nodes;
         }
 
         global $wpdb;
@@ -381,24 +396,19 @@ class ThemisDB_Global_Network_Map {
                 continue;
             }
 
-            $geo = $this->resolve_geo_for_row($row);
-
-            $lat = $this->sanitize_coordinate($geo['lat'] ?? $row['lat'] ?? null, 'lat');
-            $lon = $this->sanitize_coordinate($geo['lon'] ?? $row['lon'] ?? null, 'lon');
-            if ($lat === null || $lon === null) {
+            $anchor = $this->resolve_timezone_anchor($row['region'] ?? '');
+            if (empty($anchor)) {
                 continue;
             }
-
-            $network = !empty($row['network']) ? sanitize_text_field($row['network']) : '';
-            $key = $lat . ':' . $lon . ':' . $network;
+            $key = sanitize_title($anchor['timezone']);
             if (!isset($aggregated[$key])) {
                 $aggregated[$key] = array(
-                    'network' => $network,
-                    'city' => !empty($geo['city']) ? $geo['city'] : sanitize_text_field($row['city'] ?? ''),
-                    'region' => !empty($geo['region']) ? $geo['region'] : sanitize_text_field($row['region'] ?? ''),
-                    'country' => !empty($geo['country']) ? $geo['country'] : sanitize_text_field($row['country'] ?? ''),
-                    'lat' => $lat,
-                    'lon' => $lon,
+                    'network' => $anchor['timezone'],
+                    'city' => $anchor['city'],
+                    'region' => $anchor['timezone'],
+                    'country' => $anchor['country'],
+                    'lat' => $anchor['lat'],
+                    'lon' => $anchor['lon'],
                     'instances' => 0,
                     'load' => 0,
                     'status' => sanitize_key($row['status'] ?? 'active'),
@@ -425,6 +435,263 @@ class ThemisDB_Global_Network_Map {
         set_transient($cache_key, $nodes, $cache_ttl);
 
         return $nodes;
+    }
+
+    private function get_external_production_nodes($limit) {
+        if (!extension_loaded('mysqli')) {
+            return new WP_Error(
+                'themisdb_gnm_missing_mysqli',
+                __('The network telemetry database could not be queried because mysqli is unavailable.', 'themisdb-global-network-map'),
+                array('status' => 503)
+            );
+        }
+
+        $host = $this->normalize_external_db_host((string) get_option('themisdb_gnm_external_db_host', 'localhost'));
+        $database = (string) get_option('themisdb_gnm_external_db_name', '');
+        $user = (string) get_option('themisdb_gnm_external_db_user', '');
+        $password = $this->decrypt_external_db_secret((string) get_option('themisdb_gnm_external_db_password', ''));
+        if ($host === '' || $database === '' || $user === '' || $password === '') {
+            return new WP_Error(
+                'themisdb_gnm_external_db_not_configured',
+                __('The external telemetry database is not fully configured.', 'themisdb-global-network-map'),
+                array('status' => 503)
+            );
+        }
+
+        mysqli_report(MYSQLI_REPORT_OFF);
+        $connection = mysqli_init();
+        if (!$connection) {
+            return $this->database_error();
+        }
+        mysqli_options($connection, MYSQLI_OPT_CONNECT_TIMEOUT, 5);
+        if (!@mysqli_real_connect($connection, $host, $user, $password, $database)) {
+            return $this->database_error();
+        }
+        mysqli_set_charset($connection, 'utf8mb4');
+
+        $query = "
+            SELECT
+                latest.timezone_bucket,
+                COUNT(DISTINCT latest.instance_id) AS instances,
+                MAX(latest.received_at) AS latest_received_at
+            FROM hardware_telemetry latest
+            INNER JOIN (
+                SELECT instance_id, MAX(received_at) AS received_at
+                FROM hardware_telemetry
+                WHERE instance_id IS NOT NULL
+                  AND instance_id <> ''
+                GROUP BY instance_id
+            ) current_reports
+              ON current_reports.instance_id = latest.instance_id
+             AND current_reports.received_at = latest.received_at
+            WHERE latest.timezone_bucket IS NOT NULL
+              AND latest.timezone_bucket <> ''
+              AND latest.instance_id IS NOT NULL
+              AND latest.instance_id <> ''
+            GROUP BY latest.timezone_bucket
+            ORDER BY latest_received_at DESC
+            LIMIT ?
+        ";
+        $statement = mysqli_prepare($connection, $query);
+        if (!$statement) {
+            mysqli_close($connection);
+            return $this->database_error();
+        }
+        $safe_limit = max(1, min(1000, (int) $limit));
+        mysqli_stmt_bind_param($statement, 'i', $safe_limit);
+        if (!mysqli_stmt_execute($statement)) {
+            mysqli_stmt_close($statement);
+            mysqli_close($connection);
+            return $this->database_error();
+        }
+        $result = mysqli_stmt_get_result($statement);
+        $nodes = array();
+        while ($result && ($row = mysqli_fetch_assoc($result))) {
+            $anchor = $this->resolve_timezone_anchor($row['timezone_bucket'] ?? '');
+            if (empty($anchor)) {
+                continue;
+            }
+            $observed_at = (int) ($row['latest_received_at'] ?? 0);
+            $nodes[] = array(
+                'network' => $anchor['timezone'],
+                'city' => $anchor['city'],
+                'region' => $anchor['timezone'],
+                'country' => $anchor['country'],
+                'lat' => $anchor['lat'],
+                'lon' => $anchor['lon'],
+                'instances' => max(1, (int) ($row['instances'] ?? 1)),
+                'load' => 0,
+                'status' => 'active',
+                'updated_at' => $observed_at > 0 ? gmdate('Y-m-d H:i:s', $observed_at) : '',
+                'is_demo' => false,
+            );
+        }
+        mysqli_stmt_close($statement);
+        mysqli_close($connection);
+        return $this->filter_valid_nodes(array_map(array($this, 'normalize_node'), $nodes));
+    }
+
+    private function normalize_external_db_host($host) {
+        $normalized = strtolower(trim((string) $host));
+        return in_array($normalized, array('localhost', '127.0.0.1', '::1'), true) ? $normalized : '';
+    }
+
+    private function resolve_timezone_anchor($timezone) {
+        $normalized = strtolower(trim((string) $timezone));
+        $normalized = str_replace(array('_', '\\'), array(' ', '/'), $normalized);
+        $normalized = preg_replace('/\s+/', ' ', $normalized);
+        if ($normalized === '') {
+            return array();
+        }
+
+        $offset_aliases = array(
+            'utc-08' => 'america/los angeles',
+            'utc-07' => 'america/denver',
+            'utc-06' => 'america/chicago',
+            'utc-05' => 'america/new york',
+            'utc+00' => 'europe/london',
+            'utc+01' => 'europe/berlin',
+            'utc+02' => 'europe/helsinki',
+            'utc+03' => 'asia/kuwait',
+            'utc+04' => 'asia/dubai',
+            'utc+05' => 'asia/karachi',
+            'utc+05:30' => 'asia/kolkata',
+            'utc+08' => 'asia/singapore',
+            'utc+09' => 'asia/tokyo',
+            'utc+10' => 'australia/sydney',
+            'utc+12' => 'pacific/auckland',
+        );
+        if (isset($offset_aliases[$normalized])) {
+            $normalized = $offset_aliases[$normalized];
+        }
+
+        $aliases = array(
+            'los-angeles' => array(
+                'aliases' => array('america/los angeles', 'pacific time', 'pst', 'pdt'),
+                'timezone' => 'America/Los_Angeles', 'city' => 'Los Angeles', 'country' => 'US',
+                'lat' => 34.0522, 'lon' => -118.2437,
+            ),
+            'denver' => array(
+                'aliases' => array('america/denver', 'mountain time', 'mst', 'mdt'),
+                'timezone' => 'America/Denver', 'city' => 'Denver', 'country' => 'US',
+                'lat' => 39.7392, 'lon' => -104.9903,
+            ),
+            'chicago' => array(
+                'aliases' => array('america/chicago', 'central time', 'cst', 'cdt'),
+                'timezone' => 'America/Chicago', 'city' => 'Chicago', 'country' => 'US',
+                'lat' => 41.8781, 'lon' => -87.6298,
+            ),
+            'new-york' => array(
+                'aliases' => array('america/new york', 'eastern time', 'est', 'edt'),
+                'timezone' => 'America/New_York', 'city' => 'New York', 'country' => 'US',
+                'lat' => 40.7128, 'lon' => -74.0060,
+            ),
+            'sao-paulo' => array(
+                'aliases' => array('america/sao paulo', 'brazil time', 'brasilia time', 'brt'),
+                'timezone' => 'America/Sao_Paulo', 'city' => 'São Paulo', 'country' => 'BR',
+                'lat' => -23.5505, 'lon' => -46.6333,
+            ),
+            'london' => array(
+                'aliases' => array('europe/london', 'greenwich mean time', 'gmt', 'utc'),
+                'timezone' => 'Europe/London', 'city' => 'London', 'country' => 'GB',
+                'lat' => 51.5074, 'lon' => -0.1278,
+            ),
+            'berlin' => array(
+                'aliases' => array(
+                    'europe/berlin', 'europe/paris', 'europe/rome', 'europe/madrid',
+                    'europe/amsterdam', 'europe/zurich', 'europe/helsinki', 'central european time',
+                    'central europe standard time', 'cet', 'cest',
+                ),
+                'timezone' => 'Europe/Berlin', 'city' => 'Frankfurt', 'country' => 'DE',
+                'lat' => 50.1109, 'lon' => 8.6821,
+            ),
+            'johannesburg' => array(
+                'aliases' => array('africa/johannesburg', 'south africa standard time', 'sast'),
+                'timezone' => 'Africa/Johannesburg', 'city' => 'Johannesburg', 'country' => 'ZA',
+                'lat' => -26.2041, 'lon' => 28.0473,
+            ),
+            'dubai' => array(
+                'aliases' => array('asia/dubai', 'asia/kuwait', 'gulf standard time', 'gst'),
+                'timezone' => 'Asia/Dubai', 'city' => 'Dubai', 'country' => 'AE',
+                'lat' => 25.2048, 'lon' => 55.2708,
+            ),
+            'kolkata' => array(
+                'aliases' => array('asia/kolkata', 'asia/calcutta', 'india standard time', 'ist'),
+                'timezone' => 'Asia/Kolkata', 'city' => 'Mumbai', 'country' => 'IN',
+                'lat' => 19.0760, 'lon' => 72.8777,
+            ),
+            'karachi' => array(
+                'aliases' => array('asia/karachi', 'pakistan standard time', 'pkt'),
+                'timezone' => 'Asia/Karachi', 'city' => 'Karachi', 'country' => 'PK',
+                'lat' => 24.8607, 'lon' => 67.0011,
+            ),
+            'singapore' => array(
+                'aliases' => array('asia/singapore', 'asia/kuala lumpur', 'singapore standard time', 'sgt'),
+                'timezone' => 'Asia/Singapore', 'city' => 'Singapore', 'country' => 'SG',
+                'lat' => 1.3521, 'lon' => 103.8198,
+            ),
+            'tokyo' => array(
+                'aliases' => array('asia/tokyo', 'japan standard time', 'jst'),
+                'timezone' => 'Asia/Tokyo', 'city' => 'Tokyo', 'country' => 'JP',
+                'lat' => 35.6762, 'lon' => 139.6503,
+            ),
+            'sydney' => array(
+                'aliases' => array(
+                    'australia/sydney', 'australia/melbourne', 'australia/brisbane',
+                    'australia eastern time', 'aest', 'aedt',
+                ),
+                'timezone' => 'Australia/Sydney', 'city' => 'Sydney', 'country' => 'AU',
+                'lat' => -33.8688, 'lon' => 151.2093,
+            ),
+            'auckland' => array(
+                'aliases' => array('pacific/auckland', 'new zealand standard time', 'nzst', 'nzdt'),
+                'timezone' => 'Pacific/Auckland', 'city' => 'Auckland', 'country' => 'NZ',
+                'lat' => -36.8509, 'lon' => 174.7645,
+            ),
+        );
+
+        foreach ($aliases as $anchor) {
+            if (in_array($normalized, $anchor['aliases'], true)) {
+                return array(
+                    'timezone' => $anchor['timezone'],
+                    'city' => $anchor['city'],
+                    'country' => $anchor['country'],
+                    'lat' => $anchor['lat'],
+                    'lon' => $anchor['lon'],
+                );
+            }
+        }
+        return array();
+    }
+
+    private function decrypt_external_db_secret($ciphertext) {
+        if (
+            $ciphertext === ''
+            || strpos($ciphertext, 'v1:') !== 0
+            || !function_exists('openssl_decrypt')
+        ) {
+            return '';
+        }
+        $parts = explode(':', substr($ciphertext, 3), 3);
+        if (count($parts) !== 3) {
+            return '';
+        }
+        $iv = base64_decode($parts[0], true);
+        $tag = base64_decode($parts[1], true);
+        $encrypted = base64_decode($parts[2], true);
+        if (
+            $iv === false
+            || $tag === false
+            || $encrypted === false
+            || strlen($iv) !== 12
+            || strlen($tag) !== 16
+            || $encrypted === ''
+        ) {
+            return '';
+        }
+        $key = hash('sha256', wp_salt('auth') . wp_salt('secure_auth'), true);
+        $plaintext = openssl_decrypt($encrypted, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag);
+        return is_string($plaintext) ? $plaintext : '';
     }
 
     private function resolve_geo_for_row($row) {

@@ -37,12 +37,23 @@ def test_package_contains_only_ready_buckets(tmp_path):
                 "bucket": "sparse-review",
                 "action": "hold_for_editorial_repair",
             },
+            {
+                "title": "Canonical Module",
+                "slug": "module-in-themisdb",
+                "channel": "module-feature",
+                "content_type": "post",
+                "bucket": "module-canonical",
+                "action": "update_existing_dry_run",
+                "publication_gate": "draft-and-editorial-approval",
+                "source_path": str(source),
+                "source_hash": "module-hash",
+            },
         ]
     }
 
     result = recovery_package.build_package(manifest, tmp_path / "package")
 
-    assert result["summary"]["documents"] == 1
+    assert result["summary"]["documents"] == 2
     document = json.loads(
         (tmp_path / "package" / result["documents"][0]["document_file"]).read_text(encoding="utf-8")
     )

@@ -34,6 +34,25 @@ export function validateNodes(payload) {
     return payload;
 }
 
+export function telemetryStatus(payload) {
+    if (payload.source === 'demo') {
+        const instances = payload.nodes.reduce((sum, node) => sum + node.instances, 0);
+        return `DEMO - ${instances} example instances, not live homecalls`;
+    }
+    const instances = payload.nodes.reduce((sum, node) => sum + node.instances, 0);
+    if (!payload.nodes.length) {
+        const snapshot = payload.generatedAt ? ` - snapshot ${payload.generatedAt}` : '';
+        return `No current telemetry reported${snapshot}`;
+    }
+    const latest = payload.latestUpdatedAt || payload.nodes
+        .map(node => node.updated_at)
+        .filter(Boolean)
+        .sort()
+        .at(-1);
+    const freshness = latest ? ` - latest report ${latest}` : '';
+    return `${instances} reported instances at ${payload.nodes.length} locations${freshness}`;
+}
+
 export function geoJsonPolygons(geojson) {
     if (!geojson || geojson.type !== 'FeatureCollection' || !Array.isArray(geojson.features)) {
         throw new Error('Invalid continent GeoJSON.');

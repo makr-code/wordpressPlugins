@@ -1,7 +1,7 @@
 {
   "name": "themisdb-global-network-map",
-  "version": "0.3.0",
-  "description": "This plugin renders a global network node map for ThemisDB runtime instances. It is intended to consume production homecall telemetry and geodata from WordPress, while still providing a safe demo fallback when production data is unavailable or intentionally disabled.",
+  "version": "0.3.3",
+  "description": "This plugin renders a global network node map for ThemisDB runtime instances from explicitly configured production homecall telemetry or a read-only local telemetry database.",
   "scripts": {
     "build": "node build.mjs",
     "test": "node --test tests/*.test.js"

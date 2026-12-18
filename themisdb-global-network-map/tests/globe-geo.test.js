@@ -2,9 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-    latLonToPosition, validCoordinates, longitudeDelta, validateNodes,
+    latLonToPosition, validCoordinates, longitudeDelta, validateNodes, telemetryStatus,
     geoJsonPolygons, unwrapRing, drawContinents,
 } from '../assets/js/globe-geo.js';
+
+test('deployment GeoJSON stays below the WordPress upload-friendly budget', () => {
+    const geojson = readFileSync(new URL('../assets/data/world.geojson', import.meta.url));
+    assert.ok(geojson.length < 3 * 1024 * 1024, `GeoJSON payload is ${geojson.length} bytes`);
+});
 
 test('geographic coordinates and sphere texture use the same axes', () => {
     const close = (actual, expected) => actual.forEach((value, i) => assert.ok(Math.abs(value - expected[i]) < 1e-10));
@@ -76,4 +81,23 @@ test('telemetry contract keeps demo and production explicit and rejects malforme
     assert.throws(() => validateNodes({ source: 'production', nodes: [{ ...node, lat: null }] }), /invalid instance/);
     assert.throws(() => validateNodes({ source: 'production', nodes: [{ ...node, load: 101 }] }), /invalid instance/);
     assert.throws(() => validateNodes({ source: 'production', nodes: [{ ...node, instances: 0 }] }), /invalid instance/);
+});
+
+test('telemetry status never disguises an empty production snapshot as demo data', () => {
+    assert.match(
+        telemetryStatus({ source: 'production', nodes: [], generatedAt: '2026-12-18T09:14:00+00:00' }),
+        /No current telemetry reported/,
+    );
+    assert.match(
+        telemetryStatus({
+            source: 'production',
+            nodes: [{ ...{ lat: 0, lon: 0 }, instances: 2, load: 10, city: 'Berlin', country: 'DE', updated_at: '2026-12-18 09:10:00' }],
+            latestUpdatedAt: '2026-12-18 09:10:00',
+        }),
+        /2 reported instances.*latest report/,
+    );
+    assert.match(
+        telemetryStatus({ source: 'demo', nodes: [{ ...{ lat: 0, lon: 0 }, instances: 9, load: 10, city: 'Demo', country: 'ZZ' }] }),
+        /^DEMO/,
+    );
 });

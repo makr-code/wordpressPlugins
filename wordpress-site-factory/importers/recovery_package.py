@@ -22,7 +22,7 @@ DEFAULT_ZIP = ROOT / "output" / "content-recovery-batch-01.zip"
 
 
 def selected_candidates(manifest: Dict[str, Any]) -> List[Dict[str, Any]]:
-    allowed = {"package-ready", "feature-teaser-ready", "approved-public-source"}
+    allowed = {"package-ready", "feature-teaser-ready", "module-canonical", "approved-public-source"}
     return [
         candidate
         for candidate in manifest.get("candidates", [])
