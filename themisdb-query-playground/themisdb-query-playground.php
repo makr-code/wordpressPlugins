@@ -4,7 +4,7 @@
  * Plugin URI: https://github.com/makr-code/wordpressPlugins
  * Update URI: https://github.com/makr-code/wordpressPlugins
  * Description: Plugin for ThemisDB.
- * Version: 1.0.2
+ * Version: 1.0.4
  * Author: makr-code
  * Author URI: https://github.com/makr-code/wordpressPlugins
  * License: MIT
@@ -19,7 +19,7 @@
 ║ ThemisDB - Hybrid Database System                                   ║
 ╠═════════════════════════════════════════════════════════════════════╣
   File:            themisdb-query-playground.php                      ║
-    Version:         1.0.2                                              ║
+    Version:         1.0.4                                              ║
   Last Modified:   2026-03-09 04:08:20                                ║
   Author:          makr-code                                            ║
 ╠═════════════════════════════════════════════════════════════════════╣
@@ -47,7 +47,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Define plugin constants
-define('THEMISDB_QP_VERSION', '1.0.1');
+define('THEMISDB_QP_VERSION', '1.0.4');
 define('THEMISDB_QP_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('THEMISDB_QP_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('THEMISDB_QP_PLUGIN_FILE', __FILE__);

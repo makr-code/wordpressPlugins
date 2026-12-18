@@ -19,6 +19,7 @@
         function setBusy(nextBusy) {
             isBusy = !!nextBusy;
             root.classList.toggle("is-loading", isBusy);
+            root.setAttribute("aria-busy", isBusy ? "true" : "false");
         }
 
         function showFeedback(message) {
@@ -191,7 +192,25 @@
                 return;
             }
 
-            root.querySelector("[data-tv3-controls-region]").innerHTML = payload.data.controlsHtml || "";
+            var activeElement = document.activeElement;
+            var focusSelector = "";
+            var selectionStart = null;
+            var selectionEnd = null;
+            if (!append && activeElement && root.contains(activeElement)) {
+                if (activeElement.hasAttribute("data-tv3-search-input")) {
+                    focusSelector = "[data-tv3-search-input]";
+                    selectionStart = typeof activeElement.selectionStart === "number" ? activeElement.selectionStart : null;
+                    selectionEnd = typeof activeElement.selectionEnd === "number" ? activeElement.selectionEnd : null;
+                } else if (activeElement.hasAttribute("data-tv3-sort-select")) {
+                    focusSelector = "[data-tv3-sort-select]";
+                } else if (activeElement.hasAttribute("data-tv3-filter")) {
+                    focusSelector = "[data-tv3-filter=\"" + activeElement.getAttribute("data-tv3-filter") + "\"]";
+                }
+            }
+
+            if (!append) {
+                root.querySelector("[data-tv3-controls-region]").innerHTML = payload.data.controlsHtml || "";
+            }
             if (payload.data.contextView) {
                 root.setAttribute("data-tv3-context", payload.data.contextView);
             }
@@ -213,6 +232,19 @@
 
             root.querySelector("[data-tv3-pager-region]").innerHTML = payload.data.pagerHtml || "";
             showFeedback(payload.data.message || "");
+
+            if (focusSelector) {
+                window.requestAnimationFrame(function () {
+                    var focusTarget = root.querySelector(focusSelector);
+                    if (!focusTarget) {
+                        return;
+                    }
+                    focusTarget.focus({ preventScroll: true });
+                    if (selectionStart !== null && typeof focusTarget.setSelectionRange === "function") {
+                        focusTarget.setSelectionRange(selectionStart, selectionEnd);
+                    }
+                });
+            }
         }
 
         function request(page, append, historyMode) {

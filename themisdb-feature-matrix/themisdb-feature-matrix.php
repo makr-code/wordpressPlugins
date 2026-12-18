@@ -4,7 +4,7 @@
  * Plugin URI: https://github.com/makr-code/wordpressPlugins
  * Update URI: https://github.com/makr-code/wordpressPlugins
  * Description: Plugin for ThemisDB.
- * Version: 1.0.3
+ * Version: 1.0.5
  * Author: makr-code
  * Author URI: https://github.com/makr-code/wordpressPlugins
  * License: MIT
@@ -19,7 +19,7 @@
 ║ ThemisDB - Hybrid Database System                                   ║
 ╠═════════════════════════════════════════════════════════════════════╣
   File:            themisdb-feature-matrix.php                        ║
-  Version:         1.0.3                                              ║
+  Version:         1.0.5                                              ║
   Last Modified:   2026-03-09 04:08:18                                ║
   Author:          makr-code                                            ║
 ╠═════════════════════════════════════════════════════════════════════╣
@@ -46,7 +46,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Define plugin constants
-define('THEMISDB_FM_VERSION', '1.0.2');
+define('THEMISDB_FM_VERSION', '1.0.5');
 define('THEMISDB_FM_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('THEMISDB_FM_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('THEMISDB_FM_PLUGIN_FILE', __FILE__);
@@ -158,19 +158,47 @@ add_action('plugins_loaded', 'themisdb_matrix_init');
 /**
  * Enqueue assets
  */
-function themisdb_matrix_enqueue_assets() {
-    $post = get_queried_object();
+function themisdb_matrix_has_shortcode_in_block_template($template_slug) {
+    if ( ! $template_slug || ! function_exists('get_block_template') ) {
+        return false;
+    }
+
+    $template = get_block_template(
+        get_stylesheet() . '//' . sanitize_key($template_slug),
+        'wp_template'
+    );
+
+    return $template instanceof WP_Block_Template
+        && false !== strpos((string) $template->content, 'themisdb_feature_matrix');
+}
+
+function themisdb_matrix_post_uses_matrix($post) {
     if ( ! $post instanceof WP_Post ) {
-        return;
+        return false;
     }
 
-    $has_shortcode = has_shortcode( $post->post_content, 'themisdb_feature_matrix' );
-    $has_matrix_markup = false !== strpos( $post->post_content, 'id="fm-matrix-table"' );
-
-    if ( ! $has_shortcode && ! $has_matrix_markup ) {
-        return;
+    if (
+        has_shortcode($post->post_content, 'themisdb_feature_matrix')
+        || false !== strpos($post->post_content, 'id="fm-matrix-table"')
+    ) {
+        return true;
     }
-    
+
+    if ( ! function_exists('get_page_template_slug') ) {
+        return false;
+    }
+
+    $template_slug = get_page_template_slug($post);
+    if ($template_slug) {
+        $template_slug = pathinfo($template_slug, PATHINFO_FILENAME);
+    } elseif ('page' === $post->post_type) {
+        $template_slug = 'page';
+    }
+
+    return themisdb_matrix_has_shortcode_in_block_template($template_slug);
+}
+
+function themisdb_matrix_enqueue_frontend_assets() {
     // Plugins own base presentation; themes may override it through scoped CSS.
 
 
@@ -223,6 +251,14 @@ function themisdb_matrix_enqueue_assets() {
             'enable_tooltips' => get_option('themisdb_fm_enable_tooltips', 'yes')
         ),
     ));
+}
+
+function themisdb_matrix_enqueue_assets() {
+    if ( ! themisdb_matrix_post_uses_matrix(get_queried_object()) ) {
+        return;
+    }
+
+    themisdb_matrix_enqueue_frontend_assets();
 }
 add_action('wp_enqueue_scripts', 'themisdb_matrix_enqueue_assets');
 

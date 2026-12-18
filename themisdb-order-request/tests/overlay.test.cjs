@@ -11,9 +11,9 @@ test('home links to license products and empty cart returns products to the main
         await page.goto(baseURL);
         const productLink = page.locator('.tv3-pricing-section .themisdb-product-link');
         assert.equal(await productLink.count(), 1);
-        assert.equal(await productLink.getAttribute('href'), new URL('products/', baseURL).href);
+        assert.equal(await productLink.getAttribute('href'), new URL('shop/', baseURL).href);
         await productLink.click();
-        await page.locator('.themisdb-product-detail').waitFor();
+        await page.locator('.themisdb-shop-page').waitFor();
         await page.goto(baseURL);
         await page.locator('.site-header [data-themisdb-open-cart]').click();
         const frame = page.locator('#themisdb-checkout-dialog iframe').contentFrame();
@@ -21,8 +21,8 @@ test('home links to license products and empty cart returns products to the main
         await products.waitFor();
         assert.equal(await products.getAttribute('target'), '_parent');
         await products.click();
-        await page.waitForURL(new URL('products/', baseURL).href);
-        await page.locator('.themisdb-product-detail').waitFor();
+        await page.waitForURL(new URL('shop/', baseURL).href);
+        await page.locator('.themisdb-shop-page').waitFor();
         assert.equal(await page.locator('.site-header').count(), 1);
         assert.equal(await page.locator('#themisdb-checkout-dialog').isVisible(), false);
     } finally {
@@ -150,10 +150,9 @@ test('products header cart opens one accessible overlay, without separate checko
         const page = await browser.newPage();
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
-        assert.equal((await page.goto(new URL('products/', baseURL).href)).status(), 200);
-        assert.equal(await page.locator('.themisdb-product-detail').count(), 1);
-        assert.ok(await page.locator('.tpd-edition-card').count() > 0);
-        assert.equal(await page.locator('.tpd-training-check').count(), 0);
+        assert.equal((await page.goto(new URL('shop/', baseURL).href)).status(), 200);
+        assert.equal(await page.locator('.themisdb-shop-page').count(), 1);
+        assert.ok(await page.locator('.tds-product-grid article').count() > 0);
         const trigger = page.locator('.site-header [data-themisdb-open-cart]');
         assert.equal(await trigger.count(), 1);
         const location = page.url();
@@ -165,7 +164,7 @@ test('products header cart opens one accessible overlay, without separate checko
         await frame.locator('.themisdb-shopping-cart').waitFor();
         const productsLink = frame.getByRole('link', { name: 'Lizenzprodukte auswählen' });
         assert.equal(await productsLink.getAttribute('target'), '_parent');
-        assert.equal(new URL(await productsLink.getAttribute('href')).pathname, '/wordpress/products/');
+        assert.equal(new URL(await productsLink.getAttribute('href')).pathname, '/wordpress/shop/');
         assert.equal(page.url(), location);
         const realFrame = page.frames().find(candidate => candidate.url().includes('themisdb_checkout_frame'));
         await realFrame.waitForLoadState('load');
@@ -216,28 +215,6 @@ test('products header cart opens one accessible overlay, without separate checko
         await dialog.waitFor({ state: 'hidden' });
         assert.equal(await trigger.evaluate(el => el === document.activeElement), true);
 
-        // Intercept explicit selection: browser regression must not create real draft orders.
-        let selection;
-        await page.route(url => url.searchParams.has('themisdb_checkout_frame'), route => {
-            selection = new URL(route.request().url());
-            return route.fulfill({ contentType: 'text/html', body: '<p id="synthetic-cart">Synthetic license cart; no order created</p>' });
-        });
-        const edition = await page.locator('.tpd-edition-card').last().getAttribute('data-edition');
-        await page.locator('.tpd-edition-card').last().click();
-        const module = page.locator('.tpd-module-check:not(:disabled)').first();
-        let code;
-        if (await module.count()) {
-            code = await module.getAttribute('value');
-            await module.check();
-        }
-        await page.locator('.tpd-order-btn').click();
-        await dialog.locator('iframe').contentFrame().locator('#synthetic-cart').waitFor();
-        assert.equal(selection.searchParams.get('edition'), edition);
-        if (code) assert.ok(selection.searchParams.get('modules').split(',').includes(code));
-        assert.ok(selection.searchParams.get('_wpnonce'));
-        assert.equal(page.url(), location);
-        await page.keyboard.press('Escape');
-        assert.equal(await dialog.isVisible(), false);
         await page.goto(baseURL);
         assert.equal(await page.locator('.site-header [data-themisdb-open-cart]').count(), 1);
         for (const width of [1440, 390, 320]) {

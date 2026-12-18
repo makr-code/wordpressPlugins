@@ -379,38 +379,38 @@ class ThemisDB_Order_Shortcodes {
         ?>
         <div class="themisdb-order-flow <?php echo $is_express ? 'themisdb-order-flow--express' : ''; ?>" data-flow-mode="<?php echo esc_attr($is_express ? 'express' : 'default'); ?>">
             <!-- Progress Steps -->
-            <div class="order-steps">
+            <div class="order-steps" role="list" aria-label="<?php esc_attr_e('Bestellschritte', 'themisdb-order-request'); ?>">
                 <?php if ($is_express) : ?>
-                <div class="step <?php echo $current_step >= 1 ? 'active' : ''; ?> <?php echo $current_step > 1 ? 'completed' : ''; ?>" data-step-value="1">
+                <div class="step <?php echo $current_step >= 1 ? 'active' : ''; ?> <?php echo $current_step > 1 ? 'completed' : ''; ?>" data-step-value="1" role="listitem">
                     <span class="step-number">1</span>
                     <span class="step-title"><?php esc_html_e('Produkt', 'themisdb-order-request'); ?></span>
                 </div>
-                <div class="step <?php echo $current_step >= 4 ? 'active' : ''; ?> <?php echo $current_step > 4 ? 'completed' : ''; ?>" data-step-value="4">
+                <div class="step <?php echo $current_step >= 4 ? 'active' : ''; ?> <?php echo $current_step > 4 ? 'completed' : ''; ?>" data-step-value="4" role="listitem">
                     <span class="step-number">2</span>
                     <span class="step-title"><?php esc_html_e('Checkout', 'themisdb-order-request'); ?></span>
                 </div>
-                <div class="step <?php echo $current_step >= 5 ? 'active' : ''; ?>" data-step-value="5">
+                <div class="step <?php echo $current_step >= 5 ? 'active' : ''; ?>" data-step-value="5" role="listitem">
                     <span class="step-number">3</span>
                     <span class="step-title"><?php esc_html_e('Bestätigung', 'themisdb-order-request'); ?></span>
                 </div>
                 <?php else : ?>
-                <div class="step <?php echo $current_step >= 1 ? 'active' : ''; ?> <?php echo $current_step > 1 ? 'completed' : ''; ?>">
+                <div class="step <?php echo $current_step >= 1 ? 'active' : ''; ?> <?php echo $current_step > 1 ? 'completed' : ''; ?>" role="listitem">
                     <span class="step-number">1</span>
                     <span class="step-title"><?php esc_html_e('Produkt wählen', 'themisdb-order-request'); ?></span>
                 </div>
-                <div class="step <?php echo $current_step >= 2 ? 'active' : ''; ?> <?php echo $current_step > 2 ? 'completed' : ''; ?>">
+                <div class="step <?php echo $current_step >= 2 ? 'active' : ''; ?> <?php echo $current_step > 2 ? 'completed' : ''; ?>" role="listitem">
                     <span class="step-number">2</span>
                     <span class="step-title"><?php esc_html_e('Module auswählen', 'themisdb-order-request'); ?></span>
                 </div>
-                <div class="step <?php echo $current_step >= 3 ? 'active' : ''; ?> <?php echo $current_step > 3 ? 'completed' : ''; ?>">
+                <div class="step <?php echo $current_step >= 3 ? 'active' : ''; ?> <?php echo $current_step > 3 ? 'completed' : ''; ?>" role="listitem">
                     <span class="step-number">3</span>
                     <span class="step-title"><?php esc_html_e('Schulungen', 'themisdb-order-request'); ?></span>
                 </div>
-                <div class="step <?php echo $current_step >= 4 ? 'active' : ''; ?> <?php echo $current_step > 4 ? 'completed' : ''; ?>">
+                <div class="step <?php echo $current_step >= 4 ? 'active' : ''; ?> <?php echo $current_step > 4 ? 'completed' : ''; ?>" role="listitem">
                     <span class="step-number">4</span>
                     <span class="step-title"><?php esc_html_e('Kundendaten', 'themisdb-order-request'); ?></span>
                 </div>
-                <div class="step <?php echo $current_step >= 5 ? 'active' : ''; ?>">
+                <div class="step <?php echo $current_step >= 5 ? 'active' : ''; ?>" role="listitem">
                     <span class="step-number">5</span>
                     <span class="step-title"><?php esc_html_e('Zusammenfassung', 'themisdb-order-request'); ?></span>
                 </div>
@@ -1750,7 +1750,7 @@ class ThemisDB_Order_Shortcodes {
     public function product_link_shortcode() {
         $url = $this->resolve_frontend_page_url(
             'themisdb_product_page_url',
-            array('products', 'produkte', 'produkt', 'konfigurator'),
+            array('shop', 'products', 'produkte', 'produkt', 'konfigurator'),
             'themisdb_product_detail'
         );
         return '<div class="wp-block-buttons"><div class="wp-block-button"><a class="wp-block-button__link wp-element-button themisdb-product-link" href="' .
@@ -1841,7 +1841,7 @@ class ThemisDB_Order_Shortcodes {
     private function render_pricing_cards($prices, $features_by_type, $show_features) {
         $order_flow_url = $this->resolve_frontend_page_url(
             'themisdb_order_page_url',
-            array('bestellung', 'checkout'),
+            array('order', 'bestellung', 'checkout'),
             'themisdb_order_flow'
         );
         ?>
@@ -2550,7 +2550,7 @@ class ThemisDB_Order_Shortcodes {
         if ($order_url === '') {
             $order_url = $this->resolve_frontend_page_url(
                 'themisdb_order_page_url',
-                array('bestellung', 'checkout'),
+                array('order', 'bestellung', 'checkout'),
                 'themisdb_order_flow'
             );
         }
@@ -2559,7 +2559,7 @@ class ThemisDB_Order_Shortcodes {
         if ($product_url === '') {
             $product_url = $this->resolve_frontend_page_url(
                 'themisdb_product_page_url',
-                array('products', 'produkte', 'produkt', 'konfigurator'),
+                array('shop', 'products', 'produkte', 'produkt', 'konfigurator'),
                 'themisdb_product_detail'
             );
             if ($product_url === '') {
@@ -3492,7 +3492,7 @@ class ThemisDB_Order_Shortcodes {
         if ($checkout_url === '') {
             $checkout_url = $this->resolve_frontend_page_url(
                 'themisdb_order_page_url',
-                array('bestellung', 'checkout'),
+                array('order', 'bestellung', 'checkout'),
                 'themisdb_order_flow'
             );
         }
@@ -3602,7 +3602,7 @@ class ThemisDB_Order_Shortcodes {
 
         $product_page_url = $this->resolve_frontend_page_url(
             'themisdb_product_page_url',
-            array('products', 'produkte', 'produkt', 'konfigurator'),
+            array('shop', 'products', 'produkte', 'produkt', 'konfigurator'),
             'themisdb_product_detail'
         );
         $product_target = isset($_GET['themisdb_checkout_frame']) ? '_parent' : '_self';

@@ -4,7 +4,7 @@
  * Plugin URI: https://github.com/makr-code/wordpressPlugins
  * Update URI: https://github.com/makr-code/wordpressPlugins
  * Description: Plugin for ThemisDB.
- * Version: 1.3.1
+ * Version: 1.3.4
  * Author: makr-code
  * Author URI: https://github.com/makr-code/wordpressPlugins
  * License: MIT
@@ -19,7 +19,7 @@
 ║ ThemisDB - Hybrid Database System                                   ║
 ╠═════════════════════════════════════════════════════════════════════╣
   File:            themisdb-downloads.php                             ║
-  Version:         1.3.1                                              ║
+  Version:         1.3.4                                              ║
   Last Modified:   2026-03-09 04:08:17                                ║
   Author:          makr-code                                            ║
 ╠═════════════════════════════════════════════════════════════════════╣
@@ -55,7 +55,7 @@ if (version_compare(PHP_VERSION, '7.2', '<')) {
 }
 
 // Plugin constants
-define('THEMISDB_DOWNLOADS_VERSION', '1.3.1');
+define('THEMISDB_DOWNLOADS_VERSION', '1.3.4');
 define('THEMISDB_DOWNLOADS_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('THEMISDB_DOWNLOADS_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('THEMISDB_DOWNLOADS_PLUGIN_FILE', __FILE__);
@@ -172,20 +172,52 @@ register_deactivation_hook(__FILE__, 'themisdb_downloads_deactivate');
 /**
  * Enqueue frontend scripts and styles
  */
-function themisdb_downloads_enqueue_scripts() {
-    global $post;
-    
-    // Only load if shortcodes are present
-    if (!is_a($post, 'WP_Post') || !(
+function themisdb_downloads_post_uses_shortcodes($post) {
+    if (!is_a($post, 'WP_Post')) {
+        return false;
+    }
+
+    if (
         has_shortcode($post->post_content, 'themisdb_downloads') ||
         has_shortcode($post->post_content, 'themisdb_latest') ||
         has_shortcode($post->post_content, 'themisdb_verify') ||
         has_shortcode($post->post_content, 'themisdb_readme') ||
         has_shortcode($post->post_content, 'themisdb_changelog')
-    )) {
-        return;
+    ) {
+        return true;
     }
 
+    if (!function_exists('get_page_template_slug') || !function_exists('get_block_template')) {
+        return false;
+    }
+
+    $template_slug = get_page_template_slug($post);
+    if ($template_slug) {
+        $template_slug = pathinfo($template_slug, PATHINFO_FILENAME);
+    } elseif ('page' === $post->post_type) {
+        $template_slug = 'page';
+    }
+    if (!$template_slug) {
+        return false;
+    }
+
+    $template = get_block_template(
+        get_stylesheet() . '//' . sanitize_key($template_slug),
+        'wp_template'
+    );
+    if (!($template instanceof WP_Block_Template)) {
+        return false;
+    }
+
+    foreach (array('themisdb_downloads', 'themisdb_latest', 'themisdb_verify', 'themisdb_readme', 'themisdb_changelog') as $shortcode) {
+        if (false !== strpos((string) $template->content, $shortcode)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function themisdb_downloads_enqueue_frontend_assets() {
     // Plugins own base presentation; themes may override it through scoped CSS.
 
 
@@ -225,6 +257,13 @@ function themisdb_downloads_enqueue_scripts() {
         'ajaxurl' => admin_url('admin-ajax.php'),
         'nonce' => wp_create_nonce('themisdb_downloads_nonce')
     ));
+}
+
+function themisdb_downloads_enqueue_scripts() {
+    if (!themisdb_downloads_post_uses_shortcodes(get_queried_object())) {
+        return;
+    }
+    themisdb_downloads_enqueue_frontend_assets();
 }
 add_action('wp_enqueue_scripts', 'themisdb_downloads_enqueue_scripts');
 

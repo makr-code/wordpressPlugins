@@ -54,6 +54,10 @@ class ThemisDB_Downloads_Shortcodes {
      * @return string HTML output
      */
     public function render_downloads($atts) {
+        if (function_exists('themisdb_downloads_enqueue_frontend_assets')) {
+            themisdb_downloads_enqueue_frontend_assets();
+        }
+
         $atts = shortcode_atts(array(
             'show' => 'latest', // 'latest' or 'all'
             'platform' => '', // Filter by platform (windows, linux, docker)
@@ -85,6 +89,9 @@ class ThemisDB_Downloads_Shortcodes {
         }
 
         $releases = apply_filters('themisdb_downloads_shortcode_releases', $releases, $atts);
+        if (empty($releases)) {
+            return '<div class="themisdb-downloads-notice" role="status">Für diese Plattform sind aktuell keine Downloads verfügbar.</div>';
+        }
 
         // Allow themes to fully own markup while plugin keeps data logic.
         $custom_html = apply_filters('themisdb_downloads_shortcode_html', null, $releases, $atts);
@@ -162,6 +169,10 @@ class ThemisDB_Downloads_Shortcodes {
      * Render verification tool shortcode
      */
     public function render_verify_tool($atts) {
+        if (function_exists('themisdb_downloads_enqueue_frontend_assets')) {
+            themisdb_downloads_enqueue_frontend_assets();
+        }
+
         $raw_atts = (array) $atts;
 
         $atts = shortcode_atts(array(
@@ -198,7 +209,7 @@ class ThemisDB_Downloads_Shortcodes {
             
             <button type="button" id="themisdb-verify-button" class="button button-primary">Verifizieren</button>
             
-            <div id="themisdb-verify-result" class="verify-result"></div>
+            <div id="themisdb-verify-result" class="verify-result" role="status" aria-live="polite" aria-atomic="true"></div>
             
             <div class="verify-instructions">
                 <h4>Manuelle Verifizierung (Kommandozeile):</h4>

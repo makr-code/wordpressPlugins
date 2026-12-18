@@ -111,7 +111,7 @@ class ThemisDB_Checkout_Overlay {
         <body <?php body_class('themisdb-checkout-frame'); ?>>
             <nav class="themisdb-checkout-frame-nav" aria-label="<?php esc_attr_e('Bestellnavigation', 'themisdb-order-request'); ?>">
                 <a href="<?php echo esc_url(self::url()); ?>"><?php esc_html_e('Warenkorb', 'themisdb-order-request'); ?></a>
-                <a href="<?php echo esc_url(home_url('/products/')); ?>" target="_parent"><?php esc_html_e('Lizenzprodukte auswählen', 'themisdb-order-request'); ?></a>
+                <a href="<?php echo esc_url(home_url('/shop/')); ?>" target="_parent"><?php esc_html_e('Lizenzprodukte auswählen', 'themisdb-order-request'); ?></a>
             </nav>
             <main><?php echo $html; // Plugin-owned shortcode output. ?></main>
             <?php wp_print_footer_scripts(); ?>

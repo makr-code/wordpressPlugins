@@ -107,8 +107,13 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 26px;
-    height: 26px;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    flex-shrink: 0;
+    box-sizing: border-box;
     border: 1px solid #fca5a5;
     border-radius: 50%;
     background: var(--themisdb-ui-surface, #fff);
@@ -228,16 +233,69 @@
 
 /* ── Responsive ─────────────────────────────────────────────── */
 @media (max-width: 580px) {
-    .tsc-col-price  { width: auto; }
-    .tsc-col-action { width: 50px; }
+    .tsc-table,
+    .tsc-table tbody,
+    .tsc-table tfoot {
+        display: block;
+        width: 100%;
+    }
 
-    .tsc-table thead th.tsc-col-price  { display: none; }
-    .tsc-table .tsc-row td.tsc-col-price {
+    .tsc-table thead {
         display: none;
     }
 
+    .tsc-table .tsc-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 3rem;
+        gap: 0.3rem 0.75rem;
+        padding: 0.75rem 0.85rem;
+        border-bottom: 1px solid var(--themisdb-ui-border, #e2e8f0);
+    }
+
+    .tsc-table .tsc-row td {
+        display: block;
+        width: auto;
+        padding: 0;
+        border: 0;
+    }
+
+    .tsc-table .tsc-row .tsc-col-product {
+        grid-column: 1;
+        grid-row: 1;
+    }
+
+    .tsc-table .tsc-row .tsc-col-price {
+        display: block;
+        grid-column: 1;
+        grid-row: 2;
+        text-align: left;
+        color: var(--themisdb-ui-muted, #64748b);
+        white-space: normal;
+    }
+
+    .tsc-table .tsc-row .tsc-col-price::before {
+        content: "Preis: ";
+        font-weight: 600;
+    }
+
+    .tsc-table .tsc-row .tsc-col-action {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+        align-self: center;
+        justify-self: end;
+    }
+
+    .tsc-table .tsc-total-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+    }
+
     .tsc-total-label,
-    .tsc-total-amount { font-size: 0.95rem; }
+    .tsc-total-amount {
+        display: block;
+        font-size: 0.95rem;
+    }
 
     .tsc-actions { flex-direction: column-reverse; align-items: stretch; }
     .tsc-btn     { justify-content: center; width: 100%; }

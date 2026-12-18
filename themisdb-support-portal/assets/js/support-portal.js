@@ -294,10 +294,16 @@ jQuery(function ($) {
     var $modalContent  = $('#themisdb-support-ticket-detail-content');
     var $modalClose    = $modal.find('.themisdb-support-modal-close');
     var $modalBackdrop = $modal.find('.themisdb-support-modal-backdrop');
+    var $modalOpener   = null;
 
     function openModal(ticketId) {
+        if (!$modal.is(':visible')) {
+            $modalOpener = $(document.activeElement);
+        }
+        $modal.attr('aria-hidden', 'false');
         $modal.show();
         $('body').addClass('themisdb-modal-open');
+        $modalClose.focus();
         $modalContent.html(
             '<div class="themisdb-support-loading">' +
             '<span class="dashicons dashicons-update themisdb-spin"></span>' +
@@ -335,8 +341,13 @@ jQuery(function ($) {
 
     function closeModal() {
         $modal.hide();
+        $modal.attr('aria-hidden', 'true');
         $('body').removeClass('themisdb-modal-open');
         $modalContent.empty();
+        if ($modalOpener && $modalOpener.length) {
+            $modalOpener.focus();
+        }
+        $modalOpener = null;
     }
 
     $(document).on('click', '.themisdb-view-ticket', function (e) {
@@ -384,6 +395,26 @@ jQuery(function ($) {
     $(document).on('keydown', function (e) {
         if (e.key === 'Escape' && $modal.is(':visible')) {
             closeModal();
+            return;
+        }
+        if (e.key !== 'Tab' || !$modal.is(':visible')) {
+            return;
+        }
+
+        var $focusable = $modal.find('a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])').filter(':visible');
+        if (!$focusable.length) {
+            e.preventDefault();
+            $modal.attr('tabindex', '-1').focus();
+            return;
+        }
+        var first = $focusable[0];
+        var last = $focusable[$focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
         }
     });
 

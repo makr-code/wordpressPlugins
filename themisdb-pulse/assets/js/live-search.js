@@ -52,13 +52,14 @@
 				overlay.style.zIndex = '20000';
 				overlay.style.width = width + 'px';
 				overlay.style.left = left + 'px';
-				overlay.style.top = ( window.scrollY + rect.bottom + 10 ) + 'px';
+				overlay.style.top = ( rect.bottom + 10 ) + 'px';
 			};
 
 			var closeOverlay = function () {
 				overlay.hidden = true;
 				overlay.innerHTML = '';
 				input.setAttribute( 'aria-expanded', 'false' );
+				input.removeAttribute( 'aria-activedescendant' );
 			};
 
 			var normalizeTypeLabel = function ( type ) {
@@ -124,7 +125,7 @@
 							teaser = 'Treffer in ' + groupLabel + ' für „' + ( queryTerm || 'Suche' ) + '“';
 						}
 
-						return '<a class="tv3-live-search-item" href="' + url + '" style="display:flex !important;flex-direction:row;align-items:flex-start;justify-content:space-between;gap:0.7rem;width:100%;padding:0.72rem 0.75rem;margin:0.2rem 0 0;border:1px solid rgba(15,23,42,0.06);border-radius:10px;background:rgba(255,255,255,0.94);box-shadow:0 6px 16px rgba(15,23,42,0.04);color:#10233d;text-decoration:none;font-size:0.72rem;line-height:1.35;box-sizing:border-box;white-space:normal;overflow:hidden;"><span class="tv3-live-search-item-main" style="display:flex;flex:1 1 auto;min-width:0;flex-direction:column;gap:0.18rem;"><span class="tv3-live-search-title" style="display:block;min-width:0;color:#10233d;font-size:0.82rem;font-weight:800;line-height:1.35;letter-spacing:-0.01em;">' + title + '</span><span class="tv3-live-search-teaser" style="display:block;color:#46566c;font-size:0.68rem;line-height:1.45;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">' + teaser + '</span></span><span class="tv3-live-search-meta" style="flex:0 0 auto;align-self:flex-start;color:#64748b;font-size:0.58rem;line-height:1.2;letter-spacing:0.08em;text-transform:uppercase;white-space:nowrap;text-align:right;margin-left:auto;padding-top:0.12rem;">' + groupLabel + '</span></a>';
+						return '<a class="tv3-live-search-item" role="option" href="' + url + '" style="display:flex !important;flex-direction:row;align-items:flex-start;justify-content:space-between;gap:0.7rem;width:100%;padding:0.72rem 0.75rem;margin:0.2rem 0 0;border:1px solid rgba(15,23,42,0.06);border-radius:10px;background:rgba(255,255,255,0.94);box-shadow:0 6px 16px rgba(15,23,42,0.04);color:#10233d;text-decoration:none;font-size:0.72rem;line-height:1.35;box-sizing:border-box;white-space:normal;overflow:hidden;"><span class="tv3-live-search-item-main" style="display:flex;flex:1 1 auto;min-width:0;flex-direction:column;gap:0.18rem;"><span class="tv3-live-search-title" style="display:block;min-width:0;color:#10233d;font-size:0.82rem;font-weight:800;line-height:1.35;letter-spacing:-0.01em;">' + title + '</span><span class="tv3-live-search-teaser" style="display:block;color:#46566c;font-size:0.68rem;line-height:1.45;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">' + teaser + '</span></span><span class="tv3-live-search-meta" style="flex:0 0 auto;align-self:flex-start;color:#64748b;font-size:0.58rem;line-height:1.2;letter-spacing:0.08em;text-transform:uppercase;white-space:nowrap;text-align:right;margin-left:auto;padding-top:0.12rem;">' + groupLabel + '</span></a>';
 					} ).join( '' );
 
 					return '<div class="tv3-live-search-group" style="display:block;padding:0.2rem 0.25rem 0.4rem;border-bottom:1px solid rgba(15,23,42,0.05);background:rgba(248,250,252,0.55);"><div class="tv3-live-search-group-label" style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;padding:0.45rem 0.55rem 0.2rem;font-size:0.58rem;line-height:1.2;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:#64748b;white-space:nowrap;">' + groupLabel + ' <span style="display:inline-flex;min-width:1.5rem;justify-content:center;padding:0.12rem 0.3rem;border-radius:999px;background:rgba(30,111,186,0.08);color:#1e6fba;font-size:0.56rem;line-height:1.2;white-space:nowrap;">' + grouped[ groupLabel ].length + '</span></div>' + items + '</div>';
@@ -137,6 +138,10 @@
 				overlay.style.boxShadow = '0 24px 60px rgba(15, 23, 42, 0.18)';
 				overlay.hidden = false;
 				input.setAttribute( 'aria-expanded', 'true' );
+				overlay.setAttribute( 'role', 'listbox' );
+				Array.prototype.forEach.call( overlay.querySelectorAll( '.tv3-live-search-item' ), function ( item, index ) {
+					item.id = overlay.id + '-option-' + index;
+				} );
 			};
 
 			var debounceTimer = null;
@@ -186,8 +191,42 @@
 			input.addEventListener( 'keydown', function ( event ) {
 				if ( event.key === 'Escape' ) {
 					closeOverlay();
+					return;
+				}
+				if ( overlay.hidden || ( event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'Enter' ) ) {
+					return;
+				}
+
+				var items = Array.prototype.slice.call( overlay.querySelectorAll( '.tv3-live-search-item' ) );
+				if ( ! items.length ) {
+					return;
+				}
+				var activeIndex = items.findIndex( function ( item ) {
+					return item.id === input.getAttribute( 'aria-activedescendant' );
+				} );
+				if ( event.key === 'Enter' && activeIndex >= 0 ) {
+					event.preventDefault();
+					window.location.href = items[ activeIndex ].href;
+					return;
+				}
+				if ( event.key !== 'Enter' ) {
+					event.preventDefault();
+					activeIndex += event.key === 'ArrowDown' ? 1 : -1;
+					activeIndex = ( activeIndex + items.length ) % items.length;
+					items.forEach( function ( item ) {
+						item.setAttribute( 'aria-selected', 'false' );
+					} );
+					items[ activeIndex ].setAttribute( 'aria-selected', 'true' );
+					input.setAttribute( 'aria-activedescendant', items[ activeIndex ].id );
+					items[ activeIndex ].scrollIntoView( { block: 'nearest' } );
 				}
 			} );
+
+			overlay.id = 'tv3-live-search-' + Math.random().toString( 36 ).slice( 2 );
+			input.setAttribute( 'role', 'combobox' );
+			input.setAttribute( 'aria-autocomplete', 'list' );
+			input.setAttribute( 'aria-controls', overlay.id );
+			input.setAttribute( 'aria-expanded', 'false' );
 
 			document.addEventListener( 'click', function ( event ) {
 				var target = event.target;

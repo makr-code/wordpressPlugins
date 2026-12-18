@@ -47,6 +47,10 @@ class ThemisDB_Matrix_Shortcode {
      * @return string HTML output
      */
     public function render_shortcode($atts) {
+        if (function_exists('themisdb_matrix_enqueue_frontend_assets')) {
+            themisdb_matrix_enqueue_frontend_assets();
+        }
+
         $raw_atts = is_array($atts) ? $atts : array();
 
         $atts = shortcode_atts(array(

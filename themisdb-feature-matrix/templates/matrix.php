@@ -57,22 +57,22 @@ $enable_csv = get_option('themisdb_fm_enable_csv_export', 'yes') === 'yes';
     <?php if ($show_filters): ?>
     <!-- Category Filter Buttons -->
     <div class="themisdb-section themisdb-category-filters" role="toolbar" aria-label="<?php esc_attr_e('Category Filters', 'themisdb-feature-matrix'); ?>">
-        <button class="category-filter-btn <?php echo ($atts['category'] === 'all') ? 'active' : ''; ?>" data-category="all" aria-pressed="<?php echo ($atts['category'] === 'all') ? 'true' : 'false'; ?>">
+        <button type="button" class="category-filter-btn <?php echo ($atts['category'] === 'all') ? 'active' : ''; ?>" data-category="all" aria-pressed="<?php echo ($atts['category'] === 'all') ? 'true' : 'false'; ?>">
             <?php _e('All Features', 'themisdb-feature-matrix'); ?>
         </button>
-        <button class="category-filter-btn <?php echo ($atts['category'] === 'data_models') ? 'active' : ''; ?>" data-category="data_models" aria-pressed="<?php echo ($atts['category'] === 'data_models') ? 'true' : 'false'; ?>">
+        <button type="button" class="category-filter-btn <?php echo ($atts['category'] === 'data_models') ? 'active' : ''; ?>" data-category="data_models" aria-pressed="<?php echo ($atts['category'] === 'data_models') ? 'true' : 'false'; ?>">
             <?php _e('Data Models', 'themisdb-feature-matrix'); ?>
         </button>
-        <button class="category-filter-btn <?php echo ($atts['category'] === 'ai_ml') ? 'active' : ''; ?>" data-category="ai_ml" aria-pressed="<?php echo ($atts['category'] === 'ai_ml') ? 'true' : 'false'; ?>">
+        <button type="button" class="category-filter-btn <?php echo ($atts['category'] === 'ai_ml') ? 'active' : ''; ?>" data-category="ai_ml" aria-pressed="<?php echo ($atts['category'] === 'ai_ml') ? 'true' : 'false'; ?>">
             <?php _e('AI/ML ⭐', 'themisdb-feature-matrix'); ?>
         </button>
-        <button class="category-filter-btn <?php echo ($atts['category'] === 'performance') ? 'active' : ''; ?>" data-category="performance" aria-pressed="<?php echo ($atts['category'] === 'performance') ? 'true' : 'false'; ?>">
+        <button type="button" class="category-filter-btn <?php echo ($atts['category'] === 'performance') ? 'active' : ''; ?>" data-category="performance" aria-pressed="<?php echo ($atts['category'] === 'performance') ? 'true' : 'false'; ?>">
             <?php _e('Performance', 'themisdb-feature-matrix'); ?>
         </button>
-        <button class="category-filter-btn <?php echo ($atts['category'] === 'compatibility') ? 'active' : ''; ?>" data-category="compatibility" aria-pressed="<?php echo ($atts['category'] === 'compatibility') ? 'true' : 'false'; ?>">
+        <button type="button" class="category-filter-btn <?php echo ($atts['category'] === 'compatibility') ? 'active' : ''; ?>" data-category="compatibility" aria-pressed="<?php echo ($atts['category'] === 'compatibility') ? 'true' : 'false'; ?>">
             <?php _e('Compatibility', 'themisdb-feature-matrix'); ?>
         </button>
-        <button class="category-filter-btn <?php echo ($atts['category'] === 'licensing') ? 'active' : ''; ?>" data-category="licensing" aria-pressed="<?php echo ($atts['category'] === 'licensing') ? 'true' : 'false'; ?>">
+        <button type="button" class="category-filter-btn <?php echo ($atts['category'] === 'licensing') ? 'active' : ''; ?>" data-category="licensing" aria-pressed="<?php echo ($atts['category'] === 'licensing') ? 'true' : 'false'; ?>">
             <?php _e('Licensing', 'themisdb-feature-matrix'); ?>
         </button>
     </div>

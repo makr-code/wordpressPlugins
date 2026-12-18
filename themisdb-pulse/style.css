@@ -4,7 +4,7 @@ Theme URI: https://github.com/makr-code/wordpressPlugins
 Author: ThemisDB Team
 Author URI: https://github.com/makr-code
 Description: Moderne v3-Basis für redaktionelle Inhalte, lokale Qualitätssicherung und neue UI-Iterationen.
-Version: 3.5.6
+Version: 3.6.0
 Requires at least: 7.1
 Tested up to: 7.1
 Requires PHP: 7.4
@@ -7360,8 +7360,8 @@ a.tv3-author-card-name:hover {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: 2.1rem;
-    padding: 0.22rem 0.9rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 1rem;
     border: 1px solid #2f8f6a;
     border-radius: 999px;
     background: #2f8f6a;
@@ -7473,8 +7473,8 @@ a.tv3-author-card-name:hover {
 }
 
 .tv3-card-loadmore-wrap.is-auto .tv3-card-loadmore {
-    min-height: 1.75rem;
-    padding: 0.16rem 0.72rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.9rem;
     border-color: #cfdcea;
     background: #f4f8fc;
     color: var(--tv3-navy);

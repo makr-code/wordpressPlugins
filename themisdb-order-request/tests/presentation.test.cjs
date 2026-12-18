@@ -101,25 +101,19 @@ test('plugin base styles are standalone, scoped and accept theme palette tokens'
     }
 });
 
-test('product cards expose keyboard selection, features and live purchase state', async () => {
+test('product cards expose catalog details and native keyboard links', async () => {
     const browser = await chromium.launch();
     try {
         const page = await browser.newPage({ viewport: { width: 390, height: 900 } });
-        await page.goto(new URL('products/', baseURL).href);
-        const enterprise = page.locator('.tpd-edition-card[data-edition="enterprise"]');
+        await page.goto(new URL('shop/', baseURL).href);
+        const enterprise = page.locator('#product-enterprise');
         await enterprise.waitFor();
-        assert.equal(await enterprise.getAttribute('role'), 'button');
-        assert.equal(await enterprise.getAttribute('tabindex'), '0');
-        assert.ok(await enterprise.locator('.tpd-edition-features li').count() >= 3);
-        await enterprise.focus();
-        await page.keyboard.press('Enter');
-        assert.equal(await enterprise.getAttribute('aria-pressed'), 'true');
-        await page.waitForFunction(() =>
-            document.querySelector('.tpd-selection-state').textContent.includes('Enterprise'));
-        const toggle = page.locator('.tpd-support-toggle');
-        await toggle.click();
-        assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
-        assert.equal(await page.locator('.tpd-support-table').isVisible(), true);
+        assert.ok(await enterprise.locator('.tds-list li').count() >= 3);
+        const orderLink = enterprise.getByRole('link', { name: 'Bestellfluss öffnen' });
+        assert.equal(new URL(await orderLink.getAttribute('href')).searchParams.get('product'), 'enterprise');
+        await orderLink.focus();
+        assert.equal(await orderLink.evaluate(element => element === document.activeElement), true);
+        assert.equal(await page.locator('.tds-product-grid article').count() >= 3, true);
     } finally {
         await browser.close();
     }

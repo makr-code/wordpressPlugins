@@ -61,7 +61,7 @@ $top_choices[$config['settings']['default_top_n']] = $config['settings']['defaul
     <?php if ($atts['show_nav']) : ?>
     <div data-bv="nav" class="themisdb-benchmark-nav" hidden>
         <button data-bv="previous" type="button" aria-label="<?php esc_attr_e('Vorherige Engine hervorheben', 'themisdb-benchmark-visualizer'); ?>">&lsaquo;</button>
-        <span data-bv="active-engine"></span>
+        <span data-bv="active-engine" aria-live="polite" aria-atomic="true"></span>
         <button data-bv="next" type="button" aria-label="<?php esc_attr_e('Naechste Engine hervorheben', 'themisdb-benchmark-visualizer'); ?>">&rsaquo;</button>
     </div>
     <?php endif; ?>

@@ -25,7 +25,7 @@
                 theme: themisdbQP.settings.theme || 'monokai',
                 lineNumbers: true,
                 lineWrapping: true,
-                autofocus: true,
+                autofocus: false,
                 extraKeys: {
                     'Ctrl-Enter': () => this.executeQuery(),
                     'Cmd-Enter': () => this.executeQuery()
@@ -46,8 +46,8 @@
             $('.qp-load-example').on('click', function() {
                 const category = $(this).data('category');
                 self.showExamplesForCategory(category);
-                $('.qp-load-example').removeClass('active');
-                $(this).addClass('active');
+                $('.qp-load-example').removeClass('active').attr('aria-pressed', 'false');
+                $(this).addClass('active').attr('aria-pressed', 'true');
             });
 
             $('.qp-view-btn').on('click', function() {
@@ -88,10 +88,10 @@
 
             let html = '';
             filtered.forEach(ex => {
-                html += `<div class="themisdb-example-item" data-query="${this.escapeHtml(ex.query)}">
+                html += `<button type="button" class="themisdb-example-item" data-query="${this.escapeHtml(ex.query)}">
                     <h4>${ex.name}</h4>
                     <p>${ex.description}</p>
-                </div>`;
+                </button>`;
             });
 
             $list.html(html).show();
@@ -100,6 +100,7 @@
                 const query = $(this).data('query');
                 this.setEditorValue(query);
                 $list.hide();
+                this.editor.focus();
             }.bind(this));
         },
 
@@ -157,7 +158,9 @@
         switchView: function(view) {
             this.currentView = view;
             $('.qp-view-btn').removeClass('active');
+            $('.qp-view-btn').attr('aria-pressed', 'false');
             $(`.qp-view-btn[data-view="${view}"]`).addClass('active');
+            $(`.qp-view-btn[data-view="${view}"]`).attr('aria-pressed', 'true');
 
             if (!this.lastResults) return;
 

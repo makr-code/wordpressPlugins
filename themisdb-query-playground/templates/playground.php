@@ -53,23 +53,23 @@ if (!defined('ABSPATH')) {
             <?php _e('Example Queries', 'themisdb-query-playground'); ?>
         </h3>
         <div class="themisdb-example-buttons">
-            <button class="themisdb-btn-secondary qp-load-example" data-category="basic">
+            <button type="button" class="themisdb-btn-secondary qp-load-example" data-category="basic" aria-pressed="false">
                 <?php _e('Basic', 'themisdb-query-playground'); ?>
             </button>
-            <button class="themisdb-btn-secondary qp-load-example" data-category="vector">
+            <button type="button" class="themisdb-btn-secondary qp-load-example" data-category="vector" aria-pressed="false">
                 <?php _e('Vector Search', 'themisdb-query-playground'); ?>
             </button>
-            <button class="themisdb-btn-secondary qp-load-example" data-category="graph">
+            <button type="button" class="themisdb-btn-secondary qp-load-example" data-category="graph" aria-pressed="false">
                 <?php _e('Graph Traversal', 'themisdb-query-playground'); ?>
             </button>
-            <button class="themisdb-btn-secondary qp-load-example" data-category="llm">
+            <button type="button" class="themisdb-btn-secondary qp-load-example" data-category="llm" aria-pressed="false">
                 <?php _e('LLM Integration', 'themisdb-query-playground'); ?>
             </button>
-            <button class="themisdb-btn-secondary qp-load-example" data-category="analytics">
+            <button type="button" class="themisdb-btn-secondary qp-load-example" data-category="analytics" aria-pressed="false">
                 <?php _e('Analytics', 'themisdb-query-playground'); ?>
             </button>
         </div>
-        <div id="qp-example-list" class="themisdb-example-list" style="display: none;">
+        <div id="qp-example-list" class="themisdb-example-list" style="display: none;" aria-live="polite">
             <!-- Examples will be loaded here -->
         </div>
     </div>
@@ -79,15 +79,15 @@ if (!defined('ABSPATH')) {
         <div class="themisdb-editor-header">
             <h3><?php _e('AQL Query Editor', 'themisdb-query-playground'); ?></h3>
             <div class="themisdb-editor-actions">
-                <button id="qp-execute" class="themisdb-btn-primary" <?php echo !$client_available ? 'disabled' : ''; ?>>
+                <button type="button" id="qp-execute" class="themisdb-btn-primary" <?php echo !$client_available ? 'disabled' : ''; ?>>
                     <span class="dashicons dashicons-controls-play"></span>
                     <?php _e('Execute Query', 'themisdb-query-playground'); ?>
                 </button>
-                <button id="qp-clear" class="themisdb-btn-secondary">
+                <button type="button" id="qp-clear" class="themisdb-btn-secondary">
                     <span class="dashicons dashicons-trash"></span>
                     <?php _e('Clear', 'themisdb-query-playground'); ?>
                 </button>
-                <button id="qp-format" class="themisdb-btn-secondary">
+                <button type="button" id="qp-format" class="themisdb-btn-secondary">
                     <span class="dashicons dashicons-editor-alignleft"></span>
                     <?php _e('Format', 'themisdb-query-playground'); ?>
                 </button>
@@ -104,7 +104,7 @@ if (!defined('ABSPATH')) {
     </div>
 
     <!-- Query Status -->
-    <div id="qp-status" class="themisdb-section themisdb-status" style="display: none;">
+    <div id="qp-status" class="themisdb-section themisdb-status" style="display: none;" role="status" aria-live="polite" aria-atomic="true">
         <div id="qp-status-content"></div>
     </div>
 
@@ -113,11 +113,11 @@ if (!defined('ABSPATH')) {
         <div class="themisdb-results-header">
             <h3><?php _e('Query Results', 'themisdb-query-playground'); ?></h3>
             <div class="themisdb-results-actions">
-                <button id="qp-export-json" class="themisdb-btn-secondary">
+                <button type="button" id="qp-export-json" class="themisdb-btn-secondary">
                     <span class="dashicons dashicons-download"></span>
                     <?php _e('Export JSON', 'themisdb-query-playground'); ?>
                 </button>
-                <button id="qp-export-csv" class="themisdb-btn-secondary">
+                <button type="button" id="qp-export-csv" class="themisdb-btn-secondary">
                     <span class="dashicons dashicons-media-spreadsheet"></span>
                     <?php _e('Export CSV', 'themisdb-query-playground'); ?>
                 </button>
@@ -129,15 +129,15 @@ if (!defined('ABSPATH')) {
             <span id="qp-execution-time">0 ms</span>
         </div>
         <div class="themisdb-results-view-toggle">
-            <button class="qp-view-btn active" data-view="table">
+            <button type="button" class="qp-view-btn active" data-view="table" aria-pressed="true">
                 <span class="dashicons dashicons-list-view"></span>
                 <?php _e('Table', 'themisdb-query-playground'); ?>
             </button>
-            <button class="qp-view-btn" data-view="json">
+            <button type="button" class="qp-view-btn" data-view="json" aria-pressed="false">
                 <span class="dashicons dashicons-editor-code"></span>
                 <?php _e('JSON', 'themisdb-query-playground'); ?>
             </button>
-            <button class="qp-view-btn" data-view="chart">
+            <button type="button" class="qp-view-btn" data-view="chart" aria-pressed="false">
                 <span class="dashicons dashicons-chart-bar"></span>
                 <?php _e('Chart', 'themisdb-query-playground'); ?>
             </button>

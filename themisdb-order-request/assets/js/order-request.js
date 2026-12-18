@@ -202,18 +202,36 @@ jQuery(document).ready(function($) {
             case 1:
                 if (!data.product_edition) {
                     showErrorMessage('Bitte wählen Sie ein Produkt aus.');
+                    showFieldErrors({ product_edition: 'Bitte wählen Sie ein Produkt aus.' });
                     return false;
                 }
                 break;
                 
             case 4:
                 if (!data.customer_name || !data.customer_email || !data.billing_name || !data.billing_address_line1 || !data.billing_postal_code || !data.billing_city || !data.billing_country) {
+                    var requiredFields = {
+                        customer_name: 'Name',
+                        customer_email: 'E-Mail',
+                        billing_name: 'Rechnungsempfänger',
+                        billing_address_line1: 'Rechnungsadresse',
+                        billing_postal_code: 'Rechnungs-PLZ',
+                        billing_city: 'Rechnungsort',
+                        billing_country: 'Rechnungsland'
+                    };
+                    var missingFields = {};
+                    Object.keys(requiredFields).forEach(function(fieldName) {
+                        if (!data[fieldName]) {
+                            missingFields[fieldName] = requiredFields[fieldName] + ' ist ein Pflichtfeld.';
+                        }
+                    });
                     showErrorMessage('Bitte füllen Sie alle Pflichtfelder aus.');
+                    showFieldErrors(missingFields);
                     return false;
                 }
                 
                 if (!isValidEmail(data.customer_email)) {
                     showErrorMessage('Bitte geben Sie eine gültige E-Mail-Adresse ein.');
+                    showFieldErrors({ customer_email: 'Bitte geben Sie eine gültige E-Mail-Adresse ein.' });
                     return false;
                 }
 
@@ -257,16 +275,19 @@ jQuery(document).ready(function($) {
                 
                 if (!$('input[name="legal_terms_accepted"]').is(':checked')) {
                     showErrorMessage('Bitte akzeptieren Sie die AGB.');
+                    showFieldErrors({ legal_terms_accepted: 'Bitte akzeptieren Sie die AGB.' });
                     return false;
                 }
 
                 if (!$('input[name="legal_privacy_accepted"]').is(':checked')) {
                     showErrorMessage('Bitte akzeptieren Sie die Datenschutzerklärung.');
+                    showFieldErrors({ legal_privacy_accepted: 'Bitte akzeptieren Sie die Datenschutzerklärung.' });
                     return false;
                 }
 
                 if ((data.customer_type || 'consumer') === 'consumer' && !$('input[name="legal_withdrawal_acknowledged"]').is(':checked')) {
                     showErrorMessage('Bitte bestätigen Sie die Widerrufsbelehrung.');
+                    showFieldErrors({ legal_withdrawal_acknowledged: 'Bitte bestätigen Sie die Widerrufsbelehrung.' });
                     return false;
                 }
                 break;
@@ -329,10 +350,20 @@ jQuery(document).ready(function($) {
             } else if (stepNum === step) {
                 $(this).addClass('active');
             }
+            if (stepNum === step) {
+                $(this).attr('aria-current', 'step');
+            } else {
+                $(this).removeAttr('aria-current');
+            }
         });
         
         currentStep = step;
         document.dispatchEvent(new CustomEvent('themisdb-order-step', { detail: { step: step, persisted: persisted === true } }));
+
+        var $stepHeading = $('.order-step-content[data-step="' + step + '"]').find('h2, h3').first();
+        if ($stepHeading.length) {
+            $stepHeading.attr('tabindex', '-1').focus({ preventScroll: true });
+        }
         
         // Scroll to top
         $('html, body').animate({
@@ -437,7 +468,7 @@ jQuery(document).ready(function($) {
      * Show success message
      */
     function showSuccessMessage(message) {
-        var $notice = $('<div class="themisdb-success-message"></div>').text(message);
+        var $notice = $('<div class="themisdb-success-message" role="status" aria-live="polite"></div>').text(message);
         if (document.body.classList.contains('themisdb-checkout-frame')) {
             $notice.attr('role', 'status');
             $('.themisdb-order-flow').prepend($notice);
@@ -457,7 +488,7 @@ jQuery(document).ready(function($) {
      */
     function showErrorMessage(message) {
         $('.themisdb-error-message').remove();
-        var $notice = $('<div class="themisdb-error-message"></div>').text(message);
+        var $notice = $('<div class="themisdb-error-message" role="alert" tabindex="-1"></div>').text(message);
         $('.order-step-content:visible').prepend($notice);
 
         setTimeout(function() {
@@ -470,11 +501,15 @@ jQuery(document).ready(function($) {
         $('html, body').animate({
             scrollTop: $('.themisdb-order-flow').offset().top - 80
         }, 400);
+        $notice.focus({ preventScroll: true });
     }
 
     function clearFieldErrors() {
         $('.themisdb-field-error').remove();
-        $('.themisdb-invalid-field').removeClass('themisdb-invalid-field');
+        $('.themisdb-invalid-field')
+            .removeClass('themisdb-invalid-field')
+            .removeAttr('aria-invalid')
+            .removeAttr('aria-describedby');
     }
 
     function showFieldErrors(fieldErrors) {
@@ -496,8 +531,14 @@ jQuery(document).ready(function($) {
             }
 
             $field.addClass('themisdb-invalid-field');
-            var $msg = $('<div class="themisdb-field-error" style="color:#b32d2e;margin-top:4px;font-size:12px;"></div>').text(fieldErrors[fieldName]);
-            $field.closest('.form-group, td').append($msg);
+            var errorId = 'themisdb-error-' + fieldName.replace(/[^a-zA-Z0-9_-]/g, '-');
+            var $msg = $('<div class="themisdb-field-error" style="color:#b32d2e;margin-top:4px;font-size:12px;"></div>')
+                .attr('id', errorId)
+                .text(fieldErrors[fieldName]);
+            $field.attr('aria-invalid', 'true').attr('aria-describedby', errorId);
+            $field.closest('.form-group, td, .legal-check-item').append($msg);
         });
+
+        $('.themisdb-invalid-field').first().focus({ preventScroll: false });
     }
 });

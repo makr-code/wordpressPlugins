@@ -844,7 +844,7 @@ class ThemisDB_Support_Shortcodes {
                         </p>
                     </details>
                     <p><?php esc_html_e('Sie haben noch keine Lizenz?', 'themisdb-support-portal'); ?>
-                        <a href="<?php echo esc_url(home_url('/products/')); ?>">
+                        <a href="<?php echo esc_url(home_url('/shop/')); ?>">
                             <?php esc_html_e('Jetzt erwerben', 'themisdb-support-portal'); ?>
                         </a>
                     </p>
@@ -1080,9 +1080,10 @@ class ThemisDB_Support_Shortcodes {
             </div>
 
             <!-- Ticket Detail Modal -->
-            <div id="themisdb-support-ticket-modal" class="themisdb-support-modal" style="display:none;" role="dialog" aria-modal="true">
+            <div id="themisdb-support-ticket-modal" class="themisdb-support-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="themisdb-support-ticket-modal-title">
                 <div class="themisdb-support-modal-backdrop"></div>
                 <div class="themisdb-support-modal-content">
+                    <h2 id="themisdb-support-ticket-modal-title" class="screen-reader-text"><?php esc_html_e('Support-Ticket', 'themisdb-support-portal'); ?></h2>
                     <button type="button" class="themisdb-support-modal-close" aria-label="<?php esc_attr_e('Schließen', 'themisdb-support-portal'); ?>">
                         <span class="dashicons dashicons-no-alt"></span>
                     </button>

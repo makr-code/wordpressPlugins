@@ -313,19 +313,17 @@
             this.$input.on('keydown', function(e) {
                 var $items = self.$suggestions.find('li');
                 var $active = $items.filter('.suggestion-active');
+                var index = $items.index($active);
 
                 if (e.key === 'ArrowDown') {
                     e.preventDefault();
-                    if (!$active.length) {
-                        $items.first().addClass('suggestion-active').focus();
-                    } else {
-                        $active.removeClass('suggestion-active')
-                               .next('li').addClass('suggestion-active').focus();
-                    }
+                    self.activateSuggestion($items, index < 0 ? 0 : (index + 1) % $items.length);
                 } else if (e.key === 'ArrowUp') {
                     e.preventDefault();
-                    $active.removeClass('suggestion-active')
-                           .prev('li').addClass('suggestion-active').focus();
+                    self.activateSuggestion($items, index <= 0 ? $items.length - 1 : index - 1);
+                } else if (e.key === 'Enter' && $active.length) {
+                    e.preventDefault();
+                    window.location.href = $active.find('a').attr('href');
                 } else if (e.key === 'Escape') {
                     self.hide();
                 }
@@ -350,11 +348,11 @@
                 if (response.success && response.data && response.data.results) {
                     self.render(response.data.results);
                 } else {
-                    self.hide();
+                    self.renderMessage('Keine Suchergebnisse.');
                 }
             })
             .fail(function() {
-                self.hide();
+                self.renderMessage('Die Suche ist derzeit nicht verfügbar.');
             });
         },
 
@@ -362,7 +360,7 @@
             var self = this;
 
             if (!results.length) {
-                this.hide();
+                this.renderMessage('Keine Suchergebnisse.');
                 return;
             }
 
@@ -371,11 +369,11 @@
             $.each(results, function(i, item) {
                 // item.title and item.url come from server — escape before inserting into DOM.
                 var $li = $('<li>')
-                    .attr('tabindex', '0')
-                    .on('click keydown', function(e) {
-                        if (e.type === 'click' || e.key === 'Enter' || e.key === ' ') {
-                            window.location.href = item.url;
-                        }
+                    .attr('id', 'wiki-suggestion-' + i)
+                    .attr('role', 'option')
+                    .attr('aria-selected', 'false')
+                    .on('click', function() {
+                        window.location.href = item.url;
                     });
 
                 var $link = $('<a>')
@@ -394,10 +392,30 @@
             });
 
             this.$suggestions.empty().append($list).show();
+            this.$input.attr('aria-expanded', 'true').removeAttr('aria-activedescendant');
+        },
+
+        activateSuggestion: function($items, index) {
+            if (!$items.length) {
+                return;
+            }
+            $items.removeClass('suggestion-active').attr('aria-selected', 'false');
+            var $item = $items.eq(index).addClass('suggestion-active').attr('aria-selected', 'true');
+            this.$input.attr('aria-activedescendant', $item.attr('id'));
+            $item[0].scrollIntoView({ block: 'nearest' });
+        },
+
+        renderMessage: function(message) {
+            this.$suggestions
+                .empty()
+                .append($('<p>').attr('role', 'status').text(message))
+                .show();
+            this.$input.attr('aria-expanded', 'true').removeAttr('aria-activedescendant');
         },
 
         hide: function() {
             this.$suggestions.hide().empty();
+            this.$input.attr('aria-expanded', 'false').removeAttr('aria-activedescendant');
         }
     };
 

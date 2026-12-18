@@ -2923,6 +2923,40 @@ function themisdb_v3_collect_frontpage_cards( array $post_types, $limit, array $
  * @param array<string,mixed> $atts Shortcode attributes.
  * @return string
  */
+function themisdb_v3_get_card_description( $post_id, $title, $word_limit = 24 ) {
+    $post_id    = absint( $post_id );
+    $title      = trim( (string) $title );
+    $word_limit = max( 8, absint( $word_limit ) );
+    $excerpt    = $post_id ? (string) get_the_excerpt( $post_id ) : '';
+    $content    = $post_id ? (string) get_post_field( 'post_content', $post_id ) : '';
+
+    $looks_generated = '' === trim( $excerpt )
+        || (
+            '' !== $title
+            && 1 === preg_match(
+                '/^\s*' . preg_quote( $title, '/' ) . '\s+[—-]\s+(feature|documentation|architecture|benchmark|support)\b/iu',
+                wp_strip_all_tags( $excerpt )
+            )
+        );
+    $source = $looks_generated ? $content : $excerpt;
+    $text   = html_entity_decode( wp_strip_all_tags( $source, true ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+    $text   = preg_replace( '/\s+/u', ' ', $text );
+    $text   = preg_replace( '/^(?:Ueberblick|Überblick|Overview)\s*[:\-–—]?\s*/iu', '', (string) $text );
+    $text   = preg_replace( '/^(?:ThemisDB|Themis)\s+in\s+ThemisDB\s+/iu', '', (string) $text );
+    $text   = preg_replace(
+        '/\s*Im Modulkontext werden Aussagen mit Architekturgrenzen, Release-Planung, Produktionsanforderungen abgeglichen\.\s*/iu',
+        ' ',
+        (string) $text
+    );
+    $text = preg_replace(
+        '/\s*Im Betrieb sind dabei insbesondere Latenz\), Observability und Determinismus relevante Qualitaetskriterien\.\s*/iu',
+        ' ',
+        (string) $text
+    );
+
+    return wp_trim_words( trim( (string) $text ), $word_limit, '…' );
+}
+
 function themisdb_v3_render_feature_cards_shortcode( $atts = array() ) {
     $atts = shortcode_atts(
         array(
@@ -3071,9 +3105,7 @@ function themisdb_v3_render_feature_cards_shortcode( $atts = array() ) {
                 $post_id      = (int) $post_item->ID;
                 $title        = get_the_title( $post_id );
                 $permalink    = get_permalink( $post_id );
-                $raw_excerpt  = get_the_excerpt( $post_id );
-                $source_text  = '' !== trim( (string) $raw_excerpt ) ? (string) $raw_excerpt : wp_strip_all_tags( (string) get_post_field( 'post_content', $post_id ) );
-                $description  = wp_trim_words( $source_text, $words, '…' );
+                $description  = themisdb_v3_get_card_description( $post_id, $title, $words );
                 $cta_label    = 'page' === get_post_type( $post_id ) ? __( 'Seite lesen →', 'themisdb-v3' ) : __( 'Beitrag lesen →', 'themisdb-v3' );
             }
             ?>
@@ -3627,9 +3659,9 @@ function themisdb_v3_render_docs_cards_shortcode( $atts = array() ) {
     <div class="tv3-docs-grid-cards">
         <?php foreach ( $posts as $post ) :
             $title       = wp_kses_post( $post->post_title );
-            $description = wp_trim_words( wp_strip_all_tags( $post->post_content ), $words, '...' );
+            $description = themisdb_v3_get_card_description( $post->ID, $post->post_title, $words );
             $permalink   = esc_url( get_permalink( $post->ID ) );
-            $cta_label   = 'Read more →';
+            $cta_label   = __( 'Dokumentation lesen →', 'themisdb-v3' );
 
             ?>
             <div class="wp-block-group tv3-docs-grid-card">
@@ -3722,7 +3754,10 @@ function themisdb_v3_render_blog_cards_shortcode( $atts = array() ) {
     $paged_posts = themisdb_v3_collect_frontpage_cards_page( $post_types, $limit_value, $category_slugs, $priority_tag_slugs, $ids, $atts['orderby'], $atts['order'], $page_value );
     $posts       = $paged_posts['posts'];
     $has_more    = $paged_posts['has_more'];
-    if ( empty( $posts ) ) {
+    if (
+        empty( $posts )
+        && ( empty( $category_slugs ) || in_array( 'blog', $category_slugs, true ) )
+    ) {
         $posts = get_posts(
             array(
                 'post_type'           => $post_types,
@@ -3748,12 +3783,7 @@ function themisdb_v3_render_blog_cards_shortcode( $atts = array() ) {
         <?php foreach ( $posts as $post ) :
             $post_id      = (int) $post->ID;
             $title        = wp_kses_post( get_the_title( $post_id ) );
-            $raw_excerpt  = get_the_excerpt( $post_id );
-            $description  = wp_trim_words(
-                '' !== trim( (string) $raw_excerpt ) ? (string) $raw_excerpt : wp_strip_all_tags( (string) get_post_field( 'post_content', $post_id ) ),
-                $words,
-                '...'
-            );
+            $description  = themisdb_v3_get_card_description( $post_id, $title, $words );
             $permalink    = esc_url( get_permalink( $post_id ) );
             $cta_label    = __( 'Beitrag lesen →', 'themisdb-v3' );
             $post_tags    = wp_get_post_terms( $post_id, 'post_tag', array( 'fields' => 'slugs' ) );

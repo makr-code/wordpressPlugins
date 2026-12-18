@@ -238,25 +238,22 @@
 }
 
 /* Status Icons */
-.status-cell.full .status-icon::before,
-.status-icon.status-full::before {
-    content: '✓';
+.status-cell.full .status-icon,
+.status-icon.status-full {
     color: var(--matrix-status-full);
     font-weight: bold;
     font-size: 1.2em;
 }
 
-.status-cell.limited .status-icon::before,
-.status-icon.status-limited::before {
-    content: '◐';
+.status-cell.limited .status-icon,
+.status-icon.status-limited {
     color: var(--matrix-status-limited);
     font-weight: bold;
     font-size: 1.2em;
 }
 
-.status-cell.no .status-icon::before,
-.status-icon.status-no::before {
-    content: '✗';
+.status-cell.no .status-icon,
+.status-icon.status-no {
     color: var(--matrix-status-no);
     font-weight: bold;
     font-size: 1.2em;

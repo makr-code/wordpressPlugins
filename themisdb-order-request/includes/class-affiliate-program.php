@@ -101,7 +101,7 @@ class ThemisDB_Affiliate_Program {
             }
 
             if (!is_string($target_url) || $target_url === '') {
-                $target_url = home_url('/bestellung');
+                $target_url = home_url('/order');
             }
         }
         return add_query_arg(array(self::QUERY_REFERRAL_CODE => rawurlencode($code)), $target_url);

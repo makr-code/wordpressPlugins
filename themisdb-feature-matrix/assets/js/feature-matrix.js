@@ -65,6 +65,8 @@
                 self.loadFeatures();
             });
 
+            $('.category-filter-btn').attr('type', 'button');
+
             // Refresh button
             $('#fm-refresh-data').on('click', function(e) {
                 e.preventDefault();
@@ -108,8 +110,12 @@
             this.currentCategory = category;
             
             // Update active button
-            $('.category-filter-btn').removeClass('active');
-            $('.category-filter-btn[data-category="' + category + '"]').addClass('active');
+            $('.category-filter-btn')
+                .removeClass('active')
+                .attr('aria-pressed', 'false');
+            $('.category-filter-btn[data-category="' + category + '"]')
+                .addClass('active')
+                .attr('aria-pressed', 'true');
             
             // Update dropdown if exists
             $('#fm-category-filter').val(category);
@@ -273,9 +279,9 @@
                         
                         if (enableTooltips) {
                             const tooltipText = self.getStatusLabel(status, isInverted);
-                            html += '<span class="themisdb-status-badge ' + statusClass + '" data-tooltip="' + tooltipText + '">';
+                            html += '<span class="themisdb-status-badge ' + statusClass + '" data-tooltip="' + tooltipText + '" aria-label="' + self.escapeHtml(tooltipText) + '">';
                         } else {
-                            html += '<span class="themisdb-status-badge ' + statusClass + '">';
+                            html += '<span class="themisdb-status-badge ' + statusClass + '" aria-label="' + self.escapeHtml(self.getStatusLabel(status, isInverted)) + '">';
                         }
                         
                         html += '<span class="status-icon ' + statusClass + '">' + statusIcon + '</span>';
@@ -343,7 +349,8 @@
                     } else {
                         const statusClass = self.getStatusClass(status, feature.inverted);
                         const statusIcon = self.getStatusIcon(status);
-                        html += '<span class="themisdb-status-badge ' + statusClass + '">';
+                        html += '<span class="themisdb-status-badge ' + statusClass + '" aria-label="' +
+                            self.escapeHtml(self.getStatusLabel(status, feature.inverted)) + '">';
                         html += '<span class="status-icon ' + statusClass + '">' + statusIcon + '</span>';
                         html += '</span>';
                     }

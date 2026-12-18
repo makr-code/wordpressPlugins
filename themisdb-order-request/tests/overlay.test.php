@@ -79,6 +79,7 @@ foreach (array('empty', 'cart', 'checkout', 'selection', 'bad_nonce', 'unavailab
     if ($expected === 'rendered') {
         overlay_check(ThemisDB_Order_Shortcodes::$view === ($scenario === 'checkout' ? 'checkout' : 'cart'), "$scenario reuses correct existing component");
         overlay_check(strpos($html, 'target="_parent"') !== false, "$scenario returns to products in parent page");
+        overlay_check(strpos($html, 'http://example.invalid/shop/') !== false, "$scenario returns to the canonical shop route");
     }
     overlay_check(ThemisDB_Order_Shortcodes::$bootstrap === (in_array($scenario, array('selection', 'save_failure'), true) ? 1 : 0), "$scenario never bootstraps a draft without valid explicit selection");
     if ($scenario === 'selection') {

@@ -128,6 +128,37 @@ pulse_layout_check(
     '' === themisdb_v3_hide_generated_shortcode_page_excerpt( 'Generated plugin interface text', $shortcode_page ),
     'Shortcode pages do not repeat generated interface text as an excerpt'
 );
+$support_template = file_get_contents( $theme_directory . '/templates/page-support.html' );
+pulse_layout_check(
+    false === strpos( $support_template, 'wp:post-excerpt' ),
+    'Support template does not duplicate its functional interface as an archive excerpt'
+);
+foreach ( array( 'page-features', 'page-downloads' ) as $functional_template ) {
+    pulse_layout_check(
+        false === strpos(
+            file_get_contents( $theme_directory . '/templates/' . $functional_template . '.html' ),
+            'wp:post-excerpt'
+        ),
+        "$functional_template does not show a generated excerpt above its functional module"
+    );
+}
+pulse_layout_check(
+    false !== strpos(
+        file_get_contents( $theme_directory . '/templates/page-features.html' ),
+        'category="feature"'
+    ),
+    'Features page queries the real production taxonomy'
+);
+$downloads_template = file_get_contents( $theme_directory . '/templates/page-downloads.html' );
+pulse_layout_check(
+    false !== strpos( $downloads_template, '[themisdb_downloads]' )
+        && false === strpos( $downloads_template, 'category="downloads"' ),
+    'Downloads page uses the dedicated downloads plugin instead of unrelated blog fallbacks'
+);
+pulse_layout_check(
+    false === strpos( $support_template, '[themisdb_v3_support_blog_section]' ),
+    'Support page keeps functional support content without unrelated blog cards'
+);
 foreach (
     array(
         'api'          => 'api-in-themisdb',

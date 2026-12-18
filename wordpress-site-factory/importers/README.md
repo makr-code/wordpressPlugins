@@ -221,6 +221,60 @@ Important report keys:
   - newer `<slug>/article.md` + `<slug>/meta.json` folders
   - older dated folders that contain one or more `.md` files
 - For restricted production users, `--update-only` enforces update-only behavior and skips creates when no existing post is found.
+- `recovery_manifest.py` inventories blog packages and approved public website documents without writing to WordPress. Its output keeps every missing item behind `draft-and-editorial-approval`, distinguishes production updates from local-only recovery, and marks duplicates for review.
+
+Build the recovery manifest:
+
+```bash
+python wordpress-site-factory/importers/recovery_manifest.py \
+  --output wordpress-site-factory/output/content_recovery_manifest.json \
+  --csv-output wordpress-site-factory/output/content_recovery_packages.csv
+```
+
+Apply only candidates marked `create_missing_as_draft`. Without `--apply`, this is a
+safe dry-run; the apply mode always forces `draft` and writes pages/posts to their
+matching REST endpoint:
+
+```bash
+python wordpress-site-factory/importers/recovery_import.py \
+  --bundle C:/path/to/content-recovery-batch-01/manifest.json \
+  --base-url http://localhost/wordpress
+
+python wordpress-site-factory/importers/recovery_import.py \
+  --bundle C:/path/to/content-recovery-batch-01/manifest.json \
+  --base-url http://localhost/wordpress \
+  --apply
+```
+
+Build the normalized recovery package from the gated manifest:
+
+```bash
+python wordpress-site-factory/importers/recovery_package.py \
+  --manifest wordpress-site-factory/output/content_recovery_manifest.json \
+  --package-dir wordpress-site-factory/output/content-recovery-batch-01 \
+  --zip wordpress-site-factory/output/content-recovery-batch-01.zip
+```
+
+The unmapped Office/PDF bridge is deliberately separate from WordPress writes:
+
+```bash
+python page-content-blog/convert_archiv_docx.py \
+  --root page-content-blog/sources/_unmapped \
+  --output-dir /tmp/unmapped-docx-converted
+
+python page-content-blog/convert_archiv_binary.py \
+  --root page-content-blog/sources/_unmapped \
+  --output-dir /tmp/unmapped-binary-converted
+
+python wordpress-site-factory/importers/docx_recovery_manifest.py \
+  --converted-manifest /tmp/unmapped-converted-manifest.json \
+  --output /tmp/binary-content-recovery-manifest.json \
+  --csv-output /tmp/binary-content-recovery-queue.csv
+```
+
+DOCX/PPTX/PDF conversions never create WordPress entities directly. They are
+deduplicated and scored first, then remain behind the same
+`draft-and-editorial-approval` gate.
 
 ### Local WordPress credentials (XAMPP)
 

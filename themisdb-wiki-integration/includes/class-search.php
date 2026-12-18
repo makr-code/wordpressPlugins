@@ -145,13 +145,17 @@ class ThemisDB_Wiki_Search {
         $output .= 'class="wiki-search-input" ';
         $output .= 'placeholder="' . esc_attr__('Search wiki...', 'themisdb-wiki') . '" ';
         $output .= 'autocomplete="off" ';
+        $output .= 'role="combobox" ';
+        $output .= 'aria-autocomplete="list" ';
+        $output .= 'aria-controls="search-suggestions" ';
+        $output .= 'aria-expanded="false" ';
         $output .= 'value="' . esc_attr(get_search_query()) . '">';
         $output .= '<button type="submit" class="wiki-search-submit">';
         $output .= '<span class="dashicons dashicons-search"></span>';
         $output .= '<span class="screen-reader-text">' . __('Search', 'themisdb-wiki') . '</span>';
         $output .= '</button>';
         $output .= '</div>';
-        $output .= '<div id="search-suggestions" class="search-suggestions" style="display:none;"></div>';
+        $output .= '<div id="search-suggestions" class="search-suggestions" role="listbox" style="display:none;"></div>';
         $output .= '</form>';
         
         return $output;

@@ -24,16 +24,17 @@
             var button = $(this);
             var hash = button.data('hash');
             
-            // Copy to clipboard
-            copyToClipboard(hash);
-            
-            // Visual feedback
             var originalText = button.text();
-            button.text('✓ Kopiert!').addClass('copied');
-            
-            setTimeout(function() {
-                button.text(originalText).removeClass('copied');
-            }, 2000);
+            copyToClipboard(hash).then(function() {
+                button.text('✓ Kopiert!').addClass('copied');
+                announceStatus('Hash in die Zwischenablage kopiert.');
+                setTimeout(function() {
+                    button.text(originalText).removeClass('copied');
+                }, 2000);
+            }).catch(function() {
+                button.text('Kopieren fehlgeschlagen');
+                announceStatus('Der Hash konnte nicht kopiert werden. Bitte manuell markieren.');
+            });
         });
         
         // File verification
@@ -131,15 +132,11 @@
          */
         function copyToClipboard(text) {
             if (navigator.clipboard && navigator.clipboard.writeText) {
-                // Modern async clipboard API
-                navigator.clipboard.writeText(text).catch(function(err) {
-                    // Fallback to old method
-                    fallbackCopy(text);
+                return navigator.clipboard.writeText(text).catch(function() {
+                    return fallbackCopy(text);
                 });
-            } else {
-                // Fallback for older browsers
-                fallbackCopy(text);
             }
+            return fallbackCopy(text);
         }
         
         /**
@@ -155,28 +152,39 @@
             textArea.focus();
             textArea.select();
             
+            var copied = false;
             try {
-                document.execCommand('copy');
+                copied = document.execCommand('copy');
             } catch (err) {
-                console.error('Fallback copy failed:', err);
+                copied = false;
+            } finally {
+                document.body.removeChild(textArea);
             }
-            
-            document.body.removeChild(textArea);
+            return copied ? Promise.resolve() : Promise.reject(new Error('copy_failed'));
         }
         
         // Hash click to copy
         $('.sha256-hash').on('click', function() {
             var hash = $(this).data('hash');
-            copyToClipboard(hash);
-            
-            // Visual feedback
             var original = $(this).css('background-color');
-            $(this).css('background-color', '#d7f5d7');
-            
-            setTimeout(function() {
-                $(this).css('background-color', original);
-            }.bind(this), 500);
+            copyToClipboard(hash).then(function() {
+                $(this).css('background-color', '#d7f5d7');
+                announceStatus('Hash in die Zwischenablage kopiert.');
+                setTimeout(function() {
+                    $(this).css('background-color', original);
+                }.bind(this), 800);
+            }.bind(this)).catch(function() {
+                announceStatus('Der Hash konnte nicht kopiert werden. Bitte manuell markieren.');
+            });
         });
+
+        function announceStatus(message) {
+            var $status = $('#themisdb-downloads-live-status');
+            if (!$status.length) {
+                $status = $('<div id="themisdb-downloads-live-status" class="screen-reader-text" role="status" aria-live="polite" aria-atomic="true"></div>').appendTo('body');
+            }
+            $status.text(message);
+        }
         
     });
     

@@ -161,6 +161,127 @@ def test_article_html_hardening_adds_wordpress_media_dimensions():
     assert 'height="1080"' in result
 
 
+def test_article_html_hardening_resolves_module_markdown_links_to_github():
+    html = (
+        '<a href="./ARCHITECTURE.md">Architecture</a>'
+        '<a href="./../../docs/compendium/docs/index.md#setup">Compendium</a>'
+    )
+
+    result = docs_import.harden_article_html(html, article_slug="acceleration-in-themisdb")
+
+    assert (
+        'href="https://github.com/makr-code/ThemisDB/blob/develop/'
+        'src/acceleration/ARCHITECTURE.md"'
+    ) in result
+    assert (
+        'href="https://github.com/makr-code/ThemisDB/blob/develop/'
+        'docs/compendium/docs/index.md#setup"'
+    ) in result
+
+
+def test_article_html_hardening_updates_existing_themisdb_links_to_develop():
+    html = '<a href="https://github.com/makr-code/ThemisDB/blob/main/src/cache/README.md">Cache</a>'
+
+    result = docs_import.harden_article_html(html)
+
+    assert "/blob/develop/src/cache/README.md" in result
+    assert "/blob/main/" not in result
+
+
+def test_article_html_hardening_repairs_legacy_llama_cpp_docs_path():
+    html = (
+        '<a href="https://github.com/makr-code/ThemisDB/blob/develop/'
+        'docs/llama_cpp/README.md">Llama</a>'
+    )
+
+    result = docs_import.harden_article_html(html, article_slug="llama-cpp-in-themisdb")
+
+    assert "/blob/develop/src/llama_cpp/README.md" in result
+    assert "/blob/develop/docs/llama_cpp/" not in result
+
+
+def test_article_html_hardening_resolves_benchmark_documentation_link():
+    html = '<a href="README-DOCUMENTATION.md">Toolchain Guide</a>'
+
+    result = docs_import.harden_article_html(
+        html,
+        article_slug="benchmark-query-performance-under-load",
+    )
+
+    assert "/blob/develop/docs/README-DOCUMENTATION.md" in result
+
+
+def test_article_html_hardening_normalizes_themisdb_module_directory_names():
+    html = '<a href="./README.md">Module</a>'
+
+    result = docs_import.harden_article_html(html, article_slug="access-model-in-themisdb")
+
+    assert "/blob/develop/src/access_model/README.md" in result
+    assert "/blob/develop/src/access-model/" not in result
+
+
+def test_article_html_hardening_rewrites_legacy_internal_routes():
+    html = (
+        '<a href="/products?edition=enterprise#modules">Products</a>'
+        '<a href="https://www.themisdb.org/bestellung?product=community">Order</a>'
+        '<a href="http://localhost/wordpress/analytics-module-roadmap">Roadmap</a>'
+        '<a href="/analytics-module-roadmap">Analytics roadmap</a>'
+    )
+
+    result = docs_import.harden_article_html(html)
+
+    assert 'href="/shop/?edition=enterprise#modules"' in result
+    assert 'href="https://themisdb.org/order/?product=community"' in result
+    assert 'href="http://localhost/wordpress/analytics-in-themisdb/"' in result
+    assert 'href="/analytics-in-themisdb/"' in result
+
+
+def test_markdown_title_ignores_comments_and_code_fences(tmp_path):
+    article = tmp_path / "article.md"
+    article.write_text(
+        "<!-- teaser\n# -->\n\n```markdown\n# Wrong fenced title\n```\n\n"
+        "# Real Article Title\n\nBody.\n",
+        encoding="utf-8",
+    )
+
+    assert docs_import.extract_markdown_title(article) == "Real Article Title"
+
+
+def test_markdown_table_merges_overwide_cells_deterministically():
+    html = docs_import.markdown_to_html(
+        "| Area | Notes |\n| --- | --- |\n| Runtime | value | extra detail |\n"
+    )
+
+    assert "<td>value extra detail</td>" in html
+    assert "table" in docs_import.lint_markdown_document(
+        "| Area | Notes |\n| --- | --- |\n| Runtime | value | extra detail |\n"
+    )["block_types"]
+
+
+def test_code_examples_with_script_tags_are_not_raw_html():
+    lint = docs_import.lint_markdown_document(
+        "# Safe code example\n\n```php\nreturn str_replace('<script ', '<script crossorigin=\\\"anonymous\\\" ', $tag);\n```\n"
+    )
+
+    assert lint["ok"] is True
+    assert "unsafe_raw_html" not in lint["issues"]
+
+
+def test_article_hardening_preserves_malformed_url_without_crashing():
+    html = '<a href="http://[invalid">Malformed source link</a>'
+
+    assert docs_import.harden_article_html(html) == html
+
+
+def test_mermaid_rendering_does_not_embed_external_script():
+    html = docs_import.markdown_to_html(
+        "# Diagram\n\n```mermaid\nflowchart LR\nA-->B\n```\n"
+    )
+
+    assert 'class="mermaid"' in html
+    assert "<script" not in html.lower()
+
+
 def test_image_dimension_attributes_are_added_for_real_images(tmp_path):
     from PIL import Image
 
@@ -305,7 +426,7 @@ def test_mermaid_fence_is_rendered_for_live_diagrams():
     )
     assert '<pre class="mermaid"' in html
     assert "flowchart TD" in html
-    assert "mermaid.initialize" in html
+    assert "<script" not in html.lower()
 
 
 def test_mermaid_block_renders_with_live_client_side_class():
@@ -316,7 +437,7 @@ def test_mermaid_block_renders_with_live_client_side_class():
         base_url="http://localhost/wordpress",
     )
     assert '<pre class="mermaid"' in html
-    assert 'mermaid.initialize' in html
+    assert "<script" not in html.lower()
 
 
 def test_build_blog_media_html_embeds_video_audio_and_document_players(monkeypatch, tmp_path):

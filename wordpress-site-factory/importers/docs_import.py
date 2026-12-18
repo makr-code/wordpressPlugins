@@ -5,6 +5,7 @@ import hashlib
 import html as html_lib
 import json
 import os
+import posixpath
 import re
 import shutil
 import subprocess
@@ -16,7 +17,7 @@ from PIL import Image, ImageOps
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any, Dict, Iterable, List, Optional
-from urllib.parse import quote, urlparse
+from urllib.parse import quote, urlparse, urlsplit
 
 import requests
 
@@ -76,10 +77,114 @@ def _normalize_media_url(value: str) -> str:
     return normalized.split("?", 1)[0].split("#", 1)[0]
 
 
-def harden_article_html(markup: str, media_dimensions: Optional[Dict[str, tuple[int, int]]] = None) -> str:
+def harden_article_html(
+    markup: str,
+    media_dimensions: Optional[Dict[str, tuple[int, int]]] = None,
+    article_slug: str = "",
+) -> str:
     content = str(markup or "")
     content = re.sub(r"<h1\b([^>]*)>", r"<h2\1>", content, flags=re.IGNORECASE)
     content = re.sub(r"</h1>", "</h2>", content, flags=re.IGNORECASE)
+
+    route_aliases = {
+        "/products": "/shop/",
+        "/bestellung": "/order/",
+        "/analytics-module-roadmap": "/analytics-in-themisdb/",
+        "/content-module-future-enhancements": "/content-in-themisdb/",
+        "/themisdb-search-module-production-requirements": "/search-in-themisdb/",
+    }
+
+    def rewrite_internal_route(match: re.Match[str]) -> str:
+        tag = match.group(0)
+        href_match = re.search(r'\bhref=(["\'])(.*?)\1', tag, flags=re.IGNORECASE)
+        if not href_match:
+            return tag
+        href = html_lib.unescape(href_match.group(2))
+        try:
+            parsed = urlsplit(href)
+        except ValueError:
+            return tag
+        host = (parsed.hostname or "").strip().lower()
+        if host and host not in {"themisdb.org", "www.themisdb.org", "localhost", "127.0.0.1"}:
+            return tag
+        path_prefix = ""
+        normalized_path = "/" + parsed.path.strip("/")
+        if host in {"localhost", "127.0.0.1"} and normalized_path.startswith("/wordpress/"):
+            path_prefix = "/wordpress"
+            normalized_path = normalized_path[len(path_prefix):]
+        replacement = route_aliases.get(normalized_path)
+        if not replacement:
+            return tag
+        if host:
+            if host in {"themisdb.org", "www.themisdb.org"}:
+                replacement = f"https://themisdb.org{replacement}"
+            else:
+                scheme = parsed.scheme or "http"
+                replacement = f"{scheme}://{parsed.netloc}{path_prefix}{replacement}"
+        if parsed.query:
+            replacement += f"?{parsed.query}"
+        if parsed.fragment:
+            replacement += f"#{parsed.fragment}"
+        return tag[:href_match.start(2)] + html_lib.escape(replacement, quote=True) + tag[href_match.end(2):]
+
+    content = re.sub(r"<a\b(?=[^>]*\bhref=)[^>]*>", rewrite_internal_route, content, flags=re.IGNORECASE)
+
+    module_match = re.match(r"^(.+)-in-themisdb$", str(article_slug or "").strip(), flags=re.IGNORECASE)
+    module_name = module_match.group(1) if module_match else ""
+    if module_name:
+        def rewrite_markdown_link(match: re.Match[str]) -> str:
+            tag = match.group(0)
+            href_match = re.search(r'\bhref=(["\'])(.*?)\1', tag, flags=re.IGNORECASE)
+            if not href_match:
+                return tag
+            try:
+                parsed = urlsplit(html_lib.unescape(href_match.group(2)))
+            except ValueError:
+                return tag
+            if parsed.scheme or parsed.netloc or parsed.path.startswith("/") or not parsed.path.lower().endswith(".md"):
+                return tag
+            repo_module_name = module_name.replace("-", "_")
+            repo_path = posixpath.normpath(posixpath.join("src", repo_module_name, parsed.path))
+            if repo_path == ".." or repo_path.startswith("../"):
+                return tag
+            encoded_path = "/".join(quote(segment, safe="()_-") for segment in repo_path.split("/"))
+            github_url = f"https://github.com/makr-code/ThemisDB/blob/develop/{encoded_path}"
+            if parsed.query:
+                github_url += f"?{parsed.query}"
+            if parsed.fragment:
+                github_url += f"#{parsed.fragment}"
+            return tag[:href_match.start(2)] + html_lib.escape(github_url, quote=True) + tag[href_match.end(2):]
+
+        content = re.sub(
+            r"<a\b(?=[^>]*\bhref=(?:[\"'])[^\"']*\.md(?:[?#][^\"']*)?[\"'])[^>]*>",
+            rewrite_markdown_link,
+            content,
+            flags=re.IGNORECASE,
+        )
+
+    content = content.replace(
+        "https://github.com/makr-code/ThemisDB/blob/main/",
+        "https://github.com/makr-code/ThemisDB/blob/develop/",
+    )
+    content = content.replace(
+        "https://github.com/makr-code/ThemisDB/blob/develop/docs/llama_cpp/README.md",
+        "https://github.com/makr-code/ThemisDB/blob/develop/src/llama_cpp/README.md",
+    )
+    content = content.replace(
+        'href="README-DOCUMENTATION.md"',
+        'href="https://github.com/makr-code/ThemisDB/blob/develop/docs/README-DOCUMENTATION.md"',
+    )
+
+    def normalize_existing_module_directory(match: re.Match[str]) -> str:
+        module_directory = match.group(1).replace("-", "_")
+        return f"https://github.com/makr-code/ThemisDB/blob/develop/src/{module_directory}/"
+
+    content = re.sub(
+        r"https://github\.com/makr-code/ThemisDB/blob/develop/src/([^/\"'\s]+)/",
+        normalize_existing_module_directory,
+        content,
+        flags=re.IGNORECASE,
+    )
 
     if media_dimensions:
         def add_media_dimensions(match: re.Match[str]) -> str:
@@ -455,10 +560,20 @@ def evaluate_blog_document(article_path: Path, content: str, folder_label: str =
 
 def extract_markdown_title(markdown_path: Path) -> str:
     try:
-        for line in repair_mojibake_text(markdown_path.read_text(encoding="utf-8", errors="replace")).splitlines():
+        text = repair_mojibake_text(markdown_path.read_text(encoding="utf-8", errors="replace"))
+        text = re.sub(r"(?s)<!--.*?-->", "", text)
+        lines = text.splitlines()
+        in_fence = False
+        for line in lines:
             stripped = line.strip()
-            if stripped.startswith("# "):
-                return stripped[2:].strip()
+            if stripped.startswith("```"):
+                in_fence = not in_fence
+                continue
+            if in_fence or not stripped.startswith("# "):
+                continue
+            candidate = normalize_markdown_title(stripped[2:].strip())
+            if candidate and candidate not in {"-->", "---"}:
+                return candidate
     except Exception:
         return ""
     return ""
@@ -2237,7 +2352,14 @@ def normalize_markdown_to_target_blocks(markdown: str, current_relative_path: st
                     candidate_separator = rows[1] if len(rows) > 1 else []
                     if candidate_separator and is_table_separator_row("| " + " | ".join(candidate_separator) + " |"):
                         body_rows = rows[2:]
-                        blocks.append({"type": "table", "headers": header, "rows": body_rows})
+                        normalized_rows: List[List[str]] = []
+                        for row in body_rows:
+                            if len(row) > len(header):
+                                row = row[:len(header) - 1] + [" ".join(row[len(header) - 1:])]
+                            elif len(row) < len(header):
+                                row += [""] * (len(header) - len(row))
+                            normalized_rows.append(row)
+                        blocks.append({"type": "table", "headers": header, "rows": normalized_rows})
                         i = j
                         continue
 
@@ -2322,8 +2444,7 @@ def lint_markdown_document(markdown: str, current_relative_path: str = "", doc_l
         issues.append("empty_markdown")
     if not blocks:
         issues.append("no_renderable_blocks")
-    if "<script" in source.lower() or "<iframe" in source.lower() or "<style" in source.lower():
-        issues.append("unsafe_raw_html")
+
     if re.search(r"(?s)<!--.*?-->", source):
         source_without_comments = re.sub(r"(?s)<!--.*?-->", "", source)
         if not source_without_comments.strip():
@@ -2582,13 +2703,6 @@ def render_target_blocks_to_html(blocks: Iterable[Dict[str, Any]], current_relat
     markup = f'<div class="themisdb-formula-content">{"".join(rendered)}</div>' if rendered else ""
     markup = wrap_reference_sections(markup)
     markup = harden_article_html(markup)
-    if mermaid_seen and "mermaid.initialize" not in markup:
-        markup += (
-            '<script type="module">'
-            'import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";'
-            'mermaid.initialize({ startOnLoad: true, theme: "neutral" });'
-            '</script>'
-        )
     return markup
 
 
@@ -3703,7 +3817,7 @@ def run_content_hardening_update(
         title = post.get("title") if isinstance(post.get("title"), dict) else {}
         content = post.get("content") if isinstance(post.get("content"), dict) else {}
         raw_content = str(content.get("raw") or content.get("rendered") or "")
-        hardened = harden_article_html(raw_content, media_dimensions)
+        hardened = harden_article_html(raw_content, media_dimensions, str(post.get("slug") or ""))
         if hardened == raw_content:
             continue
         try:

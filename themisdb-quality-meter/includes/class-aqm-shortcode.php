@@ -80,14 +80,15 @@ class AQM_Shortcode {
             $uf_val  = $uf_data['scores'][ $key ] ?? 0;
             $display = AQM_Config::combined_score( $ai_val, $uf_val, $uf_count );
             $label   = esc_html( $meta['label'] ?? $key );
+            $row_id  = sanitize_html_class( $post_id . '-' . $key );
 
             $row = sprintf(
                 '<div class="aqm-row" data-criterion="%1$s">
-  <span class="aqm-label">%2$s<span class="aqm-ai-hint"> · %3$d</span></span>
+  <span class="aqm-label" id="aqm-label-%5$s">%2$s<span class="aqm-ai-hint"> · %3$d</span></span>
   <span class="aqm-bars">
     <span class="aqm-bar-wrap"><span class="aqm-bar" style="width:%3$d%%"></span></span>
     <input type="range" class="aqm-slider" min="0" max="100"
-           value="%3$d" data-ai="%4$d" data-key="%1$s">
+           value="%3$d" data-ai="%4$d" data-key="%1$s" aria-labelledby="aqm-label-%5$s">
   </span>
   <span class="aqm-value-group">
     <span class="aqm-val">%3$d</span>
@@ -97,7 +98,8 @@ class AQM_Shortcode {
                 esc_attr( $key ),
                 $label,
                 $display,
-                $ai_val
+                $ai_val,
+                $row_id
             );
 
             $rows_html .= (string) apply_filters(
@@ -135,7 +137,7 @@ class AQM_Shortcode {
   %3$s%4$s%5$s
   <div class="aqm-reset-wrap">
     <button class="aqm-reset" type="button">%6$s</button>
-    <span class="aqm-toast"></span>
+    <span class="aqm-toast" role="status" aria-live="polite" aria-atomic="true"></span>
   </div>
 </div>',
             esc_attr( $config ),
