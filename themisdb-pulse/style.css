@@ -4,7 +4,7 @@ Theme URI: https://github.com/makr-code/wordpressPlugins
 Author: ThemisDB Team
 Author URI: https://github.com/makr-code
 Description: Moderne v3-Basis für redaktionelle Inhalte, lokale Qualitätssicherung und neue UI-Iterationen.
-Version: 3.7.1
+Version: 3.7.2
 Requires at least: 7.1
 Tested up to: 7.1
 Requires PHP: 7.4
@@ -1099,6 +1099,51 @@ main pre.mermaid svg {
 
 .tv3-front-main > .tv3-section-secondary :is(.tv3-docs-grid-subtitle, .tv3-download-subtitle, .tv3-pricing-section__lead) {
     margin-bottom: clamp(1.5rem, 3vw, 2.25rem);
+}
+
+.tv3-benchmark-trust-strip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+    margin: -0.5rem 0 1.5rem;
+}
+
+.tv3-benchmark-trust-item {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 0.85rem;
+    row-gap: 0.2rem;
+    padding: 1rem;
+    border: 1px solid var(--tv3-border-soft);
+    border-radius: 14px;
+    background: var(--tv3-surface-base);
+}
+
+.tv3-benchmark-trust-item__value {
+    grid-row: 1 / span 2;
+    align-self: start;
+    color: var(--tv3-accent-primary, #0078d4);
+    font-family: var(--wp--preset--font-family--mono, monospace);
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+}
+
+.tv3-benchmark-trust-item strong {
+    color: var(--tv3-text-primary);
+    font-size: 0.92rem;
+}
+
+.tv3-benchmark-trust-item > span:last-child {
+    color: var(--tv3-text-secondary);
+    font-size: 0.8rem;
+    line-height: 1.5;
+}
+
+@media (max-width: 780px) {
+    .tv3-benchmark-trust-strip {
+        grid-template-columns: 1fr;
+    }
 }
 
 .tv3-front-main > .tv3-graph-section {

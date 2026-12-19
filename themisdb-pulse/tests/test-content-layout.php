@@ -242,6 +242,11 @@ pulse_layout_check(
         && false !== strpos( $front_page, 'href="/docs/"' ),
     'Front page links feature discovery to the WebGPU landscape and documentation'
 );
+pulse_layout_check(
+    false !== strpos( $front_page, 'tv3-benchmark-trust-strip' )
+        && 3 === substr_count( $front_page, 'tv3-benchmark-trust-item"' ),
+    'Benchmark section presents three methodology trust signals before the chart'
+);
 $pulse_functions = file_get_contents( $theme_directory . '/functions.php' );
 pulse_layout_check(
     false !== strpos( $front_page, 'presentation="signals"' )
