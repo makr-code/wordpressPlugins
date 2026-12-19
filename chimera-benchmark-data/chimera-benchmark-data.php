@@ -24,11 +24,27 @@ if (version_compare(PHP_VERSION, '7.4', '<')) {
     return;
 }
 
-define('CHIMERA_BENCHMARK_DATA_VERSION', '1.0.0');
+define('CHIMERA_BENCHMARK_DATA_VERSION', '1.0.1');
 define('CHIMERA_BENCHMARK_DATA_FILE', __FILE__);
 define('CHIMERA_BENCHMARK_DATA_DIR', plugin_dir_path(__FILE__));
 
 require_once CHIMERA_BENCHMARK_DATA_DIR . 'includes/class-chimera-benchmark-list-table.php';
+
+$chimera_updater_local = CHIMERA_BENCHMARK_DATA_DIR . 'includes/class-themisdb-plugin-updater.php';
+$chimera_updater_shared = dirname(CHIMERA_BENCHMARK_DATA_DIR) . '/includes/class-themisdb-plugin-updater.php';
+if (file_exists($chimera_updater_local)) {
+    require_once $chimera_updater_local;
+} elseif (file_exists($chimera_updater_shared)) {
+    require_once $chimera_updater_shared;
+}
+
+if (class_exists('ThemisDB_Plugin_Updater')) {
+    new ThemisDB_Plugin_Updater(
+        CHIMERA_BENCHMARK_DATA_FILE,
+        'chimera-benchmark-data',
+        CHIMERA_BENCHMARK_DATA_VERSION
+    );
+}
 
 class Chimera_Benchmark_Data_Plugin {
     const MAX_IMPORT_BYTES = 5242880;
