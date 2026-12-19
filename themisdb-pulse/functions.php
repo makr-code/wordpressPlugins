@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-define( 'THEMISDB_PULSE_VERSION', '3.7.0' );
+define( 'THEMISDB_PULSE_VERSION', '3.7.1' );
 
 // Required plugin map: slug => main plugin file path.
 define(
@@ -2951,6 +2951,7 @@ function themisdb_v3_render_feature_cards_shortcode( $atts = array() ) {
             'order'         => 'DESC',
             'excerpt_words' => 24,
             'page'          => 1,
+            'presentation'  => 'editorial',
         ),
         $atts,
         'themisdb_v3_feature_cards'
@@ -2959,6 +2960,10 @@ function themisdb_v3_render_feature_cards_shortcode( $atts = array() ) {
     $limit_value = max( 1, min( 12, absint( $atts['limit'] ) ) );
     $page_value  = max( 1, absint( $atts['page'] ) );
     $words = max( 8, min( 60, absint( $atts['excerpt_words'] ) ) );
+    $presentation = sanitize_key( (string) $atts['presentation'] );
+    if ( ! in_array( $presentation, array( 'editorial', 'signals' ), true ) ) {
+        $presentation = 'editorial';
+    }
 
     $supported_types = themisdb_v3_get_supported_content_post_types();
     $requested_types = array_filter(
@@ -3040,37 +3045,43 @@ function themisdb_v3_render_feature_cards_shortcode( $atts = array() ) {
             'border' => 'tv3-card-top-border--blue',
             'icon'   => 'tv3-product-card__icon--blue',
             'glyph'  => '&#128240;',
+            'signal' => __( 'Data model · native', 'themisdb-v3' ),
         ),
         array(
             'border' => 'tv3-card-top-border--navy',
             'icon'   => 'tv3-product-card__icon--navy',
             'glyph'  => '&#129302;',
+            'signal' => __( 'Relationships · explainable', 'themisdb-v3' ),
         ),
         array(
             'border' => 'tv3-card-top-border--green',
             'icon'   => 'tv3-product-card__icon--green',
             'glyph'  => '&#9889;',
+            'signal' => __( 'Operations · observable', 'themisdb-v3' ),
         ),
         array(
             'border' => 'tv3-card-top-border--cyan',
             'icon'   => 'tv3-product-card__icon--cyan',
             'glyph'  => '&#128187;',
+            'signal' => __( 'Query · hybrid', 'themisdb-v3' ),
         ),
         array(
             'border' => 'tv3-card-top-border--amber',
             'icon'   => 'tv3-product-card__icon--amber',
             'glyph'  => '&#129513;',
+            'signal' => __( 'Governance · controlled', 'themisdb-v3' ),
         ),
         array(
             'border' => 'tv3-card-top-border--red',
             'icon'   => 'tv3-product-card__icon--red',
             'glyph'  => '&#128202;',
+            'signal' => __( 'Deployment · AI-ready', 'themisdb-v3' ),
         ),
     );
 
     ob_start();
     ?>
-    <div class="wp-block-group tv3-feature-grid">
+    <div class="wp-block-group tv3-feature-grid tv3-feature-grid--<?php echo esc_attr( $presentation ); ?>">
         <?php foreach ( $posts as $index => $post_item ) : ?>
             <?php
             $tone    = $tones[ $index % count( $tones ) ];
@@ -3093,9 +3104,14 @@ function themisdb_v3_render_feature_cards_shortcode( $atts = array() ) {
             ?>
             <div class="wp-block-group tv3-feature-card">
                 <div class="wp-block-group tv3-feature-card__top <?php echo esc_attr( $tone['border'] ); ?>"></div>
-                <?php echo themisdb_v3_get_card_placeholder_media_markup( $post_id, $title, 'feature' ); ?>
+                <?php if ( 'signals' !== $presentation ) : ?>
+                    <?php echo themisdb_v3_get_card_placeholder_media_markup( $post_id, $title, 'feature' ); ?>
+                <?php endif; ?>
                 <p class="tv3-feature-card__icon <?php echo esc_attr( $tone['icon'] ); ?>"><?php echo wp_kses_post( $tone['glyph'] ); ?></p>
                 <div class="wp-block-group tv3-feature-card__body">
+                    <?php if ( 'signals' === $presentation ) : ?>
+                        <p class="tv3-feature-card__signal"><?php echo esc_html( $tone['signal'] ); ?></p>
+                    <?php endif; ?>
                     <h3 class="wp-block-heading tv3-feature-card__title"><?php echo esc_html( $title ); ?></h3>
                     <p class="tv3-feature-card__desc"><?php echo esc_html( $description ); ?></p>
                 </div>

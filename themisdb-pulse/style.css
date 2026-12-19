@@ -4,7 +4,7 @@ Theme URI: https://github.com/makr-code/wordpressPlugins
 Author: ThemisDB Team
 Author URI: https://github.com/makr-code
 Description: Moderne v3-Basis für redaktionelle Inhalte, lokale Qualitätssicherung und neue UI-Iterationen.
-Version: 3.7.0
+Version: 3.7.1
 Requires at least: 7.1
 Tested up to: 7.1
 Requires PHP: 7.4
@@ -1244,6 +1244,59 @@ main pre.mermaid svg {
     display: flex;
     flex-direction: column;
     gap: 0.45rem;
+}
+
+.tv3-feature-grid--signals {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(0.9rem, 2vw, 1.25rem);
+}
+
+.tv3-feature-grid--signals .tv3-feature-card {
+    min-height: 0;
+    padding: 1.35rem;
+    border: 1px solid var(--tv3-border-soft);
+    background:
+        linear-gradient(145deg, color-mix(in srgb, var(--tv3-surface-muted) 72%, transparent), var(--tv3-surface-base));
+}
+
+.tv3-feature-grid--signals .tv3-feature-card__icon {
+    width: 42px;
+    height: 42px;
+    margin-bottom: 0.8rem;
+    font-size: 1rem;
+}
+
+.tv3-feature-card__signal {
+    margin: 0;
+    color: var(--tv3-accent-primary, #0078d4);
+    font-family: var(--wp--preset--font-family--mono, monospace);
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.tv3-feature-grid--signals .tv3-feature-card__title {
+    font-size: clamp(0.98rem, 1.4vw, 1.12rem);
+}
+
+.tv3-feature-grid--signals .tv3-feature-card__desc {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+@media (max-width: 780px) {
+    .tv3-feature-grid--signals {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 480px) {
+    .tv3-feature-grid--signals {
+        grid-template-columns: 1fr;
+    }
 }
 
 .tv3-feature-card__title,

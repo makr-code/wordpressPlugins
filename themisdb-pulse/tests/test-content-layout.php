@@ -242,6 +242,13 @@ pulse_layout_check(
         && false !== strpos( $front_page, 'href="/docs/"' ),
     'Front page links feature discovery to the WebGPU landscape and documentation'
 );
+$pulse_functions = file_get_contents( $theme_directory . '/functions.php' );
+pulse_layout_check(
+    false !== strpos( $front_page, 'presentation="signals"' )
+        && false !== strpos( $pulse_functions, 'tv3-feature-grid--<?php echo esc_attr( $presentation ); ?>' )
+        && false !== strpos( $pulse_functions, "'signal' =>" ),
+    'Front page feature cards use a compact capability-signal presentation'
+);
 pulse_layout_check(
     strpos( $front_page, 'tv3-infrastructure-hero' ) < strpos( $front_page, 'themisdb_front_slider' )
         && false !== strpos( $front_page, 'autoplay="no"' ),
