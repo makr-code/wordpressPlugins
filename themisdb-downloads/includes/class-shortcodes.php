@@ -80,7 +80,7 @@ class ThemisDB_Downloads_Shortcodes {
         }
         
         if (empty($releases)) {
-            return '<div class="themisdb-downloads-notice">Keine Releases gefunden.</div>';
+            return '<div class="themisdb-downloads-notice" role="status" aria-live="polite">Keine Releases gefunden.</div>';
         }
         
         // Filter by platform if specified
@@ -492,11 +492,11 @@ class ThemisDB_Downloads_Shortcodes {
         $release = $this->find_release_by_version($atts['version']);
         
         if (is_wp_error($release) || empty($release)) {
-            return '<div class="themisdb-downloads-notice">README nicht verfügbar.</div>';
+            return '<div class="themisdb-downloads-notice" role="status">README nicht verfügbar.</div>';
         }
         
         if (empty($release['readme'])) {
-            return '<div class="themisdb-downloads-notice">Kein README für diese Version gefunden.</div>';
+            return '<div class="themisdb-downloads-notice" role="status">Kein README für diese Version gefunden.</div>';
         }
 
         $payload = array(
@@ -554,11 +554,11 @@ class ThemisDB_Downloads_Shortcodes {
         $release = $this->find_release_by_version($atts['version']);
         
         if (is_wp_error($release) || empty($release)) {
-            return '<div class="themisdb-downloads-notice">CHANGELOG nicht verfügbar.</div>';
+            return '<div class="themisdb-downloads-notice" role="status">CHANGELOG nicht verfügbar.</div>';
         }
         
         if (empty($release['changelog'])) {
-            return '<div class="themisdb-downloads-notice">Kein CHANGELOG für diese Version gefunden.</div>';
+            return '<div class="themisdb-downloads-notice" role="status">Kein CHANGELOG für diese Version gefunden.</div>';
         }
 
         $payload = array(

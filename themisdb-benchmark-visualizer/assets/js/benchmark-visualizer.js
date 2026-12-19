@@ -103,6 +103,13 @@
             this.motion = window.matchMedia('(prefers-reduced-motion: reduce)');
             this.onMotionChange = () => this.renderChart();
             this.motion.addEventListener('change', this.onMotionChange);
+            this.onThemeChange = event => {
+                const mode = event.detail?.mode;
+                if (mode !== 'dark' && mode !== 'light') return;
+                this.root.dataset.bvTheme = mode;
+                this.renderChart();
+            };
+            document.addEventListener('tv3:theme-mode', this.onThemeChange);
             this.root.addEventListener('change', event => {
                 if (['category', 'metric'].includes(event.target.dataset.bv)) this.load();
                 else if (event.target.matches('select')) this.render();
@@ -421,6 +428,7 @@
             this.chart?.destroy();
             document.removeEventListener('click', this.onOutside);
             this.motion.removeEventListener('change', this.onMotionChange);
+            document.removeEventListener('tv3:theme-mode', this.onThemeChange);
             window.removeEventListener('beforeprint', this.onBeforePrint);
             window.removeEventListener('afterprint', this.onAfterPrint);
         }

@@ -1,16 +1,89 @@
 <!-- wp:template-part {"slug":"header","tagName":"header","area":"header"} /-->
 
-<!-- wp:group {"tagName":"section","className":"tv3-frontpage-hero-shell tv3-hero-slider-shell","layout":{"type":"constrained","contentSize":"1400px"}} -->
-<div class="wp-block-group tv3-frontpage-hero-shell tv3-hero-slider-shell">
-<!-- wp:shortcode -->[themisdb_front_slider posts="5" interval="5000" autoplay="yes" excerpt="yes" date="yes" cat_label="yes" filter="community,featured"]<!-- /wp:shortcode -->
-</div>
-<!-- /wp:group -->
-
 <!-- wp:group {"tagName":"main","anchor":"wp--skip-link--target","className":"site-main tv3-front-main tv3-layout-editorial","layout":{"type":"constrained","contentSize":"1200px"}} -->
 <main id="wp--skip-link--target" class="wp-block-group site-main tv3-front-main tv3-layout-editorial tv3-page-community-main">
-	<!-- wp:post-title {"level":1,"className":"tv3-archive-title"} /-->
-	<!-- wp:post-excerpt {"moreText":"","showMoreOnNewLine":false,"className":"tv3-archive-description"} /-->
-	<!-- wp:spacer {"height":"24px"} --><div aria-hidden="true" class="wp-block-spacer" style="height:24px"></div><!-- /wp:spacer -->
+	<!-- wp:group {"tagName":"header","className":"tv3-community-intro","layout":{"type":"constrained","contentSize":"900px"}} -->
+	<header class="wp-block-group tv3-community-intro">
+		<!-- wp:post-title {"level":1,"className":"tv3-archive-title tv3-page-title"} /-->
+		<!-- wp:paragraph {"className":"tv3-archive-description tv3-page-intro"} -->
+		<p class="tv3-archive-description tv3-page-intro">ThemisDB entwickelt sich offen mit Beiträgen aus Praxis, Forschung und Betrieb weiter. Entdecke aktuelle Community-Beiträge und finde einen passenden Einstieg zum Mitmachen.</p>
+		<!-- /wp:paragraph -->
+		<!-- wp:buttons {"layout":{"type":"flex","justifyContent":"center","flexWrap":"wrap"},"className":"tv3-community-actions"} -->
+		<div class="wp-block-buttons tv3-community-actions">
+			<!-- wp:button {"fontSize":"md"} -->
+			<div class="wp-block-button">
+				<a href="https://github.com/makr-code/wordpressPlugins/issues" class="wp-block-button__link wp-element-button has-md-font-size">Mit Beitrag starten</a>
+			</div>
+			<!-- /wp:button -->
+			<!-- wp:button {"className":"is-style-outline","fontSize":"md"} -->
+			<div class="wp-block-button is-style-outline">
+				<a href="/support/" class="wp-block-button__link wp-element-button has-md-font-size">Hilfe erhalten</a>
+			</div>
+			<!-- /wp:button -->
+		</div>
+		<!-- /wp:buttons -->
+	</header>
+	<!-- /wp:group -->
+
+	<!-- wp:group {"tagName":"section","className":"tv3-frontpage-hero-shell tv3-hero-slider-shell tv3-community-feed","layout":{"type":"constrained","contentSize":"1400px"}} -->
+	<section class="wp-block-group tv3-frontpage-hero-shell tv3-hero-slider-shell tv3-community-feed">
+		<!-- wp:heading {"level":2,"className":"tv3-community-section-title"} -->
+		<h2 class="wp-block-heading tv3-community-section-title">Aktuell aus der Community</h2>
+		<!-- /wp:heading -->
+		<!-- wp:shortcode -->[themisdb_front_slider posts="5" interval="7000" autoplay="no" excerpt="yes" date="yes" cat_label="yes" filter="community,featured"]<!-- /wp:shortcode -->
+	</section>
+	<!-- /wp:group -->
+
+	<!-- wp:group {"tagName":"section","className":"tv3-section-primary tv3-community-paths","layout":{"type":"constrained","contentSize":"1200px"}} -->
+	<section class="wp-block-group tv3-section-primary tv3-community-paths">
+		<!-- wp:heading {"level":2,"className":"tv3-community-section-title"} -->
+		<h2 class="wp-block-heading tv3-community-section-title">So kannst du mitmachen</h2>
+		<!-- /wp:heading -->
+		<!-- wp:columns {"className":"tv3-community-path-grid"} -->
+		<div class="wp-block-columns tv3-community-path-grid">
+			<!-- wp:column -->
+			<div class="wp-block-column">
+				<!-- wp:heading {"level":3} -->
+				<h3 class="wp-block-heading">Fehler und Ideen melden</h3>
+				<!-- /wp:heading -->
+				<!-- wp:paragraph -->
+				<p>Beschreibe reproduzierbare Probleme oder konkrete Verbesserungsvorschläge als GitHub Issue.</p>
+				<!-- /wp:paragraph -->
+				<!-- wp:paragraph -->
+				<p><a href="https://github.com/makr-code/wordpressPlugins/issues">Issues öffnen</a></p>
+				<!-- /wp:paragraph -->
+			</div>
+			<!-- /wp:column -->
+			<!-- wp:column -->
+			<div class="wp-block-column">
+				<!-- wp:heading {"level":3} -->
+				<h3 class="wp-block-heading">Wissen teilen</h3>
+				<!-- /wp:heading -->
+				<!-- wp:paragraph -->
+				<p>Nutze die technische Dokumentation als Ausgangspunkt für Beispiele, Guides und belastbare Fragen.</p>
+				<!-- /wp:paragraph -->
+				<!-- wp:paragraph -->
+				<p><a href="/docs/">Dokumentation erkunden</a></p>
+				<!-- /wp:paragraph -->
+			</div>
+			<!-- /wp:column -->
+			<!-- wp:column -->
+			<div class="wp-block-column">
+				<!-- wp:heading {"level":3} -->
+				<h3 class="wp-block-heading">Betrieb besprechen</h3>
+				<!-- /wp:heading -->
+				<!-- wp:paragraph -->
+				<p>Für Installations-, Integrations- und Betriebsfragen führt der Support in den passenden Kanal.</p>
+				<!-- /wp:paragraph -->
+				<!-- wp:paragraph -->
+				<p><a href="/support/">Support aufrufen</a></p>
+				<!-- /wp:paragraph -->
+			</div>
+			<!-- /wp:column -->
+		</div>
+		<!-- /wp:columns -->
+	</section>
+	<!-- /wp:group -->
 </main>
 <!-- /wp:group -->
 

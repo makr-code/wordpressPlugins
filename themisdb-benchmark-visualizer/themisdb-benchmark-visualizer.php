@@ -4,7 +4,7 @@
  * Plugin URI: https://github.com/makr-code/wordpressPlugins
  * Update URI: https://github.com/makr-code/wordpressPlugins
  * Description: Plugin for ThemisDB.
- * Version: 1.5.2
+ * Version: 1.5.3
  * Author: makr-code
  * Author URI: https://github.com/makr-code/wordpressPlugins
  * License: MIT
@@ -19,7 +19,7 @@
 ║ ThemisDB - Hybrid Database System                                   ║
 ╠═════════════════════════════════════════════════════════════════════╣
   File:            themisdb-benchmark-visualizer.php                  ║
-  Version:         1.0.1                                              ║
+  Version:         1.5.3                                              ║
   Last Modified:   2026-03-09 04:08:16                                ║
   Author:          makr-code                                            ║
 ╠═════════════════════════════════════════════════════════════════════╣
@@ -47,7 +47,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Define plugin constants
-define('THEMISDB_BV_VERSION', '1.5.2');
+define('THEMISDB_BV_VERSION', '1.5.3');
 define('THEMISDB_BV_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('THEMISDB_BV_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('THEMISDB_BV_PLUGIN_FILE', __FILE__);

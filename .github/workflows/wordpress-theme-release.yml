@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       theme_slug:
-        description: "Theme directory name (e.g. themisdb-theme-v3)"
+        description: "Theme directory name (e.g. themisdb-pulse)"
         required: true
         type: string
       version:
@@ -35,6 +35,11 @@ jobs:
         with:
           fetch-depth: 0
           ref: ${{ github.event.inputs.target_ref }}
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
 
       - name: Validate theme inputs
         id: validate
@@ -71,10 +76,19 @@ jobs:
             exit 1
           fi
 
+          php scripts/validate-theme-release.php "${THEME_SLUG}" "${VERSION}" "${THEME_DIR}"
+
           echo "theme_slug=${THEME_SLUG}" >> "$GITHUB_OUTPUT"
           echo "theme_dir=${THEME_DIR}" >> "$GITHUB_OUTPUT"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "tag_name=${THEME_SLUG}/v${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: PHP lint theme
+        shell: bash
+        run: |
+          set -euo pipefail
+          find "${{ steps.validate.outputs.theme_dir }}" -type f -name '*.php' -print0 \
+            | xargs -0 -n1 php -l >/dev/null
 
       - name: Build theme zip
         id: package
@@ -85,34 +99,59 @@ jobs:
           THEME_SLUG="${{ steps.validate.outputs.theme_slug }}"
           THEME_DIR="${{ steps.validate.outputs.theme_dir }}"
 
-          mkdir -p dist
+          mkdir -p dist/package
           ZIP_FILE="dist/${THEME_SLUG}.zip"
-          rm -f "${ZIP_FILE}"
+          PACKAGE_DIR="dist/package/${THEME_SLUG}"
+          rm -rf "dist/package"
+          mkdir -p "${PACKAGE_DIR}/includes"
 
-          zip -r "${ZIP_FILE}" "${THEME_DIR}" \
-            -x "${THEME_DIR}/.git/*" \
-            -x "${THEME_DIR}/.DS_Store" \
-            -x "${THEME_DIR}/node_modules/*" \
-            -x "${THEME_DIR}/dist/*"
+          cp -a "${THEME_DIR}/." "${PACKAGE_DIR}/"
+          rm -rf "${PACKAGE_DIR}/.git" "${PACKAGE_DIR}/node_modules" "${PACKAGE_DIR}/dist" "${PACKAGE_DIR}/tests" "${PACKAGE_DIR}/tools"
+          cp "includes/class-themisdb-theme-updater.php" "${PACKAGE_DIR}/includes/class-themisdb-theme-updater.php"
+
+          if [[ -d "${PACKAGE_DIR}/.git" || -d "${PACKAGE_DIR}/node_modules" || -d "${PACKAGE_DIR}/tests" || -d "${PACKAGE_DIR}/tools" ]]; then
+            echo "Theme package contains excluded development directories." >&2
+            exit 1
+          fi
+
+          (cd dist/package && zip -qr "../${THEME_SLUG}.zip" "${THEME_SLUG}")
 
           if [[ ! -f "${ZIP_FILE}" ]]; then
             echo "ZIP package was not created." >&2
             exit 1
           fi
 
+          unzip -l "${ZIP_FILE}" | grep -q "${THEME_SLUG}/style.css"
+          unzip -l "${ZIP_FILE}" | grep -q "${THEME_SLUG}/update-info.json"
+          unzip -l "${ZIP_FILE}" | grep -q "${THEME_SLUG}/includes/class-themisdb-theme-updater.php"
+
           echo "zip_file=${ZIP_FILE}" >> "$GITHUB_OUTPUT"
 
-      - name: Theme inline-style gate (v3)
-        if: ${{ steps.validate.outputs.theme_slug == 'themisdb-theme-v3' }}
+      - name: Theme inline-style gate
+        if: ${{ steps.validate.outputs.theme_slug == 'themisdb-pulse' || steps.validate.outputs.theme_slug == 'themisdb-theme-v3' }}
         shell: pwsh
         run: |
           ./scripts/check-theme-inline-styles.ps1 -ThemePath ${{ steps.validate.outputs.theme_dir }} -MaxAllowed 0
 
-      - name: Theme wp:html gate (v3)
+      - name: Pulse theme wp:html gate
+        if: ${{ steps.validate.outputs.theme_slug == 'themisdb-pulse' }}
+        shell: pwsh
+        run: |
+          ./scripts/check-theme-wp-html-blocks.ps1 -ThemePath ${{ steps.validate.outputs.theme_dir }} -MaxAllowed 0
+
+      - name: v3 theme wp:html gate
         if: ${{ steps.validate.outputs.theme_slug == 'themisdb-theme-v3' }}
         shell: pwsh
         run: |
           ./scripts/check-theme-wp-html-blocks.ps1 -ThemePath ${{ steps.validate.outputs.theme_dir }} -MaxAllowed 0
+
+      - name: Upload theme artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.validate.outputs.theme_slug }}-${{ steps.validate.outputs.version }}
+          path: ${{ steps.package.outputs.zip_file }}
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Create and push release tag
         if: ${{ github.event.inputs.dry_run != 'true' }}

@@ -25,6 +25,19 @@ jobs:
       - name: Validate plugin release contracts
         run: php scripts/validate-plugin-release.php
 
+      - name: Validate Pulse theme release contract
+        run: php scripts/validate-theme-release.php themisdb-pulse
+
+      - name: Pulse inline-style gate
+        shell: pwsh
+        run: |
+          ./scripts/check-theme-inline-styles.ps1 -ThemePath themisdb-pulse -MaxAllowed 0
+
+      - name: Pulse wp:html gate
+        shell: pwsh
+        run: |
+          ./scripts/check-theme-wp-html-blocks.ps1 -ThemePath themisdb-pulse -MaxAllowed 0
+
       - name: Theme inline-style gate (v3)
         shell: pwsh
         run: |

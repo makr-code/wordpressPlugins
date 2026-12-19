@@ -57,6 +57,10 @@ foreach ( array( 'header', 'header-frontpage' ) as $slug ) {
         false === strpos( file_get_contents( $theme_directory . '/parts/' . $slug . '.html' ), '#tv3-login-overlay' ),
         "$slug has no theme-owned login overlay"
     );
+    pulse_layout_check(
+        false !== strpos( file_get_contents( $theme_directory . '/parts/' . $slug . '.html' ), '[themisdb_v3_theme_toggle]' ),
+        "$slug exposes the accessible theme-mode toggle"
+    );
     $groups        = pulse_find_blocks( $header_blocks, 'core/group' );
     $rows          = array_values( array_filter( $groups, function ( $block ) {
         return isset( $block['attrs']['className'] ) && 'tv3-header-row' === $block['attrs']['className'];
@@ -67,6 +71,17 @@ foreach ( array( 'header', 'header-frontpage' ) as $slug ) {
     $search = pulse_find_blocks( $header_blocks, 'core/search' );
     pulse_layout_check( 'button-only' === $search[0]['attrs']['buttonPosition'], "$slug enables the native expandable search" );
 }
+$docs_header_markup = file_get_contents( $theme_directory . '/parts/header-docs.html' );
+pulse_layout_check(
+    false !== strpos( $docs_header_markup, '[themisdb_v3_theme_toggle]' ),
+    'Docs header exposes the accessible theme-mode toggle'
+);
+$attachment_template = file_get_contents( $theme_directory . '/templates/attachment.html' );
+pulse_layout_check(
+    false !== strpos( $attachment_template, '[themisdb_v3_attachment_view]' )
+        && false === strpos( $attachment_template, '<!-- wp:image' ),
+    'Attachment template resolves the actual queried media type'
+);
 pulse_layout_check( ! has_action( 'wp_enqueue_scripts', 'themisdb_v3_enqueue_mobile_header_nav_fix' ), 'Obsolete inline rules no longer disable native navigation' );
 
 $contents = array();
@@ -142,6 +157,62 @@ foreach ( array( 'page-features', 'page-downloads' ) as $functional_template ) {
         "$functional_template does not show a generated excerpt above its functional module"
     );
 }
+$flat_templates = array(
+    'front-page' => array( 'tv3-graph-section' ),
+    'page-blog' => array( 'wp-block-spacer', 'tv3-archive-header-shell' ),
+    'page-support' => array( 'wp-block-spacer', 'tv3-archive-header-shell' ),
+    'page-downloads' => array( 'wp-block-spacer', 'tv3-archive-header-shell' ),
+    'page-features' => array( 'wp-block-spacer' ),
+    'page-portal' => array( 'wp-block-spacer', 'tv3-archive-header-shell' ),
+    'page-community' => array( 'wp-block-spacer' ),
+    'page-documentation' => array( 'wp-block-spacer' ),
+    'home' => array( 'wp-block-spacer', 'tv3-archive-header-shell' ),
+    'page-beitraege' => array( 'wp-block-spacer', 'tv3-archive-header-shell' ),
+    'page-dokumentation' => array( 'wp-block-spacer' ),
+);
+foreach ( $flat_templates as $template_slug => $obsolete_markers ) {
+    $template_markup = file_get_contents( $theme_directory . '/templates/' . $template_slug . '.html' );
+    foreach ( $obsolete_markers as $obsolete_marker ) {
+        pulse_layout_check(
+            false === strpos( $template_markup, $obsolete_marker ),
+            "$template_slug avoids obsolete $obsolete_marker layout scaffolding"
+        );
+    }
+}
+$community_template = file_get_contents( $theme_directory . '/templates/page-community.html' );
+pulse_layout_check(
+    strpos( $community_template, 'wp:post-title' ) < strpos( $community_template, 'themisdb_front_slider' ),
+    'Community page establishes its H1 and purpose before the featured feed'
+);
+pulse_layout_check(
+    false !== strpos( $community_template, 'autoplay="no"' ),
+    'Community page does not autoplay content before users choose to engage'
+);
+pulse_layout_check(
+    false !== strpos( $community_template, 'tv3-community-path-grid' )
+        && false !== strpos( $community_template, '/support/' )
+        && false !== strpos( $community_template, 'github.com/makr-code/wordpressPlugins/issues' ),
+    'Community page provides concrete contribution and support paths'
+);
+foreach ( array( 'home', 'page-blog', 'page-beitraege' ) as $archive_template ) {
+    $archive_markup = file_get_contents( $theme_directory . '/templates/' . $archive_template . '.html' );
+    $archive_title_position = strpos( $archive_markup, 'wp:post-title' );
+    if ( false === $archive_title_position ) {
+        $archive_title_position = strpos( $archive_markup, 'wp:heading' );
+    }
+    pulse_layout_check(
+        $archive_title_position < strpos( $archive_markup, 'themisdb_front_slider' ),
+        "$archive_template establishes its archive purpose before featured content"
+    );
+    pulse_layout_check(
+        false !== strpos( $archive_markup, 'autoplay="no"' ),
+        "$archive_template requires user consent before rotating featured content"
+    );
+}
+pulse_layout_check(
+    false !== strpos( $docs_css, 'One rhythm for all editorial sections' ),
+    'Editorial sections share one flat spacing and separator system'
+);
 pulse_layout_check(
     false !== strpos(
         file_get_contents( $theme_directory . '/templates/page-features.html' ),
@@ -159,6 +230,23 @@ pulse_layout_check(
     false === strpos( $support_template, '[themisdb_v3_support_blog_section]' ),
     'Support page keeps functional support content without unrelated blog cards'
 );
+$blocked_context = themisdb_v3_get_mixed_cards_context(
+    array(
+        'tv3_context_view'      => 'post_type',
+        'tv3_context_post_type' => 'wp_block',
+    )
+);
+pulse_layout_check(
+    '' === $blocked_context['post_type'],
+    'Mixed-card context rejects non-viewable post types'
+);
+foreach ( array( 'create-announcement-test.php', 'setup-ai-coauthors.php' ) as $maintenance_script ) {
+    $script = file_get_contents( $theme_directory . '/tools/' . $maintenance_script );
+    pulse_layout_check(
+        false !== strpos( $script, "'cli' !== PHP_SAPI" ),
+        "$maintenance_script is CLI-only"
+    );
+}
 foreach (
     array(
         'api'          => 'api-in-themisdb',

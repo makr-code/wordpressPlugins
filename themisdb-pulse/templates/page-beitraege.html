@@ -2,31 +2,19 @@
 
 <!-- wp:template-part {"slug":"announcement-bar","area":"uncategorized","tagName":"div","className":"tv3-announcement-slot"} /-->
 
-<!-- wp:group {"tagName":"section","className":"tv3-frontpage-hero-shell tv3-hero-slider-shell","layout":{"type":"constrained","contentSize":"1400px"}} -->
-<div class="wp-block-group tv3-frontpage-hero-shell tv3-hero-slider-shell">
-<!-- wp:shortcode -->[themisdb_front_slider posts="5" interval="5000" autoplay="yes" excerpt="yes" date="yes" cat_label="yes" filter="hero,featured"]<!-- /wp:shortcode -->
-</div>
-<!-- /wp:group -->
-
 <!-- wp:group {"tagName":"main","anchor":"wp--skip-link--target","className":"site-main tv3-front-main tv3-layout-editorial tv3-archive-main-shell","layout":{"type":"constrained","contentSize":"1200px"}} -->
 <main id="wp--skip-link--target" class="wp-block-group site-main tv3-front-main tv3-layout-editorial tv3-archive-main-shell tv3-archive-main tv3-page-beitraege-main">
 
-	<!-- wp:group {"className":"tv3-archive-header tv3-archive-header-shell"} -->
-	<div class="wp-block-group tv3-archive-header tv3-archive-header-shell">
-		<!-- wp:post-title {"level":1,"className":"tv3-archive-title"} /-->
-		<!-- wp:post-excerpt {"moreText":"","showMoreOnNewLine":false,"className":"tv3-archive-description"} /-->
-	</div>
+	<!-- wp:post-title {"level":1,"className":"tv3-archive-title tv3-page-title"} /-->
+	<!-- wp:post-excerpt {"moreText":"","showMoreOnNewLine":false,"className":"tv3-archive-description tv3-page-intro"} /-->
+
+	<!-- wp:group {"tagName":"section","className":"tv3-frontpage-hero-shell tv3-hero-slider-shell tv3-archive-featured-feed","layout":{"type":"constrained","contentSize":"1400px"}} -->
+	<section class="wp-block-group tv3-frontpage-hero-shell tv3-hero-slider-shell tv3-archive-featured-feed">
+		<!-- wp:shortcode -->[themisdb_front_slider posts="5" interval="7000" autoplay="no" excerpt="yes" date="yes" cat_label="yes" filter="hero,featured"]<!-- /wp:shortcode -->
+	</section>
 	<!-- /wp:group -->
 
-	<!-- wp:spacer {"height":"24px"} -->
-	<div aria-hidden="true" class="wp-block-spacer" style="height:24px"></div>
-	<!-- /wp:spacer -->
-
 	<!-- wp:shortcode -->[themisdb_v3_blog_section limit="9" post_types="post" category="blog" priority_tag="lesenswert,recommended,editor-pick,hero,frontpage-feature" excerpt_words="24" show_heading="false"]<!-- /wp:shortcode -->
-
-	<!-- wp:spacer {"height":"24px"} -->
-	<div aria-hidden="true" class="wp-block-spacer" style="height:24px"></div>
-	<!-- /wp:spacer -->
 
 	<!-- wp:themisdb/mixed-cards {"limit":12,"postType":"post"} /-->
 

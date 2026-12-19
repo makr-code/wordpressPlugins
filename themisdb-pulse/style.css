@@ -4,7 +4,7 @@ Theme URI: https://github.com/makr-code/wordpressPlugins
 Author: ThemisDB Team
 Author URI: https://github.com/makr-code
 Description: Moderne v3-Basis für redaktionelle Inhalte, lokale Qualitätssicherung und neue UI-Iterationen.
-Version: 3.6.1
+Version: 3.6.2
 Requires at least: 7.1
 Tested up to: 7.1
 Requires PHP: 7.4
@@ -898,46 +898,51 @@ main pre.mermaid svg {
 }
 
 .tv3-feature-section {
-    background: linear-gradient(180deg, #f8fbff 0%, #ffffff 100%);
-    padding-top: clamp(2rem, 3vw, 3rem);
-    padding-bottom: clamp(2.25rem, 4vw, 3.5rem);
-    border: 1px solid rgba(157, 181, 208, 0.28);
-    border-radius: 0;
-    box-shadow: none;
+    background: transparent;
 }
 
-/* Frontpage section separation: keep block rhythm obvious while preserving
-   existing component styles and spacing. */
+/* One rhythm for all editorial sections: separators, not nested panels. */
 .tv3-front-main > .tv3-feature-section,
+.tv3-front-main > .tv3-benchmark-section,
 .tv3-front-main > .tv3-docs-grid-section,
 .tv3-front-main > .tv3-pricing-section,
 .tv3-front-main > .tv3-download-section,
-.tv3-front-main > .tv3-blog-grid-section {
+.tv3-front-main > .tv3-blog-grid-section,
+.tv3-front-main > .tv3-network-map-section {
     position: relative;
+    margin-top: 0;
+    padding-block: clamp(2.75rem, 5vw, 4.5rem);
+    background: transparent;
     border-top: 1px solid #e5ebf3;
 }
 
 .tv3-front-main > .tv3-feature-section {
+    padding-top: clamp(1.5rem, 3vw, 2.5rem);
     border-top: 0;
     border-left: 0;
     border-right: 0;
     border-radius: 0;
 }
 
-.tv3-front-main > .tv3-docs-grid-section {
-    background: #f8fbff;
+.tv3-front-main > .tv3-section-secondary {
+    padding-block: clamp(2rem, 4vw, 3rem);
 }
 
-.tv3-front-main > .tv3-pricing-section {
-    background: #f4f7fb;
+.tv3-front-main > .tv3-section-secondary :is(.tv3-docs-grid-title, .tv3-download-title, .tv3-pricing-section__title) {
+    font-size: clamp(1.6rem, 3vw, 2.1rem);
 }
 
-.tv3-front-main > .tv3-download-section {
-    background: #f8fafc;
+.tv3-front-main > .tv3-section-secondary :is(.tv3-docs-grid-subtitle, .tv3-download-subtitle, .tv3-pricing-section__lead) {
+    margin-bottom: clamp(1.5rem, 3vw, 2.25rem);
 }
 
-.tv3-front-main > .tv3-blog-grid-section {
-    background: #ffffff;
+.tv3-front-main > .tv3-graph-section {
+    display: none;
+}
+
+.tv3-press-list-wrap {
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--tv3-border-soft);
 }
 
 .tv3-feature-section__badge-wrap {
@@ -1181,9 +1186,7 @@ main pre.mermaid svg {
 
 /* ── Pricing section pattern (class-based, no inline styles) ── */
 .tv3-pricing-section {
-    background: #f5f7fa;
-    padding-top: var(--wp--preset--spacing--20);
-    padding-bottom: var(--wp--preset--spacing--20);
+    background: transparent;
 }
 
 .tv3-pricing-section__badge-wrap {
@@ -1749,6 +1752,13 @@ main pre.mermaid svg {
     font-size: 0.85rem;
     color: #cdd9e5;
     line-height: 1.9;
+    overflow: auto;
+    white-space: pre;
+}
+
+.tv3-feature-tabs__codebox code {
+    color: inherit;
+    font: inherit;
 }
 
 .tv3-feature-tabs__code-title {
@@ -1765,7 +1775,8 @@ main pre.mermaid svg {
     margin: 0 0 1.5rem;
 }
 
-.tv3-feature-tabs__list-item {
+.tv3-feature-tabs__list-item,
+.tv3-feature-tabs__list > li {
     display: flex;
     align-items: center;
     gap: 0.75rem;
@@ -2486,6 +2497,43 @@ body.admin-bar .site-header .tv3-header-docs-row {
     flex-wrap: wrap;
     padding-left: 0.9rem;
     border-left: 1px solid rgba(40, 77, 116, 0.12);
+}
+
+.tv3-theme-toggle {
+    display: inline-grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.34);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+    cursor: pointer;
+}
+
+.tv3-theme-toggle:hover {
+    background: rgba(255, 255, 255, 0.2);
+}
+
+.tv3-theme-toggle:focus-visible {
+    outline: 3px solid var(--tv3-focus-ring);
+    outline-offset: 3px;
+}
+
+.tv3-theme-toggle__icon {
+    grid-area: 1 / 1;
+    font-size: 1.05rem;
+    line-height: 1;
+}
+
+.tv3-theme-toggle__icon--sun,
+html[data-tv3-theme="dark"] .tv3-theme-toggle__icon--moon {
+    display: none;
+}
+
+html[data-tv3-theme="dark"] .tv3-theme-toggle__icon--sun {
+    display: inline;
 }
 
 .tv3-split-nav,
@@ -4871,7 +4919,7 @@ body:has(.tv3-header-split-left .is-menu-open) .site-header {
     gap: var(--wp--preset--spacing--4);
 }
 
-.tv3-cta-link-primary {
+.tv3-cta-link-primary .wp-block-button__link {
     background-color: #ffffff;
     color: #1a6e46;
     border-radius: 8px;
@@ -4879,7 +4927,7 @@ body:has(.tv3-header-split-left .is-menu-open) .site-header {
     font-weight: 700;
 }
 
-.tv3-cta-link-secondary {
+.tv3-cta-link-secondary .wp-block-button__link {
     color: rgba(255, 255, 255, 0.9);
     border-color: rgba(255, 255, 255, 0.45);
     border-width: 1.5px;
@@ -5470,6 +5518,16 @@ body.tv3-lightbox-open {
 .tv3-page-content-card,
 .tv3-page-author-card {
     box-shadow: 0 10px 28px rgba(15, 23, 42, 0.06);
+}
+
+.tv3-page-content-card,
+.tv3-author-main .tv3-query-mixed {
+    margin-top: clamp(1.5rem, 3vw, 2rem);
+}
+
+.tv3-footer-description,
+.tv3-footer-meta {
+    color: #647e96;
 }
 
 .tv3-page-post-meta {
@@ -6181,6 +6239,82 @@ body.tv3-lightbox-open {
     padding-bottom: var(--wp--preset--spacing--12);
 }
 
+.tv3-attachment-title {
+    margin-bottom: 0.35rem;
+    font-size: clamp(1.875rem, 4vw, 2.75rem);
+    letter-spacing: -0.03em;
+}
+
+.tv3-attachment-date {
+    margin: 0 0 2rem;
+    color: var(--tv3-text-secondary);
+    font-size: 0.875rem;
+}
+
+.tv3-attachment-view {
+    display: grid;
+    gap: 1rem;
+    margin-bottom: 2rem;
+}
+
+.tv3-attachment-figure {
+    margin: 0;
+    overflow: hidden;
+    border: 1px solid var(--tv3-border-soft);
+    border-radius: 14px;
+    background: var(--tv3-surface-muted);
+}
+
+.tv3-attachment-media {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.tv3-attachment-caption {
+    padding: 0.8rem 1rem;
+    border-top: 1px solid var(--tv3-border-soft);
+    color: var(--tv3-text-secondary);
+    font-size: 0.9rem;
+}
+
+.tv3-attachment-file {
+    display: grid;
+    gap: 0.3rem;
+    padding: clamp(1.5rem, 4vw, 3rem);
+    border: 1px solid var(--tv3-border-soft);
+    border-radius: 14px;
+    background: var(--tv3-surface-muted);
+}
+
+.tv3-attachment-file-name {
+    overflow-wrap: anywhere;
+}
+
+.tv3-attachment-file-type {
+    color: var(--tv3-text-secondary);
+    font-size: 0.85rem;
+}
+
+.tv3-attachment-player audio,
+.tv3-attachment-player video {
+    max-width: 100%;
+    border-radius: 12px;
+}
+
+.tv3-attachment-actions {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.tv3-attachment-download {
+    min-height: 44px;
+}
+
+.tv3-attachment-description {
+    color: var(--tv3-text-secondary);
+}
+
 .tv3-pod-archive-main {
     padding-top: var(--wp--preset--spacing--6);
     padding-bottom: var(--wp--preset--spacing--6);
@@ -6197,11 +6331,75 @@ body.tv3-lightbox-open {
     padding-bottom: clamp(2.5rem, 5vw, 4rem);
 }
 
-.tv3-front-main .tv3-archive-header-shell,
-.tv3-page-blog-main .tv3-archive-header-shell {
-    margin-bottom: 1.5rem;
-    padding-bottom: 0.75rem;
-    border-bottom: 1px solid rgba(24, 55, 91, 0.08);
+.tv3-front-main > .tv3-page-title,
+.tv3-front-main .tv3-archive-title.tv3-page-title {
+    margin-bottom: 0.4rem;
+}
+
+.tv3-front-main > .tv3-page-intro,
+.tv3-front-main .tv3-archive-description.tv3-page-intro {
+    margin-bottom: clamp(2rem, 4vw, 3rem);
+    max-width: 72ch;
+    color: var(--tv3-text-secondary);
+    font-size: 1.05rem;
+}
+
+.tv3-page-community-main {
+    padding-top: clamp(2.5rem, 6vw, 5rem);
+}
+
+.tv3-community-intro {
+    text-align: center;
+}
+
+.tv3-community-intro .tv3-page-intro {
+    margin-inline: auto;
+}
+
+.tv3-community-actions {
+    justify-content: center;
+}
+
+.tv3-community-feed,
+.tv3-community-paths {
+    margin-top: clamp(3rem, 7vw, 6rem);
+}
+
+.tv3-community-section-title {
+    margin-bottom: var(--wp--preset--spacing--7);
+    text-align: center;
+}
+
+.tv3-community-path-grid {
+    gap: var(--wp--preset--spacing--6);
+}
+
+.tv3-community-path-grid > .wp-block-column {
+    padding: var(--wp--preset--spacing--6);
+    border: 1px solid var(--tv3-border-soft);
+    border-radius: 16px;
+    background: var(--tv3-surface-base);
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.06);
+}
+
+.tv3-community-path-grid h3 {
+    margin-bottom: 0.75rem;
+    font-size: 1.2rem;
+}
+
+.tv3-community-path-grid p {
+    color: var(--tv3-text-secondary);
+}
+
+.tv3-community-path-grid p:last-child {
+    margin-bottom: 0;
+}
+
+.tv3-community-path-grid a {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    font-weight: 700;
 }
 
 .tv3-page-blog-main .tv3-query-mixed {
@@ -6213,6 +6411,17 @@ body.tv3-lightbox-open {
 .tv3-page-blog-main .tv3-card-grid-region,
 .tv3-page-blog-main .tv3-card-loadmore-region {
     margin-top: 0.75rem;
+}
+
+.tv3-front-main[class*="tv3-page-"] > * + * {
+    margin-top: clamp(1.5rem, 3vw, 2.5rem);
+}
+
+.tv3-page-download-main > [class*="download"],
+.tv3-page-download-main > [class*="latest"],
+.tv3-page-download-main > [class*="compendium"] {
+    padding-block: 1rem;
+    border-top: 1px solid #e5ebf3;
 }
 
 .tv3-archive-no-results {
@@ -6242,6 +6451,16 @@ body.tv3-lightbox-open {
 
 .tv3-spacer-16 {
     height: 16px;
+}
+
+.tv3-docs-nav-toggle {
+    display: none;
+}
+
+.tv3-docs-sidebar-nav a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
 }
 
 /* ── Comments section ─────────────────────────────────────────────────────── */
@@ -6894,7 +7113,7 @@ a.tv3-author-card-name:hover {
 }
 
 .tv3-post-meta-inline {
-    gap: 0.3rem;
+    gap: 0.65rem;
     align-items: center;
     flex-wrap: wrap;
 }
@@ -8958,6 +9177,19 @@ body.admin-bar .tv3-reading-progress__label {
     margin: 0.625rem 0 0;
 }
 
+.tv3-podcast-title {
+    margin-bottom: 0.6rem;
+}
+
+.tv3-podcast-date {
+    margin-bottom: 1.25rem;
+    color: var(--tv3-text-secondary);
+}
+
+.tv3-podcast-media {
+    margin-bottom: 1.75rem;
+}
+
 .tv3-hero-command-link {
     color: rgba(255, 255, 255, 0.55);
     text-decoration: underline;
@@ -9350,9 +9582,7 @@ body.admin-bar .tv3-reading-progress__label {
 }
 
 .tv3-download-section {
-    background-color: #f5f7fa;
-    padding-top: var(--wp--preset--spacing--20);
-    padding-bottom: var(--wp--preset--spacing--20);
+    background-color: transparent;
 }
 
 .tv3-download-kicker-wrap {
@@ -9675,6 +9905,26 @@ body.admin-bar .tv3-reading-progress__label {
 }
 
 @media (max-width: 680px) {
+    .tv3-docs-nav-toggle {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+        min-height: 44px;
+        margin-bottom: 0.75rem;
+        padding: 0.75rem 1rem;
+        border: 1px solid var(--tv3-border-strong);
+        border-radius: var(--tv3-shape-sm);
+        background: var(--tv3-surface-muted);
+        color: var(--tv3-text-primary);
+        font: inherit;
+        font-weight: 700;
+    }
+
+    .tv3-docs-sidebar.is-collapsed-mobile {
+        display: none;
+    }
+
     [data-tv3-context="search"] .tv3-post-grid .tv3-card-hero,
     [data-tv3-context="search"] .tv3-post-grid .tv3-card-size-xl,
     [data-tv3-context="date"] .tv3-post-grid .tv3-card-hero,

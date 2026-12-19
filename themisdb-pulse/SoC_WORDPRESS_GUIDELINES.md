@@ -120,10 +120,10 @@ The former stats-bar exception was replaced by the custom block `themisdb/stats-
 ### Automated Checks:
 ```powershell
 # Inline style gate (hard 0)
-./scripts/check-theme-inline-styles.ps1 -ThemePath themisdb-theme-v3 -MaxAllowed 0
+./scripts/check-theme-inline-styles.ps1 -ThemePath themisdb-pulse -MaxAllowed 0
 
 # wp:html block gate (hard 0)
-./scripts/check-theme-wp-html-blocks.ps1 -ThemePath themisdb-theme-v3 -MaxAllowed 0
+./scripts/check-theme-wp-html-blocks.ps1 -ThemePath themisdb-pulse -MaxAllowed 0
 ```
 
 ### Gate Progression:

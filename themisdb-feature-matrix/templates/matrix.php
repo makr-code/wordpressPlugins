@@ -40,7 +40,7 @@ if (isset($atts['style'])) {
 }
 
 // Determine if features should be shown
-$show_filters = isset($atts['filterable']) && $atts['filterable'] === 'yes';
+$show_filters = !empty($atts['filterable']);
 $enable_csv = get_option('themisdb_fm_enable_csv_export', 'yes') === 'yes';
 ?>
 
@@ -48,7 +48,7 @@ $enable_csv = get_option('themisdb_fm_enable_csv_export', 'yes') === 'yes';
     
     <!-- Header Section -->
     <div class="themisdb-section themisdb-feature-header">
-        <h2><?php _e('ThemisDB Feature Comparison', 'themisdb-feature-matrix'); ?></h2>
+        <h2><?php _e('Funktionsvergleich', 'themisdb-feature-matrix'); ?></h2>
         <p class="themisdb-description">
             <?php _e('Compare ThemisDB features and capabilities with leading databases. Discover what makes ThemisDB unique with AI/ML integration, multi-model support, and more.', 'themisdb-feature-matrix'); ?>
         </p>
@@ -78,8 +78,9 @@ $enable_csv = get_option('themisdb_fm_enable_csv_export', 'yes') === 'yes';
     </div>
     <?php endif; ?>
 
-    <!-- Dropdown Filters (fallback for mobile) -->
+    <!-- Compact control row -->
     <div class="themisdb-section themisdb-filters">
+        <?php if (!$show_filters): ?>
         <div class="themisdb-filter-group">
             <label for="fm-category-filter">
                 <strong><?php _e('Category:', 'themisdb-feature-matrix'); ?></strong>
@@ -93,16 +94,18 @@ $enable_csv = get_option('themisdb_fm_enable_csv_export', 'yes') === 'yes';
                 <option value="licensing" <?php selected($atts['category'], 'licensing'); ?>><?php _e('Licensing', 'themisdb-feature-matrix'); ?></option>
             </select>
         </div>
+        <?php endif; ?>
 
         <button id="fm-refresh-data" class="themisdb-btn-secondary" aria-label="<?php esc_attr_e('Refresh Data', 'themisdb-feature-matrix'); ?>">
             <span class="dashicons dashicons-update" aria-hidden="true"></span>
             <?php _e('Refresh', 'themisdb-feature-matrix'); ?>
         </button>
+        <p id="fm-results-count" class="themisdb-results-count" role="status" aria-live="polite"></p>
     </div>
 
     <!-- Feature Matrix Table -->
     <div class="themisdb-section themisdb-matrix-section">
-        <div id="fm-loading" class="themisdb-loading" style="display: none;" role="status" aria-live="polite">
+        <div id="fm-loading" class="themisdb-loading" hidden role="status" aria-live="polite">
             <div class="themisdb-spinner" aria-hidden="true"></div>
             <p class="loading-text"><?php _e('Loading feature data...', 'themisdb-feature-matrix'); ?></p>
         </div>
@@ -154,9 +157,7 @@ $enable_csv = get_option('themisdb_fm_enable_csv_export', 'yes') === 'yes';
     <!-- Footer -->
     <div class="themisdb-section themisdb-footer">
         <p class="themisdb-disclaimer">
-            <small>
-                <?php _e('Feature availability and support levels are based on the latest versions. Some features may require specific configurations. ThemisDB offers unique AI/ML capabilities not available in other databases.', 'themisdb-feature-matrix'); ?>
-            </small>
+            <small><?php esc_html_e('Die Angaben folgen der verfügbaren Produktkonfiguration. Prüfe Versions-, Lizenz- und Betriebsabhängigkeiten vor einer Entscheidung.', 'themisdb-feature-matrix'); ?></small>
         </p>
         <p class="themisdb-branding">
             <small>

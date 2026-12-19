@@ -171,6 +171,149 @@ body.tv3-scheme-high-contrast-clean {
     --tv3-header-shadow: rgba(9, 29, 48, 0.16);
 }
 
+html[data-tv3-theme="dark"] body {
+    color-scheme: dark;
+    --tv3-navy: #314b68;
+    --tv3-navy-deep: #dceaf7;
+    --tv3-azure: #78b7ea;
+    --tv3-azure-dark: #9dcdf3;
+    --tv3-cyan: #8bd2e2;
+    --tv3-surface-base: #0d1622;
+    --tv3-surface-muted: #111e2d;
+    --tv3-surface-subtle: #172638;
+    --tv3-text-primary: #edf3f9;
+    --tv3-text-secondary: #aebed0;
+    --tv3-border-soft: #2a3b4f;
+    --tv3-border-strong: #3b536d;
+    --tv3-accent-primary: #78b7ea;
+    --tv3-focus-ring: #8fc9f5;
+    --tv3-shadow-soft: 0 16px 40px rgba(0, 0, 0, 0.28);
+    --tv3-page-bg-start: #0b1420;
+    --tv3-page-bg-mid: #101b2a;
+    --tv3-header-bg-1: #17283b;
+    --tv3-header-bg-2: #132336;
+    --tv3-header-bg-3: #0f1d2e;
+    --tv3-header-border: rgba(139, 173, 204, 0.28);
+    --tv3-header-shadow: rgba(0, 0, 0, 0.32);
+}
+
+html[data-tv3-theme="dark"] body {
+    background: #0b1420;
+    color: var(--tv3-text-primary);
+}
+
+html[data-tv3-theme="dark"] .tv3-front-main,
+html[data-tv3-theme="dark"] .tv3-docs-main,
+html[data-tv3-theme="dark"] .tv3-content-main {
+    background: transparent;
+}
+
+html[data-tv3-theme="dark"] :where(.wp-block-heading, h1, h2, h3, h4, h5, h6) {
+    color: var(--tv3-text-primary);
+}
+
+html[data-tv3-theme="dark"] :where(
+    .tv3-card,
+    .tv3-docs-grid-card,
+    .tv3-feature-card,
+    .tv3-pricing-card,
+    .tv3-download-card,
+    .tv3-post-card,
+    .tv3-page-intro-card,
+    .tv3-page-content-card,
+    .tv3-docs-library,
+    .themisdb-support-hub-wrap,
+    .themisdb-support-tabs__benchmark-box
+) {
+    background: var(--tv3-surface-muted);
+    border-color: var(--tv3-border-soft);
+    color: var(--tv3-text-primary);
+}
+
+html[data-tv3-theme="dark"] main :where(
+    p,
+    .tv3-card-excerpt,
+    .tv3-docs-grid-card-text,
+    .tv3-feature-card__desc,
+    .tv3-pricing-section__lead,
+    .tv3-download-subtitle,
+    .tv3-docs-grid-subtitle,
+    .tv3-archive-description
+) {
+    color: var(--tv3-text-secondary);
+}
+
+html[data-tv3-theme="dark"] main :where(a, .tv3-card-title a, .wp-block-post-title a) {
+    color: #9dcdf3;
+}
+
+html[data-tv3-theme="dark"] :where(input, textarea, select) {
+    background: #0b1724;
+    border-color: var(--tv3-border-strong);
+    color: var(--tv3-text-primary);
+}
+
+html[data-tv3-theme="dark"] :where(table, th, td, code, pre, blockquote) {
+    background-color: var(--tv3-surface-muted);
+    border-color: var(--tv3-border-soft);
+    color: var(--tv3-text-primary);
+}
+
+html[data-tv3-theme="dark"] .tv3-breadcrumbs-shell,
+html[data-tv3-theme="dark"] .tv3-docs-sidebar,
+html[data-tv3-theme="dark"] .tv3-hero-query-shell,
+html[data-tv3-theme="dark"] .tv3-press-list {
+    background: var(--tv3-surface-muted);
+}
+
+html[data-tv3-theme="dark"] .tv3-page-hero-shell,
+html[data-tv3-theme="dark"] .tv3-doku-archive-hero {
+    background: var(--tv3-surface-muted);
+    border-color: var(--tv3-border-soft);
+}
+
+html[data-tv3-theme="dark"] .tv3-footer-description,
+html[data-tv3-theme="dark"] .tv3-footer-meta,
+html[data-tv3-theme="dark"] .tv3-404-text {
+    color: var(--tv3-text-secondary);
+}
+
+html[data-tv3-theme="dark"] .tv3-live-search-overlay,
+html[data-tv3-theme="dark"] .tv3-live-search-item {
+    background: var(--tv3-surface-muted);
+    border-color: var(--tv3-border-soft);
+    color: var(--tv3-text-primary);
+}
+
+html[data-tv3-theme="dark"] .tv3-live-search-header,
+html[data-tv3-theme="dark"] .tv3-live-search-group {
+    background: var(--tv3-surface-base);
+    border-color: var(--tv3-border-soft);
+}
+
+html[data-tv3-theme="dark"] .tv3-live-search-title {
+    color: var(--tv3-text-primary);
+}
+
+html[data-tv3-theme="dark"] .tv3-live-search-teaser,
+html[data-tv3-theme="dark"] .tv3-live-search-meta,
+html[data-tv3-theme="dark"] .tv3-live-search-group-label {
+    color: var(--tv3-text-secondary);
+}
+
+html[data-tv3-theme="dark"] .tv3-front-main > :where(
+    .tv3-feature-section,
+    .tv3-benchmark-section,
+    .tv3-docs-grid-section,
+    .tv3-pricing-section,
+    .tv3-download-section,
+    .tv3-blog-grid-section,
+    .tv3-network-map-section
+) {
+    background: transparent;
+    border-color: var(--tv3-border-soft);
+}
+
 /* Map scheme accents into front-card variables where used */
 body.tv3-scheme-themis-original .tv3-query-front,
 body.tv3-scheme-ocean-clean .tv3-query-front,

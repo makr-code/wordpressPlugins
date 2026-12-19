@@ -3,7 +3,7 @@
  * Import markdown files from ThemisDB_Doku as WordPress posts.
  *
  * Usage (from WordPress root):
- * php wp-content/themes/themisdb-theme-v3/tools/import-themisdb-doku.php --source="C:/Projects/ThemisDB_Doku" --type=post --status=draft --update=1 --limit=0 --auto-tags=1 --safe-publish=1
+ * php wp-content/themes/themisdb-pulse/tools/import-themisdb-doku.php --source="/path/to/ThemisDB_Doku" --type=post --status=draft --update=1 --limit=0 --auto-tags=1 --safe-publish=1
  */
 
 if (PHP_SAPI !== 'cli') {
@@ -26,7 +26,11 @@ if (!function_exists('wp_insert_post')) {
 }
 
 $options = themisdb_parse_cli_options($argv);
-$sourceDir = isset($options['source']) ? (string) $options['source'] : 'C:/Projects/ThemisDB_Doku';
+$environmentSource = getenv('THEMISDB_DOKU_PATH');
+$defaultSource = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'source-links' . DIRECTORY_SEPARATOR . 'docs';
+$sourceDir = isset($options['source'])
+    ? (string) $options['source']
+    : (is_string($environmentSource) && '' !== trim($environmentSource) ? trim($environmentSource) : $defaultSource);
 $postType = isset($options['type']) ? sanitize_key((string) $options['type']) : 'post';
 $postStatus = isset($options['status']) ? sanitize_key((string) $options['status']) : 'draft';
 $updateExisting = themisdb_to_bool(isset($options['update']) ? $options['update'] : '1');

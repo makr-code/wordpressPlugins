@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-define( 'THEMISDB_PULSE_VERSION', '3.5.0' );
+define( 'THEMISDB_PULSE_VERSION', '3.6.2' );
 
 // Required plugin map: slug => main plugin file path.
 define(
@@ -21,23 +21,7 @@ define(
 
 define( 'THEMISDB_PULSE_TEXT_DOMAIN', 'themisdb-pulse' );
 
-if ( file_exists( WP_CONTENT_DIR . '/plugins/themisdb-global-network-map/themisdb-global-network-map.php' ) ) {
-    require_once WP_CONTENT_DIR . '/plugins/themisdb-global-network-map/themisdb-global-network-map.php';
-}
-
-add_action(
-    'init',
-    function () {
-        if ( class_exists( 'ThemisDB_Benchmark_Visualizer' ) ) {
-            remove_shortcode( 'themisdb_benchmark_visualizer' );
-            add_shortcode(
-                'themisdb_benchmark_visualizer',
-                array( ThemisDB_Benchmark_Visualizer::get_instance(), 'render_visualizer' )
-            );
-        }
-    },
-    100
-);
+add_filter( 'themisdb_support_hub_show_breadcrumbs', '__return_false' );
 
 function themisdb_v3_get_restricted_content_tags() {
     return array(
@@ -348,9 +332,7 @@ add_action( 'init', 'themisdb_v3_register_page_taxonomies', 5 );
 add_action( 'init', 'themisdb_v3_register_pattern_categories', 6 );
 add_action( 'add_meta_boxes', 'themisdb_v3_register_announcement_meta_box', 10, 2 );
 add_action( 'save_post', 'themisdb_v3_save_announcement_meta_box', 10, 2 );
-add_action( 'wp_enqueue_scripts', 'themisdb_v3_enqueue_plugin_base_styles', 5 );
 add_action( 'wp_enqueue_scripts', 'themisdb_v3_enqueue_icons_integration', 10 );
-add_action( 'wp_footer', 'themisdb_v3_inject_icon_helper_script', 99 );
 add_filter( 'style_loader_src', 'themisdb_v3_force_theme_style_cache_bust', 10, 2 );
 /**
  * Register a dedicated announcement content type for timed top-bar updates.
@@ -4657,23 +4639,6 @@ function themisdb_v3_should_show_reading_progress() {
     return is_singular() || is_home() || is_front_page() || is_archive() || is_search();
 }
 
-/**
- * Load plugin-provided base styles before theme CSS overrides.
- */
-function themisdb_v3_enqueue_plugin_base_styles() {
-    $plugin_base_file = WP_CONTENT_DIR . '/plugins/themisdb-pulse/assets/css/blog-cards-base.css';
-    if ( ! file_exists( $plugin_base_file ) ) {
-        return;
-    }
-
-    wp_enqueue_style(
-        'themisdb-pulse-plugin-base-blog-cards',
-        content_url( '/plugins/themisdb-pulse/assets/css/blog-cards-base.css' ),
-        array(),
-        (string) filemtime( $plugin_base_file )
-    );
-}
-
 function themisdb_v3_enqueue_live_search_overlay_styles() {
     $css = '
         .tv3-live-search-overlay {
@@ -4833,12 +4798,18 @@ function themisdb_v3_enqueue_assets() {
     $kernthese_js_ver      = file_exists( $kernthese_js_file ) ? (string) filemtime( $kernthese_js_file ) : THEMISDB_PULSE_VERSION;
     $code_highlight_js_file = get_template_directory() . '/assets/js/code-highlight.js';
     $code_highlight_js_ver  = file_exists( $code_highlight_js_file ) ? (string) filemtime( $code_highlight_js_file ) : THEMISDB_PULSE_VERSION;
+    $highlight_js_file      = get_template_directory() . '/assets/vendor/highlightjs/highlight-common.min.js';
+    $highlight_js_ver       = file_exists( $highlight_js_file ) ? (string) filemtime( $highlight_js_file ) : THEMISDB_PULSE_VERSION;
     $image_lightbox_js_file = get_template_directory() . '/assets/js/image-lightbox.js';
     $image_lightbox_js_ver  = file_exists( $image_lightbox_js_file ) ? (string) filemtime( $image_lightbox_js_file ) : THEMISDB_PULSE_VERSION;
     $podcast_audio_js_file  = get_template_directory() . '/assets/js/podcast-audio-single.js';
     $podcast_audio_js_ver   = file_exists( $podcast_audio_js_file ) ? (string) filemtime( $podcast_audio_js_file ) : THEMISDB_PULSE_VERSION;
     $live_search_js_file    = get_template_directory() . '/assets/js/live-search.js';
     $live_search_js_ver     = file_exists( $live_search_js_file ) ? (string) filemtime( $live_search_js_file ) : THEMISDB_PULSE_VERSION;
+    $theme_mode_js_file     = get_template_directory() . '/assets/js/theme-mode.js';
+    $theme_mode_js_ver      = file_exists( $theme_mode_js_file ) ? (string) filemtime( $theme_mode_js_file ) : THEMISDB_PULSE_VERSION;
+    $docs_nav_js_file      = get_template_directory() . '/assets/js/docs-navigation.js';
+    $docs_nav_js_ver       = file_exists( $docs_nav_js_file ) ? (string) filemtime( $docs_nav_js_file ) : THEMISDB_PULSE_VERSION;
 
     themisdb_v3_enqueue_live_search_overlay_styles();
 
@@ -4847,6 +4818,22 @@ function themisdb_v3_enqueue_assets() {
         get_template_directory_uri() . '/assets/css/color-schemes.css',
         array(),
         $color_scheme_version
+    );
+
+    wp_enqueue_script(
+        'themisdb-v3-theme-mode',
+        get_template_directory_uri() . '/assets/js/theme-mode.js',
+        array(),
+        $theme_mode_js_ver,
+        false
+    );
+
+    wp_enqueue_script(
+        'themisdb-v3-docs-navigation',
+        get_template_directory_uri() . '/assets/js/docs-navigation.js',
+        array(),
+        $docs_nav_js_ver,
+        true
     );
 
     wp_enqueue_script(
@@ -4912,9 +4899,16 @@ function themisdb_v3_enqueue_assets() {
             true
         );
         wp_enqueue_script(
+            'themisdb-v3-highlightjs',
+            get_template_directory_uri() . '/assets/vendor/highlightjs/highlight-common.min.js',
+            array(),
+            $highlight_js_ver,
+            true
+        );
+        wp_enqueue_script(
             'themisdb-v3-code-highlight',
             get_template_directory_uri() . '/assets/js/code-highlight.js',
-            array(),
+            array( 'themisdb-v3-highlightjs' ),
             $code_highlight_js_ver,
             true
         );
@@ -4937,6 +4931,78 @@ function themisdb_v3_enqueue_assets() {
             true
         );
     }
+}
+
+add_shortcode( 'themisdb_v3_theme_toggle', 'themisdb_v3_render_theme_toggle' );
+/**
+ * Render an accessible color-mode toggle for every shared header.
+ *
+ * @return string
+ */
+function themisdb_v3_render_theme_toggle() {
+	return sprintf(
+		'<button type="button" class="tv3-theme-toggle" data-tv3-theme-toggle aria-pressed="false" aria-label="%1$s" title="%1$s" hidden>'
+		. '<span class="tv3-theme-toggle__icon tv3-theme-toggle__icon--moon" aria-hidden="true">☾</span>'
+		. '<span class="tv3-theme-toggle__icon tv3-theme-toggle__icon--sun" aria-hidden="true">☀</span>'
+		. '<span class="screen-reader-text">%2$s</span></button>',
+		esc_attr__( 'Dark Mode aktivieren', 'themisdb-v3' ),
+		esc_html__( 'Darstellung wechseln', 'themisdb-v3' )
+	);
+}
+
+add_shortcode( 'themisdb_v3_attachment_view', 'themisdb_v3_render_attachment_view' );
+/**
+ * Render the queried attachment without relying on an unresolved Image block.
+ *
+ * @return string
+ */
+function themisdb_v3_render_attachment_view() {
+	$attachment = get_queried_object();
+	if ( ! $attachment instanceof WP_Post || 'attachment' !== $attachment->post_type ) {
+		return '';
+	}
+
+	$url = wp_get_attachment_url( $attachment->ID );
+	if ( ! $url ) {
+		return '';
+	}
+
+	$media = '';
+	if ( wp_attachment_is_image( $attachment->ID ) ) {
+		$image = wp_get_attachment_image(
+			$attachment->ID,
+			'full',
+			false,
+			array(
+				'class'    => 'tv3-attachment-media',
+				'loading'  => 'eager',
+				'decoding' => 'async',
+			)
+		);
+		$caption = wp_get_attachment_caption( $attachment->ID );
+		$media = '<figure class="tv3-attachment-figure">' . $image;
+		if ( '' !== trim( (string) $caption ) ) {
+			$media .= '<figcaption class="tv3-attachment-caption">' . esc_html( $caption ) . '</figcaption>';
+		}
+		$media .= '</figure>';
+	} elseif ( wp_attachment_is( 'video', $attachment->ID ) ) {
+		$media = '<div class="tv3-attachment-player">' . wp_video_shortcode( array( 'src' => $url ) ) . '</div>';
+	} elseif ( wp_attachment_is( 'audio', $attachment->ID ) ) {
+		$media = '<div class="tv3-attachment-player">' . wp_audio_shortcode( array( 'src' => $url ) ) . '</div>';
+	} else {
+		$filename = basename( (string) wp_parse_url( $url, PHP_URL_PATH ) );
+		$media = '<div class="tv3-attachment-file">'
+			. '<strong class="tv3-attachment-file-name">' . esc_html( $filename ?: $attachment->post_title ) . '</strong>'
+			. '<span class="tv3-attachment-file-type">' . esc_html( get_post_mime_type( $attachment->ID ) ) . '</span>'
+			. '</div>';
+	}
+
+	return '<div class="tv3-attachment-view">'
+		. $media
+		. '<div class="tv3-attachment-actions">'
+		. '<a class="wp-element-button tv3-attachment-download" href="' . esc_url( $url ) . '" download>'
+		. esc_html__( 'Original herunterladen', 'themisdb-v3' )
+		. '</a></div></div>';
 }
 
 add_shortcode( 'themisdb_v3_support_blog_section', 'themisdb_v3_render_support_blog_section' );
@@ -5075,7 +5141,15 @@ function themisdb_v3_get_supported_content_post_types() {
      *
      * @param array<int,string> $post_types List of post types.
      */
-    return (array) apply_filters( 'themisdb_v3_mixed_post_types', $post_types );
+    $post_types = (array) apply_filters( 'themisdb_v3_mixed_post_types', $post_types );
+    return array_values(
+        array_filter(
+            array_unique( $post_types ),
+            static function ( $post_type ) {
+                return is_post_type_viewable( sanitize_key( (string) $post_type ) );
+            }
+        )
+    );
 }
 
 /**
@@ -6438,13 +6512,18 @@ function themisdb_v3_get_mixed_cards_context( array $request = array() ) {
     );
 
     $requested_view = isset( $request['tv3_context_view'] ) ? sanitize_key( (string) $request['tv3_context_view'] ) : '';
-    if ( '' !== $requested_view ) {
+    $allowed_views  = array( 'taxonomy', 'author', 'post_type', 'date', 'search' );
+    if ( '' !== $requested_view && in_array( $requested_view, $allowed_views, true ) ) {
         $context['view']      = $requested_view;
-        $context['taxonomy']  = isset( $request['tv3_context_taxonomy'] ) ? sanitize_key( (string) $request['tv3_context_taxonomy'] ) : '';
+        $requested_taxonomy   = isset( $request['tv3_context_taxonomy'] ) ? sanitize_key( (string) $request['tv3_context_taxonomy'] ) : '';
+        $context['taxonomy']  = '' !== $requested_taxonomy && is_taxonomy_viewable( $requested_taxonomy ) ? $requested_taxonomy : '';
         $context['term_id']   = isset( $request['tv3_context_term_id'] ) ? absint( $request['tv3_context_term_id'] ) : 0;
         $context['author_id'] = isset( $request['tv3_context_author_id'] ) ? absint( $request['tv3_context_author_id'] ) : 0;
         $context['author_slug'] = isset( $request['tv3_context_author_slug'] ) ? sanitize_title( (string) $request['tv3_context_author_slug'] ) : '';
-        $context['post_type'] = isset( $request['tv3_context_post_type'] ) ? sanitize_key( (string) $request['tv3_context_post_type'] ) : '';
+        $requested_post_type  = isset( $request['tv3_context_post_type'] ) ? sanitize_key( (string) $request['tv3_context_post_type'] ) : '';
+        $context['post_type'] = in_array( $requested_post_type, themisdb_v3_get_supported_content_post_types(), true )
+            ? $requested_post_type
+            : '';
         $context['year']      = isset( $request['tv3_context_year'] ) ? absint( $request['tv3_context_year'] ) : 0;
         $context['monthnum']  = isset( $request['tv3_context_monthnum'] ) ? absint( $request['tv3_context_monthnum'] ) : 0;
         $context['day']       = isset( $request['tv3_context_day'] ) ? absint( $request['tv3_context_day'] ) : 0;
@@ -6542,7 +6621,10 @@ function themisdb_v3_apply_mixed_cards_context( array $query_args, array $state 
     }
 
     if ( 'post_type' === $context['view'] && '' !== $context['post_type'] ) {
-        $query_args['post_type'] = $context['post_type'];
+        $allowed_post_types = array_map( 'sanitize_key', (array) ( $query_args['post_type'] ?? array() ) );
+        if ( in_array( $context['post_type'], $allowed_post_types, true ) ) {
+            $query_args['post_type'] = array( $context['post_type'] );
+        }
     }
 
     if ( 'date' === $context['view'] && $context['year'] > 0 ) {
@@ -7582,8 +7664,8 @@ function themisdb_v3_live_search( WP_REST_Request $request ) {
     $results = array();
 
     foreach ( $query->posts as $post ) {
-        $title = get_the_title( $post );
-        $excerpt = get_the_excerpt( $post );
+        $title = wp_strip_all_tags( get_the_title( $post ) );
+        $excerpt = wp_strip_all_tags( (string) get_the_excerpt( $post ) );
         if ( empty( $excerpt ) ) {
             $excerpt = wp_strip_all_tags( get_post_field( 'post_content', $post->ID, 'raw' ) );
         }
@@ -7592,7 +7674,7 @@ function themisdb_v3_live_search( WP_REST_Request $request ) {
         $results[] = array(
             'id'          => $post->ID,
             'title'       => array( 'rendered' => $title ),
-            'url'         => get_permalink( $post ),
+            'url'         => esc_url_raw( (string) get_permalink( $post ) ),
             'type'        => $post->post_type,
             'subtype'     => $post->post_type,
             'description' => $excerpt,
@@ -7634,14 +7716,11 @@ function themisdb_v3_render_article_media_shortcode( array $atts ): string {
 }
 
 /* =====================================================================
-   FONT AWESOME ICON INTEGRATION
+   LOCAL ICON INTEGRATION
    ===================================================================== */
 
 /**
- * Enqueue Font Awesome CSS for icon integration with Tags, Buttons, and Metadata.
- *
- * Font Awesome 6.x is loaded from CDN and used by JavaScript helpers to
- * dynamically inject icon classes into theme elements.
+ * Enqueue local icon presentation and classification logic.
  *
  * @return void
  */
@@ -7650,198 +7729,24 @@ function themisdb_v3_enqueue_icons_integration() {
         return;
     }
 
-    // Enqueue Font Awesome CSS from CDN.
-    wp_enqueue_style(
-        'themisdb-v3-fontawesome',
-        'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css',
-        array(),
-        '6.5.1',
-        'all'
-    );
-
-    // Enqueue local icon helper stylesheet after Font Awesome.
     $icon_css_file = get_template_directory() . '/assets/css/font-awesome-icons.css';
     if ( file_exists( $icon_css_file ) ) {
         wp_enqueue_style(
             'themisdb-v3-icon-helpers',
             get_template_directory_uri() . '/assets/css/font-awesome-icons.css',
-            array( 'themisdb-v3-fontawesome' ),
+            array(),
             (string) filemtime( $icon_css_file )
         );
     }
 
-    // Optional: Add integrity and crossorigin for CDN security.
-    wp_add_inline_script(
-        'jquery',
-        'document.addEventListener("DOMContentLoaded", function() {
-            var faLink = document.querySelector("link[href*=\"font-awesome\"]");
-            if (faLink) {
-                faLink.setAttribute("integrity", "sha512-fJLt6l3WnB49H+5OfnmlSt3FbvgG+DxGC0R2UUBL5L7uaUULPqLtKblE4XQPFB8RSd8P/6J3qGkA5ZYaAmgpQ==");
-                faLink.setAttribute("crossorigin", "anonymous");
-            }
-        });'
+    $icon_js_file = get_template_directory() . '/assets/js/icon-helpers.js';
+    wp_enqueue_script(
+        'themisdb-v3-icon-helpers',
+        get_template_directory_uri() . '/assets/js/icon-helpers.js',
+        array(),
+        file_exists( $icon_js_file ) ? (string) filemtime( $icon_js_file ) : THEMISDB_PULSE_VERSION,
+        true
     );
-}
-
-/**
- * Inject JavaScript helper script to dynamically apply Font Awesome icon classes.
- *
- * This function runs at wp_footer (priority 99) after all DOM content is rendered.
- * It scans the page for specific text patterns and injects helper CSS classes
- * that trigger ::before/::after pseudo-elements with Font Awesome icons.
- *
- * Target patterns:
- * - "Tags:" metadata headers → tag icon
- * - "Read more" / "Beitrag lesen" / "Seite lesen" button text → read icon
- * - "Modified:" / "Stand:" metadata headers → clock icon
- * - "Author:" / "By:" metadata headers → user icon
- * - "Reading time" / "Lesezeit" metadata → stopwatch icon
- *
- * @return void
- */
-function themisdb_v3_inject_icon_helper_script() {
-    if ( is_admin() ) {
-        return;
-    }
-
-    $script = <<<'ICON_HELPER_JS'
-(function() {
-    // Mapping of text patterns to Font Awesome helper classes.
-    // Each pattern object defines:
-    // - pattern: regex or text to match
-    // - class: helper CSS class to inject
-    // - selector: DOM selector(s) to target
-    // - matchType: 'text' (exact match) or 'regex' (pattern match)
-    var patterns = [
-        // Tags header with icon
-        {
-            pattern: /^Tags?:/i,
-            class: 'has-fa-icon has-fa-tag',
-            selector: [
-                '.tv3-post-meta-label',
-                '.tv3-page-meta-label',
-                '.wp-block-group__inner-container [class*="label"]',
-            ],
-            matchType: 'regex',
-        },
-        // Modified/Stand header with icon
-        {
-            pattern: /^(Modified|Stand):/i,
-            class: 'has-fa-icon has-fa-modified',
-            selector: [
-                '.tv3-page-meta-label',
-                '.tv3-post-meta-label',
-            ],
-            matchType: 'regex',
-        },
-        // Author/By header with icon
-        {
-            pattern: /^(Author|By|Written by):/i,
-            class: 'has-fa-icon has-fa-author',
-            selector: [
-                '.tv3-post-meta-label',
-                '.tv3-page-meta-label',
-            ],
-            matchType: 'regex',
-        },
-        // Reading time label with icon
-        {
-            pattern: /^(Reading time|Lesezeit|Read time):/i,
-            class: 'has-fa-icon has-fa-read-time',
-            selector: [
-                '.tv3-post-meta-label',
-                '.tv3-page-meta-label',
-                '.tv3-read-time',
-            ],
-            matchType: 'regex',
-        },
-        // Button text patterns with icon
-        {
-            pattern: /^(Read more|Beitrag lesen|Seite lesen|Mehr erfahren).*→?$/i,
-            class: 'has-fa-icon has-fa-read-more',
-            selector: [
-                '.tv3-docs-grid-card-link a',
-                '.tv3-product-card__cta a',
-                '.tv3-pricing-card__cta',
-                '.tv3-download-link',
-                '[class*="read-more"]',
-            ],
-            matchType: 'regex',
-        },
-    ];
-
-    /**
-     * Walk through a list of DOM nodes and inject icon helper classes
-     * based on text content matching.
-     */
-    function processElements() {
-        var processed = 0;
-
-        patterns.forEach(function(patternObj) {
-            var selectors = Array.isArray(patternObj.selector)
-                ? patternObj.selector
-                : [patternObj.selector];
-
-            selectors.forEach(function(selector) {
-                try {
-                    var elements = document.querySelectorAll(selector);
-                    elements.forEach(function(elem) {
-                        if (!elem) return;
-
-                        var text = elem.textContent || '';
-                        var matches = false;
-
-                        if (patternObj.matchType === 'regex') {
-                            matches = patternObj.pattern.test(text);
-                        } else if (patternObj.matchType === 'text') {
-                            matches = text.toLowerCase() === patternObj.pattern.toLowerCase();
-                        }
-
-                        if (matches && !elem.classList.contains(patternObj.class)) {
-                            elem.classList.add(patternObj.class);
-                            processed++;
-                        }
-                    });
-                } catch (e) {
-                    console.warn('Font Awesome icon helper error for selector:', selector, e);
-                }
-            });
-        });
-
-        return processed;
-    }
-
-    // Execute on DOM ready and again after a small delay to catch
-    // dynamically inserted content.
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', processElements);
-    } else {
-        processElements();
-    }
-
-    // Re-scan after a short delay for dynamically added content.
-    setTimeout(processElements, 500);
-
-    // Optional: Observe mutations for additional dynamic content.
-    if (window.MutationObserver) {
-        var observer = new MutationObserver(function() {
-            processElements();
-        });
-
-        observer.observe(document.body, {
-            childList: true,
-            subtree: true,
-        });
-
-        // Cleanup observer after reasonable time to avoid memory leaks.
-        setTimeout(function() {
-            observer.disconnect();
-        }, 5000);
-    }
-})();
-ICON_HELPER_JS;
-
-    wp_add_inline_script( 'jquery', $script, 'after' );
 }
 
 /* =====================================================================
@@ -7859,6 +7764,6 @@ add_action( 'after_setup_theme', function () {
     }
 
     if ( class_exists( 'ThemisDB_Theme_Updater' ) ) {
-        new ThemisDB_Theme_Updater( 'themisdb-theme-v3', THEMISDB_PULSE_VERSION );
+        new ThemisDB_Theme_Updater( 'themisdb-pulse', THEMISDB_PULSE_VERSION );
     }
 }, 100 );

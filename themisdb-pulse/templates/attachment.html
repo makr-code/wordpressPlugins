@@ -5,18 +5,16 @@
 <!-- wp:group {"tagName":"main","anchor":"wp--skip-link--target","className":"site-main","layout":{"type":"constrained","contentSize":"800px"},"style":{"spacing":{"padding":{"top":"var:preset|spacing|12","bottom":"var:preset|spacing|20"}}}} -->
 <main id="wp--skip-link--target" class="wp-block-group site-main tv3-attachment-main">
 
-	<!-- Attachment title -->
-	<!-- wp:post-title {"level":1,"style":{"typography":{"fontSize":"clamp(1.875rem,4vw,2.75rem)","fontWeight":"800","lineHeight":"1.2","letterSpacing":"-0.03em"},"color":{"text":"#111827"},"spacing":{"margin":{"bottom":"var:preset|spacing|6"}}}} /-->
+	<!-- wp:post-title {"level":1,"className":"tv3-attachment-title"} /-->
+	<!-- wp:post-date {"format":"j. F Y","className":"tv3-attachment-date"} /-->
 
-	<!-- Image (full size) -->
-	<!-- wp:image {"align":"wide","linkDestination":"none"} /-->
+	<!-- wp:shortcode -->[themisdb_v3_attachment_view]<!-- /wp:shortcode -->
 
-	<!-- Caption / description -->
-	<!-- wp:post-content {"layout":{"type":"constrained","contentSize":"800px"}} /-->
+	<!-- wp:post-content {"className":"tv3-attachment-description","layout":{"type":"constrained","contentSize":"800px"}} /-->
 
 	<!-- Back link -->
 	<!-- wp:paragraph {"style":{"spacing":{"margin":{"top":"var:preset|spacing|8"}}}} -->
-	<p class="tv3-attachment-back"><a href="/" class="tv3-attachment-back-link">← Back to Home</a></p>
+	<p class="tv3-attachment-back"><a href="/" class="tv3-attachment-back-link">← Zur Startseite</a></p>
 	<!-- /wp:paragraph -->
 
 </main>

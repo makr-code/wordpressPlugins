@@ -20,6 +20,7 @@
         init: function() {
             // Store settings from PHP
             this.settings = themisdbFM.settings || {};
+            this.currentCategory = $('.themisdb-feature-wrapper').first().attr('data-category') || 'all';
 
             // Set up event listeners
             this.setupEventListeners();
@@ -296,6 +297,7 @@
 
             html += '</tbody></table></div>';
             $tableContainer.html(html);
+            this.updateResultsCount();
         },
 
         /**
@@ -364,6 +366,14 @@
             });
 
             $container.html(html).show();
+            this.updateResultsCount();
+        },
+
+        updateResultsCount: function() {
+            const count = this.currentData && Array.isArray(this.currentData.features)
+                ? this.currentData.features.length
+                : 0;
+            $('#fm-results-count').text(count + ' Funktionen angezeigt');
         },
 
         /**
@@ -480,11 +490,11 @@
         },
 
         showLoading: function() {
-            $('#fm-loading').show();
+            $('#fm-loading').prop('hidden', false);
         },
 
         hideLoading: function() {
-            $('#fm-loading').hide();
+            $('#fm-loading').prop('hidden', true);
         },
 
         /**

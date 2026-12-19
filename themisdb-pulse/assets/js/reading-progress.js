@@ -449,7 +449,6 @@
         // Find the nav element with anchor data, with a fallback for template-based breadcrumbs.
         var nav = document.querySelector('[data-tv3-anchor-nav]') || document.querySelector('.tv3-breadcrumbs');
         if (!nav) {
-            console.log('TV3 Anchors: nav not found');
             return false;
         }
 
@@ -459,7 +458,6 @@
             list = nav.querySelector('[data-tv3-anchor-list]') || nav.querySelector('.tv3-breadcrumbs-list');
             var generatedCount = list ? list.querySelectorAll('li[data-tv3-anchor-generated="1"]').length : 0;
             if (generatedCount >= currentSectionCount && currentSectionCount > 0) {
-                console.log('TV3 Anchors: already ready with ' + currentSectionCount + ' sections');
                 return true;
             }
         }
@@ -473,13 +471,11 @@
         }
 
         if (!list) {
-            console.log('TV3 Anchors: list not found');
             return false;
         }
 
         var limit = resolveAnchorLimit(nav);
         var sections = collectSectionAnchors(limit);
-        console.log('TV3 Anchors: found ' + sections.length + ' sections');
         nav.hidden = false;
 
         // Remove repeated breadcrumb entries before rebuilding anchor tracking.
@@ -587,8 +583,6 @@
             } else {
                 list.appendChild(item);
             }
-
-            console.log('TV3 Anchors: added link "' + section.label + '" (' + href + ')');
 
             return {
                 id: section.id,

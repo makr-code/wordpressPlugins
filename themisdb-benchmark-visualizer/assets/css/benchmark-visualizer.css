@@ -112,6 +112,35 @@
 .themisdb-benchmark-wrapper tbody th { min-width: 12rem; overflow-wrap: anywhere; }
 .themisdb-benchmark-wrapper td { white-space: nowrap; }
 .themisdb-benchmark-wrapper caption { text-align: left; color: var(--bv-muted); margin-bottom: 0.5rem; }
+@media (max-width: 760px) {
+    .themisdb-benchmark-wrapper .themisdb-benchmark-toolbar {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .themisdb-benchmark-wrapper .themisdb-benchmark-options {
+        width: 100%;
+        margin-left: 0;
+    }
+
+    .themisdb-benchmark-wrapper summary {
+        display: flex;
+        align-items: center;
+        min-height: 44px;
+    }
+
+    .themisdb-benchmark-wrapper .themisdb-benchmark-controls {
+        position: static;
+        width: 100%;
+        max-height: none;
+        margin-top: 0.5rem;
+        box-shadow: none;
+    }
+
+    .themisdb-benchmark-wrapper .themisdb-chart-container {
+        min-height: 14rem;
+    }
+}
 @media print {
     .themisdb-benchmark-wrapper { --themisdb-bv-surface: #fff; --themisdb-bv-text: #172f46; --themisdb-bv-muted: #486176; --themisdb-bv-border: #cad7e2; box-shadow: none; color-scheme: light; }
     .themisdb-benchmark-wrapper :is(.themisdb-benchmark-options, .themisdb-benchmark-nav) { display: none; }

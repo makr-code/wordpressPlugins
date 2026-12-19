@@ -449,13 +449,15 @@ class ThemisDB_Support_Shortcodes {
         ob_start();
         ?>
         <div class="themisdb-support-hub-wrap">
-            <div class="themisdb-support-hub-breadcrumbs">
-                <nav class="themisdb-support-breadcrumbs" aria-label="<?php echo esc_attr__('Brotkrumennavigation', 'themisdb-support-portal'); ?>">
-                    <a href="<?php echo esc_url(home_url('/')); ?>"><?php esc_html_e('Startseite', 'themisdb-support-portal'); ?></a>
-                    <span aria-hidden="true">/</span>
-                    <span aria-current="page"><?php esc_html_e('Support', 'themisdb-support-portal'); ?></span>
-                </nav>
-            </div>
+            <?php if ( apply_filters( 'themisdb_support_hub_show_breadcrumbs', true, $payload ) ) : ?>
+                <div class="themisdb-support-hub-breadcrumbs">
+                    <nav class="themisdb-support-breadcrumbs" aria-label="<?php echo esc_attr__('Brotkrumennavigation', 'themisdb-support-portal'); ?>">
+                        <a href="<?php echo esc_url(home_url('/')); ?>"><?php esc_html_e('Startseite', 'themisdb-support-portal'); ?></a>
+                        <span aria-hidden="true">/</span>
+                        <span aria-current="page"><?php esc_html_e('Support', 'themisdb-support-portal'); ?></span>
+                    </nav>
+                </div>
+            <?php endif; ?>
 
             <article class="themisdb-support-tabs themisdb-support-hub-tabs" data-themisdb-dashboard-tabs>
                 <div class="themisdb-support-hub-tabs__toolbar themisdb-support-tabs-toolbar">

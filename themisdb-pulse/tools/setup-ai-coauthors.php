@@ -11,6 +11,11 @@
 
 declare(strict_types=1);
 
+if ('cli' !== PHP_SAPI) {
+    http_response_code(404);
+    exit;
+}
+
 if (!function_exists('themisdb_v3_find_wp_load_path')) {
     /**
      * Resolve wp-load.php by scanning current and parent directories.
@@ -28,8 +33,6 @@ if (!function_exists('themisdb_v3_find_wp_load_path')) {
         }
 
         $defaultLocalRoots = array(
-            'C:\\xampp\\htdocs\\wordpress',
-            'C:/xampp/htdocs/wordpress',
             dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'wordpress',
             dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . 'wordpress',
         );

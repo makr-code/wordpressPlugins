@@ -9,6 +9,11 @@
 
 declare(strict_types=1);
 
+if ('cli' !== PHP_SAPI) {
+    http_response_code(404);
+    exit;
+}
+
 if (!function_exists('themisdb_v3_find_wp_load_path')) {
     function themisdb_v3_find_wp_load_path(): string
     {

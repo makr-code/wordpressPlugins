@@ -59,8 +59,15 @@ Beide Skripte unterstuetzen Flat und Nested Layout.
 	- Theme-Verzeichnis vorhanden
 	- `style.css` vorhanden
 	- `Version:` in `style.css` entspricht Input `version`
+	- `style.css` und `update-info.json` stimmen in Name, Version und Plattformanforderungen überein
+	- Updater-Slug und Theme-Verzeichnisname sind identisch
 - Packaging:
 	- ZIP-Name: `dist/<theme-slug>.zip`
+	- Root-Ordner: `<theme-slug>/`
+	- enthält `includes/class-themisdb-theme-updater.php`
+	- schließt `tests/`, `node_modules/` und `dist/` aus
+- Dry-Run:
+	- veröffentlicht das ZIP als prüfbares GitHub-Artifact
 - Release-Konvention:
 	- Tag: `<theme-slug>/v<version>`
 	- Release-Name: `<theme-slug> v<version>`

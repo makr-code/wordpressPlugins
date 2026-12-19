@@ -2,7 +2,7 @@
 
 **WordPress Block Theme (Full Site Editing)** für ThemisDB — inspiriert von [postgresql.org](https://www.postgresql.org/) und [Microsoft Azure](https://azure.microsoft.com/de-de/).
 
-Version: **3.5.0** | Requires WordPress: **7.1+** | PHP: **7.4+**
+Version: **3.6.2** | Requires WordPress: **7.1+** | PHP: **7.4+**
 
 ---
 
@@ -97,9 +97,13 @@ zweites Overlay oder eigene AJAX-Geschäftslogik bereitzustellen.
 Layout-Pruefung gegen eine lokale WordPress-Installation (ohne Testdaten anzulegen):
 
 ```powershell
-& C:\xampp\php\php.exe .\themisdb-pulse\tests\test-content-layout.php C:\xampp\htdocs\wordpress\wp-load.php
+php .\themisdb-pulse\tests\test-content-layout.php C:\path\to\wordpress\wp-load.php
 node --test .\themisdb-pulse\tests\header-layout.test.cjs
 ```
+
+Setze `WP_LOAD_PATH`, `WP_PATH` oder `WP_INSTALL_PATH`, wenn CLI-Tools
+`wp-load.php` nicht über die Elternverzeichnisse finden können. Für den
+Dokumentationsimport kann `--source` oder `THEMISDB_DOKU_PATH` verwendet werden.
 
 Der Browser-Test verwendet das vorhandene Playwright im Repository und prueft
 Einzeiligkeit, Breakpoints sowie Oeffnen/Schliessen und Fokus von nativem Menue
@@ -115,6 +119,21 @@ und Suche. Die Zielinstallation kann mit `WORDPRESS_URL` angepasst werden.
 4. Navigiere zu **Darstellung → Editor** (Site Editor), um Header, Footer und Startseite anzupassen.
 
 > ⚠️ `themisdb-theme-v2` und `themisdb-theme` bleiben unverändert und können jederzeit reaktiviert werden.
+
+---
+
+## Darstellung und Dark Mode
+
+Alle gemeinsamen Header enthalten den zugänglichen Dark-Mode-Schalter. Ohne
+gespeicherte Auswahl folgt Pulse zunächst `prefers-color-scheme`; eine manuelle
+Wahl wird lokal gespeichert. Karten-, Docs-, Support-, Formular-, Tabellen- und
+Leseflächen verwenden dabei dieselben semantischen Theme-Tokens.
+
+Der Theme-Release erfolgt ausschließlich über
+`.github/workflows/wordpress-theme-release.yml` mit dem kanonischen
+`theme_slug=themisdb-pulse`. Der Workflow validiert `style.css`,
+`update-info.json`, Updater-Slug und ZIP-Struktur und erstellt auch bei einem
+Dry-Run ein prüfbares Artifact.
 
 ---
 

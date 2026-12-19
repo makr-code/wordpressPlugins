@@ -145,6 +145,7 @@
     cursor: pointer;
     font-size: 0.85rem;
     transition: background 0.2s;
+    min-height: 44px;
 }
 
 .copy-hash-button:hover {
@@ -168,6 +169,9 @@
     padding: 0.5rem;
     background: #f7f7f7;
     border-radius: 4px;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
 }
 
 .release-checksums summary:hover {
@@ -363,6 +367,9 @@
     background: #e7f5fe;
     border: 1px solid #0073aa;
     color: #23282d;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
 }
 
 .themisdb-downloads-error {
