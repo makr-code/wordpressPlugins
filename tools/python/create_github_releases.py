@@ -25,7 +25,6 @@ plugin_info = {
     'themisdb-front-slider': ('1.1.5', '1.1.4'),
     'themisdb-gallery': ('1.0.1', '1.0.0'),
     'themisdb-github-bridge': ('1.0.1', '1.0.0'),
-    'themisdb-graph-navigation': ('1.0.1', '1.0.0'),
     'themisdb-order-request': ('1.0.1', '1.0.0'),
     'themisdb-persistent-podcast-player': ('1.0.1', '1.0.0'),
     'themisdb-quality-meter': ('1.0.1', '1.0.0'),
@@ -36,7 +35,6 @@ plugin_info = {
     'themisdb-tco-calculator': ('1.0.1', '1.0.0'),
     'themisdb-test-dashboard': ('1.0.1', '1.0.0'),
     'themisdb-wiki-integration': ('1.0.1', '1.0.0'),
-    'wordpress-integration-example': ('1.0.1', '1.0.0'),
 }
 
 def get_plugin_description(plugin_dir):

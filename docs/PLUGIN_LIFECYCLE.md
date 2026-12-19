@@ -9,11 +9,9 @@ Every plugin `update-info.json` declares one lifecycle:
 | `example` | Reference/demo implementation | Do not install |
 | `deprecated` | Superseded component retained for migration | Do not install on new sites |
 
-Current classifications:
+All currently shipped plugins use the `active` lifecycle. Removed compatibility,
+example, and deprecated components must not be reintroduced into the production
+baseline without a documented migration requirement.
 
-| Plugin | Lifecycle | Replacement |
-| --- | --- | --- |
-| `themisdb-graph-navigation` | `deprecated` | `themisdb-graph-navigation-v2` |
-| `wordpress-integration-example` | `example` | A production-specific ThemisDB integration package |
-
-The shared updater renders lifecycle notices on WordPress plugin and update admin screens. The release validator rejects missing or unknown lifecycle values; compatibility, example, and deprecated packages remain releasable for existing installations, but must not be part of a fresh production baseline.
+The shared updater renders lifecycle notices on WordPress plugin and update admin
+screens. The release validator rejects missing or unknown lifecycle values.

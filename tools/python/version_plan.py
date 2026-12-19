@@ -17,7 +17,6 @@ version_updates = {
     'themisdb-front-slider': ('1.1.4', '1.1.5'),
     'themisdb-gallery': ('1.0.0', '1.0.1'),
     'themisdb-github-bridge': ('1.0.0', '1.0.1'),
-    'themisdb-graph-navigation': ('1.0.0', '1.0.1'),
     'themisdb-order-request': ('1.0.0', '1.0.1'),
     'themisdb-persistent-podcast-player': ('1.0.0', '1.0.1'),
     'themisdb-quality-meter': ('1.0.0', '1.0.1'),
@@ -28,7 +27,6 @@ version_updates = {
     'themisdb-tco-calculator': ('1.0.0', '1.0.1'),
     'themisdb-test-dashboard': ('1.0.0', '1.0.1'),
     'themisdb-wiki-integration': ('1.0.0', '1.0.1'),
-    'wordpress-integration-example': ('1.0.0', '1.0.1'),
 }
 
 root = Path(r'C:\Projects\wordpressPlugins')

@@ -58,7 +58,7 @@ if [[ "${THEMISDB_E2E_ALL_PLUGINS:-0}" == 1 ]]; then
             plugin_name="$(basename "$source_dir")"
             case "$plugin_name" in
                 themisdb-order-request|themisdb-support-portal|themisdb-pulse) continue ;;
-                themisdb-*|wordpress-integration-example) ;;
+                themisdb-*) ;;
                 *) continue ;;
             esac
             target="/var/www/html/wp-content/plugins/$plugin_name"

@@ -30,7 +30,7 @@ Ziel: Plugins liefern Funktionen/Daten, Themes liefern Darstellung.
 | themisdb-tco-calculator | Frontend-CSS jetzt fallback-only + Shortcode-Hook-Pipeline + aktive Theme-Adapter | Niedrig-Mittel | Chart.js/Mermaid/Berechnungslogik bleiben im Plugin, visuelle Container laufen jetzt ueber das Theme |
 | themisdb-persistent-podcast-player | Frontend-CSS jetzt fallback-only + Render-Hook-Pipeline + aktiver Theme-Adapter | Niedrig-Mittel | Player-Logik/REST/Audio-Steuerung bleiben im Plugin, visuelle Player-Shell kommt jetzt aus dem Theme |
 | themisdb-test-dashboard | Frontend-CSS jetzt fallback-only + Shortcode-Hook-Pipeline + aktiver Theme-Adapter | Niedrig-Mittel | AJAX/Chart.js/Datenlogik bleiben im Plugin, Dashboard-Container wird im Theme gerendert |
-| themisdb-graph-navigation | Frontend-Script jetzt fallback-only + Daten-/Payload-Hook-Pipeline + aktiver Theme-Adapter | Niedrig-Mittel | Graph-Logik und Overlay bleiben im Plugin, Theme kann Payload und Enqueue-Verhalten steuern |
+| themisdb-graph-navigation-v2 | Eigenständige Graph-Logik, Canvas-Renderer und aktive Theme-Integration | Niedrig-Mittel | Graph-Logik und Overlay bleiben im Plugin; kein Legacy-v1-Fallback |
 | themisdb-github-bridge | OK (Backend-only) | Niedrig | Admin-Settings und Ticket->Issue-Sync bleiben im Plugin; keine Frontend-UI-Migration erforderlich |
 
 ## Bereits umgesetzt im Theme

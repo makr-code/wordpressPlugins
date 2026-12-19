@@ -1109,7 +1109,7 @@ class ThemisDB_GitHub_Bridge {
             array('label' => 'ThemisDB Wiki Integration', 'slug' => 'themisdb-wiki-integration/themisdb-wiki-integration.php'),
             array('label' => 'ThemisDB TCO Calculator', 'slug' => 'themisdb-tco-calculator/themisdb-tco-calculator.php'),
             array('label' => 'ThemisDB Order Request', 'slug' => 'themisdb-order-request/themisdb-order-request.php'),
-            array('label' => 'ThemisDB Graph Navigation', 'slug' => 'themisdb-graph-navigation/themisdb-graph-navigation.php'),
+            array('label' => 'ThemisDB Graph Navigation V2', 'slug' => 'themisdb-graph-navigation-v2/themisdb-graph-navigation-v2.php'),
         );
 
         $statuses = array();

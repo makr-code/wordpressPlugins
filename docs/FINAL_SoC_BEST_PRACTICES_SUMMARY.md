@@ -21,7 +21,7 @@ This document captures the Separation of Concerns (SoC) best practices and engin
 ### 1.1 Tab-Based Layout Pattern
 
 **Where Applied:** 
-- [themisdb-graph-navigation/themisdb-graph-navigation.php](themisdb-graph-navigation/themisdb-graph-navigation.php) (Lines 300–470)
+- [themisdb-graph-navigation-v2/themisdb-graph-navigation-v2.php](themisdb-graph-navigation-v2/themisdb-graph-navigation-v2.php)
 - [themisdb-persistent-podcast-player/persistent-podcast-player.php](themisdb-persistent-podcast-player/persistent-podcast-player.php) (Lines 1010–1180)
 
 **Pattern Structure:**
@@ -557,7 +557,7 @@ SUMMARY: OK 21, WARN 0, FAIL 0
 | 8 | themisdb-front-slider | OK | ✓ | ✓ |
 | 9 | themisdb-gallery | OK | ✓ | ✓ |
 | 10 | themisdb-github-bridge | OK | ✓ | ✓ |
-| 11 | themisdb-graph-navigation | OK | ✓ | ✓ |
+| 11 | themisdb-graph-navigation-v2 | OK | ✓ | ✓ |
 | 12 | themisdb-order-dashboard | OK | ✓ | ✓ |
 | 13 | themisdb-qp-settings | OK | ✓ | ✓ |
 | 14 | themisdb-release-timeline | OK | ✓ | ✓ |
