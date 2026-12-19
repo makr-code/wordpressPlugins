@@ -220,6 +220,16 @@ pulse_layout_check(
     ),
     'Features page queries the real production taxonomy'
 );
+$features_page = file_get_contents( $theme_directory . '/templates/page-features.html' );
+pulse_layout_check(
+    strpos( $features_page, '[themisdb_feature_matrix]' ) < strpos( $features_page, '[themisdb_v3_feature_cards' ),
+    'Features page leads with the interactive comparison before detail cards'
+);
+pulse_layout_check(
+    false !== strpos( $features_page, 'tv3-feature-details' )
+        && false !== strpos( $features_page, 'Fähigkeiten im Detail' ),
+    'Feature detail cards have a clear secondary role and heading'
+);
 $downloads_template = file_get_contents( $theme_directory . '/templates/page-downloads.html' );
 pulse_layout_check(
     false !== strpos( $downloads_template, '[themisdb_downloads]' )

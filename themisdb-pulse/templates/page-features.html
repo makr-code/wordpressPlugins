@@ -5,8 +5,24 @@
 <!-- wp:group {"tagName":"main","anchor":"wp--skip-link--target","className":"site-main tv3-front-main tv3-layout-editorial","layout":{"type":"constrained","contentSize":"1200px"}} -->
 <main id="wp--skip-link--target" class="wp-block-group site-main tv3-front-main tv3-layout-editorial tv3-page-features-main">
 	<!-- wp:post-title {"level":1,"className":"tv3-archive-title tv3-page-title"} /-->
-	<!-- wp:shortcode -->[themisdb_v3_feature_cards limit="9" post_types="post,page" category="feature" priority_tag="frontpage-feature,hero,featured" excerpt_words="22"]<!-- /wp:shortcode -->
+
+	<!-- wp:paragraph {"className":"tv3-archive-description tv3-page-intro"} -->
+	<p class="tv3-archive-description tv3-page-intro">Erkunde ThemisDB nicht als trockene Checkliste, sondern als zusammenhängende Plattform für relationale, dokumentenbasierte, Graph-, Zeitreihen- und KI-nahe Workloads.</p>
+	<!-- /wp:paragraph -->
+
 	<!-- wp:shortcode -->[themisdb_feature_matrix]<!-- /wp:shortcode -->
+
+	<!-- wp:group {"tagName":"section","className":"tv3-feature-details","layout":{"type":"constrained","contentSize":"1200px"}} -->
+	<section class="wp-block-group tv3-feature-details">
+		<!-- wp:heading {"level":2,"className":"tv3-feature-details-title"} -->
+		<h2 class="wp-block-heading tv3-feature-details-title">Fähigkeiten im Detail</h2>
+		<!-- /wp:heading -->
+		<!-- wp:paragraph {"className":"tv3-feature-details-intro"} -->
+		<p class="tv3-feature-details-intro">Vertiefe die Fähigkeiten aus der Landschaft mit Architekturhinweisen, Integrationskontext und konkreten Modulen.</p>
+		<!-- /wp:paragraph -->
+		<!-- wp:shortcode -->[themisdb_v3_feature_cards limit="9" post_types="post,page" category="feature" priority_tag="frontpage-feature,hero,featured" excerpt_words="22"]<!-- /wp:shortcode -->
+	</section>
+	<!-- /wp:group -->
 </main>
 <!-- /wp:group -->
 
