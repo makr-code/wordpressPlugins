@@ -13,8 +13,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 class AQM_Rest {
-    private static $request_visitor_token = '';
-
     public static function register_routes(): void {
         $ns = AQM_Config::rest_namespace();
 
@@ -190,15 +188,10 @@ class AQM_Rest {
     public static function feedback_permission( WP_REST_Request $req ): bool {
         $post_id = (int) $req->get_param( 'post_id' );
         $nonce = (string) ( $req->get_header( 'X-AQM-Nonce' ) ?: $req->get_param( 'aqm_nonce' ) );
-        $candidate = (string) ( $req->get_header( 'X-AQM-Visitor' ) ?: $req->get_param( 'visitor_token' ) );
-        $has_explicit_visitor = (bool) preg_match( '/^[A-Za-z0-9]{32,64}$/D', $candidate );
-        if ( $has_explicit_visitor ) {
-            self::$request_visitor_token = $candidate;
-        }
-        $visitor = $has_explicit_visitor ? $candidate : self::visitor_token();
+        $visitor = self::visitor_token();
         return $post_id > 0 &&
             '' !== $visitor &&
-            ( $has_explicit_visitor || 1 === wp_verify_nonce( $nonce, 'aqm_feedback_' . $post_id ) );
+            1 === wp_verify_nonce( $nonce, 'aqm_feedback_' . $post_id );
     }
 
     public static function ensure_visitor_cookie(): void {
@@ -222,9 +215,6 @@ class AQM_Rest {
     }
 
     private static function visitor_token(): string {
-        if ( '' !== self::$request_visitor_token ) {
-            return self::$request_visitor_token;
-        }
         $token = isset( $_COOKIE['aqm_feedback_visitor'] ) && is_string( $_COOKIE['aqm_feedback_visitor'] )
             ? sanitize_text_field( wp_unslash( $_COOKIE['aqm_feedback_visitor'] ) )
             : '';
@@ -252,11 +242,6 @@ class AQM_Rest {
         $args = array(
             'post_id' => array( 'required' => true, 'type' => 'integer', 'minimum' => 1 ),
             'aqm_nonce' => array(
-                'required'          => false,
-                'type'              => 'string',
-                'sanitize_callback' => 'sanitize_text_field',
-            ),
-            'visitor_token' => array(
                 'required'          => false,
                 'type'              => 'string',
                 'sanitize_callback' => 'sanitize_text_field',
