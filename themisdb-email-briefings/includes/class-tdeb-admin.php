@@ -132,6 +132,9 @@ final class TDEB_Admin {
 	private static function render_subscribers() {
 		global $wpdb;
 		$search   = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
+		if ( strlen( $search ) > 254 ) {
+		    $search = '';
+		}
 		$paged    = isset( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1;
 		$per_page = 25;
 		$table    = TDEB_Database::table_subscribers();
@@ -222,8 +225,14 @@ final class TDEB_Admin {
 		$categories = array_keys( TDEB_Subscribers::categories() );
 		$subject    = isset( $_POST['subject'] ) ? sanitize_text_field( wp_unslash( $_POST['subject'] ) ) : '';
 		$body       = isset( $_POST['body'] ) ? wp_kses_post( wp_unslash( $_POST['body'] ) ) : '';
-		if ( ! in_array( $category, $categories, true ) || '' === $subject || '' === trim( wp_strip_all_tags( $body ) ) ) {
-			self::redirect( __( 'Kategorie, Betreff und Inhalt sind erforderlich.', 'themisdb-email-briefings' ) );
+		if (
+			! in_array( $category, $categories, true ) ||
+			'' === $subject ||
+			strlen( $subject ) > 255 ||
+			'' === trim( wp_strip_all_tags( $body ) ) ||
+			strlen( $body ) > 100000
+		) {
+			self::redirect( __( 'Kategorie, Betreff (max. 255 Zeichen) und Inhalt (max. 100.000 Zeichen) sind erforderlich.', 'themisdb-email-briefings' ) );
 		}
 		$wpdb->insert(
 			TDEB_Database::table_campaigns(),

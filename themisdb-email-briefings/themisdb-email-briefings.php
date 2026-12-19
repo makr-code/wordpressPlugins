@@ -4,7 +4,7 @@
  * Plugin URI: https://github.com/makr-code/wordpressPlugins
  * Update URI: https://github.com/makr-code/wordpressPlugins
  * Description: Double-opt-in newsletters and security advisories with auditable, token-based subscription management.
- * Version: 1.0.0
+ * Version: 1.0.1
  * Author: makr-code
  * Author URI: https://github.com/makr-code/wordpressPlugins
  * License: MIT
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'TDEB_VERSION', '1.0.0' );
+define( 'TDEB_VERSION', '1.0.1' );
 define( 'TDEB_FILE', __FILE__ );
 define( 'TDEB_DIR', plugin_dir_path( __FILE__ ) );
 define( 'TDEB_URL', plugin_dir_url( __FILE__ ) );
