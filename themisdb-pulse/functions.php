@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-define( 'THEMISDB_PULSE_VERSION', '3.6.8' );
+define( 'THEMISDB_PULSE_VERSION', '3.6.9' );
 
 // Required plugin map: slug => main plugin file path.
 define(
@@ -3324,10 +3324,10 @@ function themisdb_v3_render_pricing_cards_shortcode( $atts = array() ) {
                     $tier_label = __( 'Enterprise', 'themisdb-v3' );
                     $tier_class = 'tv3-pricing-card__tier--enterprise';
                 } elseif ( in_array( 'cloud', (array) $post_tags, true ) || in_array( 'managed', (array) $post_tags, true ) ) {
-                    $tier_label = __( 'Cloud', 'themisdb-v3' );
+                    $tier_label = __( 'Cloud Managed', 'themisdb-v3' );
                     $tier_class = 'tv3-pricing-card__tier--cloud';
                 } else {
-                    $tier_label = __( 'Community', 'themisdb-v3' );
+                    $tier_label = __( 'Community / Self-hosted', 'themisdb-v3' );
                     $tier_class = 'tv3-pricing-card__tier--community';
                 }
             } else {

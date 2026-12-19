@@ -242,6 +242,12 @@ pulse_layout_check(
         && false !== strpos( $front_page, 'href="/docs/"' ),
     'Front page links feature discovery to the WebGPU landscape and documentation'
 );
+$pulse_pricing_copy = file_get_contents( $theme_directory . '/patterns/pricing-section.php' );
+pulse_layout_check(
+    false !== strpos( $front_page, 'Cloud oder Enterprise' )
+        && false !== strpos( $pulse_pricing_copy, 'Selbst betreiben oder Managed skalieren' ),
+    'Front page distinguishes the self-hosted core from managed enterprise operations'
+);
 $downloads_template = file_get_contents( $theme_directory . '/templates/page-downloads.html' );
 pulse_layout_check(
     false !== strpos( $downloads_template, '[themisdb_downloads]' )

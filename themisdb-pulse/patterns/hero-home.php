@@ -38,7 +38,7 @@
 				<h2 class="wp-block-heading has-text-align-center tv3-hero-fallback-title">Daten, Suche und KI in einer Plattform</h2>
 				<!-- /wp:heading -->
 				<!-- wp:paragraph {"textAlign":"center","className":"tv3-hero-fallback-copy"} -->
-				<p class="has-text-align-center tv3-hero-fallback-copy">ThemisDB verbindet relationale Daten, Dokumente, Graphen und KI-nahe Workloads in einer integrierten Datenplattform.</p>
+				<p class="has-text-align-center tv3-hero-fallback-copy">Eine selbstbestimmt betreibbare Datenplattform für relationale Daten, Dokumente, Graphen und KI-nahe Workloads.</p>
 				<!-- /wp:paragraph -->
 				<!-- wp:buttons {"layout":{"type":"flex","justifyContent":"center","flexWrap":"wrap"}} -->
 				<div class="wp-block-buttons">

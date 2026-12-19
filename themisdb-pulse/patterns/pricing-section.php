@@ -15,15 +15,15 @@
 		? themisdb_v3_get_frontpage_section_copy(
 			'pricing',
 			array(
-				'kicker'   => 'Pricing',
-				'title'    => 'Start free. Scale with confidence.',
-				'subtitle' => 'ThemisDB is open-source and MIT licensed. Enterprise support and SLA available for production.',
+				'kicker'   => 'Betriebsmodelle',
+				'title'    => 'Selbst betreiben oder Managed skalieren.',
+				'subtitle' => 'Community ist die offene, selbstbestimmte Plattform. Cloud und Enterprise ergänzen Managed Service, SLA und Governance.',
 			)
 		)
 		: array(
-			'kicker'   => 'Pricing',
-			'title'    => 'Start free. Scale with confidence.',
-			'subtitle' => 'ThemisDB is open-source and MIT licensed. Enterprise support and SLA available for production.',
+			'kicker'   => 'Betriebsmodelle',
+			'title'    => 'Selbst betreiben oder Managed skalieren.',
+			'subtitle' => 'Community ist die offene, selbstbestimmte Plattform. Cloud und Enterprise ergänzen Managed Service, SLA und Governance.',
 		);
 	?>
 
