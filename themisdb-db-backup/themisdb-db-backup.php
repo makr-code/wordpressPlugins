@@ -4,7 +4,7 @@
  * Plugin URI: https://github.com/makr-code/wordpressPlugins
  * Update URI: https://github.com/makr-code/wordpressPlugins
  * Description: Erstellt revisionssichere Datenbank-Backups und sichere Einweg-Transfers zu einer empfangenden WordPress-Instanz.
- * Version: 1.1.1
+ * Version: 1.1.2
  * Author: makr-code
  * Author URI: https://github.com/makr-code/wordpressPlugins
  * License: MIT
@@ -25,7 +25,7 @@ if (version_compare(PHP_VERSION, '7.4', '<')) {
     return;
 }
 
-define('THEMISDB_DB_BACKUP_VERSION', '1.1.1');
+define('THEMISDB_DB_BACKUP_VERSION', '1.1.2');
 define('THEMISDB_DB_BACKUP_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('THEMISDB_DB_BACKUP_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('THEMISDB_DB_BACKUP_PLUGIN_FILE', __FILE__);

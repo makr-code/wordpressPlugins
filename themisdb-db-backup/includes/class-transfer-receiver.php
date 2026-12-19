@@ -164,6 +164,14 @@ class ThemisDB_DB_Transfer_Receiver {
 
 		$body     = (string) $request->get_body();
 		$expected = sanitize_text_field( (string) $request->get_header( 'X-ThemisDB-Chunk-SHA256' ) );
+		$offset = $chunk * ThemisDB_DB_Transfer_Service::CHUNK_SIZE;
+		$expected_size = min(
+			ThemisDB_DB_Transfer_Service::CHUNK_SIZE,
+			(int) $job['size'] - $offset
+		);
+		if ( $expected_size <= 0 || strlen( $body ) !== $expected_size ) {
+			return new WP_Error( 'transfer_chunk_size', 'Chunk-Groesse entspricht nicht dem Transfer-Manifest.', array( 'status' => 422 ) );
+		}
 		if ( '' === $body || ! preg_match( '/^[a-f0-9]{64}$/', $expected ) || ! hash_equals( $expected, hash( 'sha256', $body ) ) ) {
 			return new WP_Error( 'transfer_chunk_hash', 'Chunk-Hash stimmt nicht.', array( 'status' => 422 ) );
 		}
@@ -266,11 +274,31 @@ class ThemisDB_DB_Transfer_Receiver {
 		if ( true !== $zip->open( $zip_path ) ) {
 			return new WP_Error( 'zip_invalid', 'ZIP ist ungueltig.' );
 		}
-		$meta_raw  = $zip->getFromName( 'backup-meta.json' );
-		$dump_size = $zip->statName( 'dump.sql' );
+		$allowed = array( 'backup-meta.json' => true, 'dump.sql' => true );
+		$entries = array();
+		for ( $i = 0; $i < $zip->numFiles; $i++ ) {
+			$name = $zip->getNameIndex( $i );
+			if ( false === $name || ! isset( $allowed[ $name ] ) ) {
+				$zip->close();
+				return new WP_Error( 'zip_entry_blocked', 'Transfer-ZIP enthaelt unerlaubte Dateien.' );
+			}
+			$entries[ $name ] = $zip->statIndex( $i );
+		}
+		$meta_raw = $zip->getFromName( 'backup-meta.json' );
+		$dump_size = $entries['dump.sql'] ?? false;
+		$meta_size = $entries['backup-meta.json'] ?? false;
 		$zip->close();
 		$meta = json_decode( (string) $meta_raw, true );
-		if ( ! is_array( $meta ) || empty( $meta['transfer_safe'] ) || empty( $dump_size['size'] ) ) {
+		if (
+			2 !== count( $entries ) ||
+			false === $dump_size ||
+			false === $meta_size ||
+			(int) $meta_size['size'] > 1024 * 1024 ||
+			(int) $dump_size['size'] > ThemisDB_DB_Transfer_Restore::DEFAULT_MAX_DUMP_BYTES ||
+			! is_array( $meta ) ||
+			empty( $meta['transfer_safe'] ) ||
+			empty( $dump_size['size'] )
+		) {
 			return new WP_Error( 'package_not_transfer_safe', 'Paket ist kein transfer-sicherer Snapshot.' );
 		}
 		$source_prefix = (string) ( $meta['table_prefix'] ?? '' );

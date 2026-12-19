@@ -6,6 +6,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class ThemisDB_DB_Transfer_Restore {
 	const DEFAULT_MAX_BYTES = 2147483648;
+	const DEFAULT_MAX_DUMP_BYTES = 4294967296;
+	const MAX_SQL_STATEMENT_BYTES = 67108864;
 
 	public static function apply( $transfer_id ) {
 		$storage = ThemisDB_DB_Transfer_Service::validate_transfer_storage();
@@ -316,6 +318,7 @@ class ThemisDB_DB_Transfer_Restore {
 		$statement = '';
 		$quote     = '';
 		$escaped   = false;
+		$total_bytes = 0;
 
 		$run_statement = function ( $raw ) use ( $allowed, $execute, $source_prefix ) {
 			$sql = trim( preg_replace( '/^\s*(?:--[^\r\n]*(?:\r?\n|$))+/m', '', $raw ) );
@@ -335,9 +338,16 @@ class ThemisDB_DB_Transfer_Restore {
 		while ( ! feof( $stream ) ) {
 			$chunk  = fread( $stream, 65536 );
 			$length = strlen( $chunk );
+			$total_bytes += $length;
+			if ( $total_bytes > self::DEFAULT_MAX_DUMP_BYTES ) {
+				return new WP_Error( 'sql_dump_too_large', 'SQL-Dump ueberschreitet das Groessenlimit.' );
+			}
 			for ( $i = 0; $i < $length; $i++ ) {
 				$char       = $chunk[ $i ];
 				$statement .= $char;
+				if ( strlen( $statement ) > self::MAX_SQL_STATEMENT_BYTES ) {
+					return new WP_Error( 'sql_statement_too_large', 'SQL-Anweisung ueberschreitet das Groessenlimit.' );
+				}
 				if ( $escaped ) {
 					$escaped = false;
 					continue;
