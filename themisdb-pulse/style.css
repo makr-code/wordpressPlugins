@@ -4,7 +4,7 @@ Theme URI: https://github.com/makr-code/wordpressPlugins
 Author: ThemisDB Team
 Author URI: https://github.com/makr-code
 Description: Moderne v3-Basis für redaktionelle Inhalte, lokale Qualitätssicherung und neue UI-Iterationen.
-Version: 3.7.2
+Version: 3.7.3
 Requires at least: 7.1
 Tested up to: 7.1
 Requires PHP: 7.4
@@ -1140,8 +1140,59 @@ main pre.mermaid svg {
     line-height: 1.5;
 }
 
+.tv3-docs-paths {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+    margin: -0.25rem 0 clamp(2rem, 4vw, 3rem);
+}
+
+.tv3-docs-path {
+    display: grid;
+    align-content: start;
+    gap: 0.55rem;
+    min-height: 15rem;
+    padding: 1.35rem;
+    border: 1px solid var(--tv3-border-soft);
+    border-radius: 16px;
+    background:
+        linear-gradient(145deg, color-mix(in srgb, var(--tv3-surface-muted) 76%, transparent), var(--tv3-surface-base));
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.06);
+}
+
+.tv3-docs-path__step {
+    color: var(--tv3-accent-primary, #0078d4);
+    font-family: var(--wp--preset--font-family--mono, monospace);
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.tv3-docs-path strong {
+    font-size: clamp(1.05rem, 2vw, 1.25rem);
+}
+
+.tv3-docs-path p {
+    margin: 0;
+    color: var(--tv3-text-secondary);
+    line-height: 1.6;
+}
+
+.tv3-docs-path__link {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    margin-top: auto;
+    font-weight: 800;
+}
+
 @media (max-width: 780px) {
     .tv3-benchmark-trust-strip {
+        grid-template-columns: 1fr;
+    }
+
+    .tv3-docs-paths {
         grid-template-columns: 1fr;
     }
 }

@@ -247,6 +247,12 @@ pulse_layout_check(
         && 3 === substr_count( $front_page, 'tv3-benchmark-trust-item"' ),
     'Benchmark section presents three methodology trust signals before the chart'
 );
+pulse_layout_check(
+    false !== strpos( $front_page, 'tv3-docs-paths' )
+        && 3 === substr_count( $front_page, 'class="tv3-docs-path"' )
+        && false !== strpos( $front_page, '[themisdb_v3_docs_cards limit="6"' ),
+    'Front page documentation uses three explicit paths before a reduced detail library'
+);
 $pulse_functions = file_get_contents( $theme_directory . '/functions.php' );
 pulse_layout_check(
     false !== strpos( $front_page, 'presentation="signals"' )

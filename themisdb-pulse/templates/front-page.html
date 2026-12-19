@@ -104,8 +104,28 @@
 <div class="wp-block-group tv3-docs-grid-section tv3-section-primary has-global-padding is-layout-constrained">
     <p class="has-text-align-center tv3-docs-grid-kicker-wrap"><span class="tv3-docs-grid-kicker">Dokumentation</span></p>
     <h2 class="wp-block-heading has-text-align-center tv3-docs-grid-title">Leitfäden &amp; Referenzen</h2>
-    <p class="has-text-align-center tv3-docs-grid-subtitle">Praxisbeispiele, Architekturentscheidungen und technische Referenzen für Entwicklung und Betrieb.</p>
-    <!-- wp:shortcode -->[themisdb_v3_docs_cards limit="8" post_types="post,page" category="documentation,docs,dokumentation" priority_tag="documentation,featured,frontpage-documentation" excerpt_words="24"]<!-- /wp:shortcode -->
+    <p class="has-text-align-center tv3-docs-grid-subtitle">Wähle den direkten Einstieg nach deinem Ziel statt durch eine lange Modulliste zu scrollen.</p>
+    <div class="tv3-docs-paths" aria-label="Dokumentations-Einstiegspfade">
+        <div class="tv3-docs-path">
+            <span class="tv3-docs-path__step">Start</span>
+            <strong>Von null zur lokalen Instanz</strong>
+            <p>Installation, erste Konfiguration und ein reproduzierbarer erster Workload.</p>
+            <!-- wp:shortcode -->[themisdb_v3_docs_link slug="getting-started" label="Schnellstart öffnen →" class="tv3-docs-path__link"]<!-- /wp:shortcode -->
+        </div>
+        <div class="tv3-docs-path">
+            <span class="tv3-docs-path__step">Build</span>
+            <strong>APIs und Datenmodelle integrieren</strong>
+            <p>Abfragen, Vektoren, Graphen und passende Integrationsmuster für Anwendungen.</p>
+            <!-- wp:shortcode -->[themisdb_v3_docs_link slug="api" label="API-Referenz öffnen →" class="tv3-docs-path__link"]<!-- /wp:shortcode -->
+        </div>
+        <div class="tv3-docs-path">
+            <span class="tv3-docs-path__step">Operate</span>
+            <strong>Architektur und Betrieb verstehen</strong>
+            <p>Speicher, Replikation, Recovery, Observability und kontrollierte Releases.</p>
+            <!-- wp:shortcode -->[themisdb_v3_docs_link slug="architecture" label="Architektur öffnen →" class="tv3-docs-path__link"]<!-- /wp:shortcode -->
+        </div>
+    </div>
+    <!-- wp:shortcode -->[themisdb_v3_docs_cards limit="6" post_types="post,page" category="documentation,docs,dokumentation" priority_tag="documentation,featured,frontpage-documentation" excerpt_words="24"]<!-- /wp:shortcode -->
 </div>
 
 <div class="wp-block-group tv3-pricing-section tv3-section-secondary has-global-padding is-layout-constrained">
