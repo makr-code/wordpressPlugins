@@ -4,7 +4,7 @@
  * Plugin URI: https://github.com/makr-code/wordpressPlugins
  * Update URI: https://github.com/makr-code/wordpressPlugins
  * Description: Titelseiten-Slider mit Timer, der die neuesten Artikel auf der Hauptseite darstellt. Shortcode: [themisdb_front_slider]
- * Version: 1.1.8
+ * Version: 1.1.9
  * Author: makr-code
  * Author URI: https://github.com/makr-code/wordpressPlugins
  * License: MIT
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-define('THEMISDB_FS_VERSION', '1.1.8');
+define('THEMISDB_FS_VERSION', '1.1.9');
 define( 'THEMISDB_FS_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'THEMISDB_FS_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 define( 'THEMISDB_FS_PLUGIN_FILE', __FILE__ );
@@ -134,7 +134,52 @@ function themisdb_fs_deactivate() {
 
 // Run late so theme/plugin integrations can enqueue first.
 add_action( 'wp_enqueue_scripts', 'themisdb_fs_enqueue', 100 );
+function themisdb_fs_should_enqueue_assets() {
+    $post = get_queried_object();
+    if ( is_a( $post, 'WP_Post' ) && has_shortcode( $post->post_content, 'themisdb_front_slider' ) ) {
+        return true;
+    }
+
+    if ( ! function_exists( 'get_block_template' ) ) {
+        return false;
+    }
+
+    $template_slugs = array();
+    if ( is_front_page() ) {
+        $template_slugs[] = 'front-page';
+    }
+    if ( is_home() ) {
+        $template_slugs[] = 'home';
+    }
+    if ( is_a( $post, 'WP_Post' ) && 'page' === $post->post_type ) {
+        $custom_slug = function_exists( 'get_page_template_slug' ) ? get_page_template_slug( $post ) : '';
+        if ( $custom_slug ) {
+            $template_slugs[] = pathinfo( $custom_slug, PATHINFO_FILENAME );
+        }
+        $template_slugs[] = 'page-' . $post->post_name;
+    }
+
+    foreach ( array_unique( $template_slugs ) as $template_slug ) {
+        $template = get_block_template(
+            get_stylesheet() . '//' . sanitize_key( $template_slug ),
+            'wp_template'
+        );
+        if (
+            $template instanceof WP_Block_Template &&
+            false !== strpos( (string) $template->content, 'themisdb_front_slider' )
+        ) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 function themisdb_fs_enqueue() {
+    if ( ! themisdb_fs_should_enqueue_assets() ) {
+        return;
+    }
+
     // SOC: plugin owns baseline slider styling; themes only add adjustments.
     $should_enqueue_frontend_style = apply_filters(
         'themisdb_front_slider_enqueue_frontend_style',
