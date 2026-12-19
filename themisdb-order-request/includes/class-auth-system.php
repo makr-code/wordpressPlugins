@@ -457,13 +457,27 @@ class ThemisDB_Auth_System {
      */
     public function handle_login() {
         check_ajax_referer('themisdb_login', 'nonce');
+
+        if ($this->auth_attempts_exceeded('login')) {
+            wp_send_json_error(array(
+                'message' => __('Zu viele fehlgeschlagene Anmeldeversuche. Bitte später erneut versuchen.', 'themisdb-order-request')
+            ), 429);
+        }
         
         $username = isset($_POST['username']) ? sanitize_text_field($_POST['username']) : '';
         // Password is not sanitized to preserve all characters - wp_signon() handles it securely
         $password = isset($_POST['password']) ? $_POST['password'] : '';
         $remember = isset($_POST['remember']) ? (bool) $_POST['remember'] : false;
+
+        if (strlen($username) > 254 || !is_string($password) || strlen($password) > 4096) {
+            $this->record_auth_failure('login');
+            wp_send_json_error(array(
+                'message' => __('Anmeldung fehlgeschlagen. Bitte überprüfen Sie Ihre Zugangsdaten.', 'themisdb-order-request')
+            ), 400);
+        }
         
         if (empty($username) || empty($password)) {
+            $this->record_auth_failure('login');
             wp_send_json_error(array(
                 'message' => __('Bitte füllen Sie alle Felder aus', 'themisdb-order-request')
             ));
@@ -478,10 +492,13 @@ class ThemisDB_Auth_System {
         $user = wp_signon($credentials, is_ssl());
         
         if (is_wp_error($user)) {
+            $this->record_auth_failure('login');
             wp_send_json_error(array(
                 'message' => __('Anmeldung fehlgeschlagen. Bitte überprüfen Sie Ihre Zugangsdaten.', 'themisdb-order-request')
             ));
         }
+
+        $this->clear_auth_failures('login');
         
         wp_send_json_success(array(
             'message' => __('Erfolgreich angemeldet!', 'themisdb-order-request'),
@@ -494,10 +511,24 @@ class ThemisDB_Auth_System {
      */
     public function handle_license_auth() {
         check_ajax_referer('themisdb_license_auth', 'nonce');
+
+        if ($this->auth_attempts_exceeded('license')) {
+            wp_send_json_error(array(
+                'message' => __('Zu viele fehlgeschlagene Lizenzanmeldungen. Bitte später erneut versuchen.', 'themisdb-order-request')
+            ), 429);
+        }
         
         $license_file_content = isset($_POST['license_file_content']) ? $_POST['license_file_content'] : '';
+
+        if (!is_string($license_file_content) || strlen($license_file_content) > 65536) {
+            $this->record_auth_failure('license');
+            wp_send_json_error(array(
+                'message' => __('Lizenzdatei ist zu groß oder ungültig.', 'themisdb-order-request')
+            ), 413);
+        }
         
         if (empty($license_file_content)) {
+            $this->record_auth_failure('license');
             wp_send_json_error(array(
                 'message' => __('Lizenzdatei ist leer', 'themisdb-order-request')
             ));
@@ -507,15 +538,36 @@ class ThemisDB_Auth_System {
         $result = ThemisDB_License_Manager::authenticate_with_license_file($license_file_content);
         
         if (!$result['success']) {
+            $this->record_auth_failure('license');
             wp_send_json_error(array(
                 'message' => $result['error']
             ));
         }
+
+        $this->clear_auth_failures('license');
         
         wp_send_json_success(array(
             'message' => __('Erfolgreich mit Lizenz angemeldet!', 'themisdb-order-request'),
             'redirect' => home_url()
         ));
+    }
+
+    private function auth_attempts_exceeded($scope) {
+        return (int) get_transient($this->auth_failure_key($scope)) >= 10;
+    }
+
+    private function record_auth_failure($scope) {
+        $key = $this->auth_failure_key($scope);
+        set_transient($key, (int) get_transient($key) + 1, 30 * MINUTE_IN_SECONDS);
+    }
+
+    private function clear_auth_failures($scope) {
+        delete_transient($this->auth_failure_key($scope));
+    }
+
+    private function auth_failure_key($scope) {
+        $ip = isset($_SERVER['REMOTE_ADDR']) ? sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'])) : 'unknown';
+        return 'themisdb_auth_fail_' . sanitize_key($scope) . '_' . substr(hash_hmac('sha256', $ip, wp_salt('nonce')), 0, 32);
     }
 }
 

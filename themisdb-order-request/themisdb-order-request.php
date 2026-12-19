@@ -4,7 +4,7 @@
  * Plugin URI: https://github.com/makr-code/wordpressPlugins
  * Update URI: https://github.com/makr-code/wordpressPlugins
  * Description: Plugin for ThemisDB.
- * Version: 1.1.4
+ * Version: 1.1.5
  * Author: makr-code
  * Author URI: https://github.com/makr-code/wordpressPlugins
  * License: MIT
@@ -55,7 +55,7 @@ if (version_compare(PHP_VERSION, '7.4', '<')) {
 }
 
 // Plugin constants
-define('THEMISDB_ORDER_VERSION', '1.1.4');
+define('THEMISDB_ORDER_VERSION', '1.1.5');
 define('THEMISDB_ORDER_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('THEMISDB_ORDER_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('THEMISDB_ORDER_PLUGIN_FILE', __FILE__);
