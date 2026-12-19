@@ -9802,7 +9802,13 @@ document.addEventListener("DOMContentLoaded", function() {
      * Handle CSV upload: parse, match, store preview in transient, redirect.
      */
     private function bank_import_handle_upload() {
-        if (empty($_FILES['bank_csv_file']['tmp_name'])) {
+        if (
+            empty($_FILES['bank_csv_file']['tmp_name']) ||
+            !isset($_FILES['bank_csv_file']['error'], $_FILES['bank_csv_file']['size']) ||
+            (int) $_FILES['bank_csv_file']['error'] !== UPLOAD_ERR_OK ||
+            !is_uploaded_file($_FILES['bank_csv_file']['tmp_name']) ||
+            (int) $_FILES['bank_csv_file']['size'] > ThemisDB_Bank_Import::MAX_FILE_BYTES
+        ) {
             wp_redirect(admin_url('admin.php?page=themisdb-bank-import&upload_error=no_file'));
             exit;
         }
@@ -9811,6 +9817,14 @@ document.addEventListener("DOMContentLoaded", function() {
         $format    = isset($_POST['bank_format']) ? sanitize_text_field($_POST['bank_format']) : 'auto';
         $notes     = isset($_POST['bank_import_notes']) ? sanitize_textarea_field($_POST['bank_import_notes']) : '';
         $filename  = sanitize_file_name($file['name']);
+        if (strtolower(pathinfo($filename, PATHINFO_EXTENSION)) !== 'csv') {
+            wp_redirect(admin_url('admin.php?page=themisdb-bank-import&upload_error=' . urlencode(__('Nur CSV-Dateien sind erlaubt.', 'themisdb-order-request'))));
+            exit;
+        }
+        if (strlen($notes) > 2000 || !array_key_exists($format, ThemisDB_Bank_Import::get_supported_formats())) {
+            wp_redirect(admin_url('admin.php?page=themisdb-bank-import&upload_error=' . urlencode(__('Ungültige Importoptionen.', 'themisdb-order-request'))));
+            exit;
+        }
 
         // Parse CSV
         $transactions = ThemisDB_Bank_Import::parse_csv_file($file['tmp_name'], $format);

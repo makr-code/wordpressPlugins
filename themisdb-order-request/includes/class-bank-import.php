@@ -33,6 +33,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 class ThemisDB_Bank_Import {
+    const MAX_FILE_BYTES = 10485760;
+    const MAX_ROWS = 50000;
 
     // Supported bank format identifiers
     const FORMAT_AUTO        = 'auto';
@@ -90,6 +92,14 @@ class ThemisDB_Bank_Import {
             );
         }
 
+        $file_size = filesize( $file_path );
+        if ( false === $file_size || $file_size <= 0 || $file_size > self::MAX_FILE_BYTES ) {
+            return new WP_Error(
+                'file_size_invalid',
+                __( 'CSV-Datei muss kleiner als 10 MB sein.', 'themisdb-order-request' )
+            );
+        }
+
         $raw = file_get_contents( $file_path );
         if ( $raw === false ) {
             return new WP_Error(
@@ -117,6 +127,12 @@ class ThemisDB_Bank_Import {
             return new WP_Error(
                 'empty_file',
                 __( 'CSV-Datei ist leer.', 'themisdb-order-request' )
+            );
+        }
+        if ( count( $lines ) > self::MAX_ROWS + 50 ) {
+            return new WP_Error(
+                'too_many_rows',
+                __( 'CSV-Datei enthält zu viele Zeilen.', 'themisdb-order-request' )
             );
         }
 

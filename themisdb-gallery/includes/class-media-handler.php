@@ -35,8 +35,8 @@ if (!defined('ABSPATH')) {
 }
 
 class ThemisDB_Gallery_Media_Handler {
-
     const IMPORT_RESULT_TTL = 600;
+    const MAX_IMAGE_BYTES = 26214400;
 
     /**
      * Store provider-returned image data for a short-lived, single-user import.
@@ -140,16 +140,38 @@ class ThemisDB_Gallery_Media_Handler {
             return new WP_Error('ssrf_blocked', __('Bild-URL zeigt auf einen nicht erlaubten Adressbereich', 'themisdb-gallery'));
         }
 
-        // Download image
-        $temp_file = download_url($url);
-        
-        if (is_wp_error($temp_file)) {
-            return $temp_file;
+        $temp_file = wp_tempnam('themisdb-gallery-image');
+        $response = wp_safe_remote_get($url, array(
+            'timeout'             => 45,
+            'redirection'         => 3,
+            'reject_unsafe_urls'  => true,
+            'limit_response_size' => self::MAX_IMAGE_BYTES,
+            'stream'              => true,
+            'filename'            => $temp_file,
+        ));
+        if (is_wp_error($response) || 200 !== (int) wp_remote_retrieve_response_code($response)) {
+            @unlink($temp_file);
+            return is_wp_error($response)
+                ? $response
+                : new WP_Error('image_download_failed', __('Bild konnte nicht geladen werden', 'themisdb-gallery'));
+        }
+        $size = is_file($temp_file) ? (int) filesize($temp_file) : 0;
+        $image_info = $size > 0 ? @getimagesize($temp_file) : false;
+        $mime_types = array(
+            'image/jpeg' => 'jpg',
+            'image/png' => 'png',
+            'image/gif' => 'gif',
+            'image/webp' => 'webp',
+        );
+        $mime = is_array($image_info) ? (string) ($image_info['mime'] ?? '') : '';
+        if ($size <= 0 || $size > self::MAX_IMAGE_BYTES || !isset($mime_types[$mime])) {
+            @unlink($temp_file);
+            return new WP_Error('invalid_image_file', __('Bild ist zu groß oder kein unterstütztes Rasterbild', 'themisdb-gallery'));
         }
         
         // Prepare file array
         $file_array = array(
-            'name' => self::generate_filename($image_data),
+            'name' => self::generate_filename($image_data, $mime_types[$mime]),
             'tmp_name' => $temp_file,
         );
         
@@ -177,7 +199,7 @@ class ThemisDB_Gallery_Media_Handler {
      * @param array $image_data Image data
      * @return string Filename
      */
-    private static function generate_filename($image_data) {
+    private static function generate_filename($image_data, $validated_extension = '') {
         $title = !empty($image_data['title']) ? $image_data['title'] : 'image';
         $source = !empty($image_data['source']) ? $image_data['source'] : 'external';
         
@@ -186,12 +208,15 @@ class ThemisDB_Gallery_Media_Handler {
         $title = substr($title, 0, 50); // Limit length
         
         // Get file extension from URL
-        $extension = pathinfo(parse_url($image_data['url'], PHP_URL_PATH), PATHINFO_EXTENSION);
-        if (empty($extension)) {
+        $extension = $validated_extension;
+        if ('' === $extension) {
+            $extension = pathinfo(parse_url($image_data['url'], PHP_URL_PATH), PATHINFO_EXTENSION);
+        }
+        if (!in_array(strtolower($extension), array('jpg', 'jpeg', 'png', 'gif', 'webp'), true)) {
             $extension = 'jpg';
         }
         
-        return sprintf('%s-%s-%s.%s', $title, strtolower($source), uniqid(), $extension);
+        return sprintf('%s-%s-%s.%s', $title, strtolower($source), wp_generate_password(12, false, false), strtolower($extension));
     }
     
     /**

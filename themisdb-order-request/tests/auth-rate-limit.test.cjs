@@ -22,3 +22,19 @@ test('authentication payloads and failure windows are bounded', () => {
     assert.match(source, /30 \* MINUTE_IN_SECONDS/);
     assert.match(source, /, 429\s*\)/);
 });
+
+test('bank CSV upload is type, size, row, and option bounded', () => {
+    const importer = fs.readFileSync(
+        path.resolve(__dirname, '..', 'includes', 'class-bank-import.php'),
+        'utf8'
+    );
+    const admin = fs.readFileSync(
+        path.resolve(__dirname, '..', 'includes', 'class-admin.php'),
+        'utf8'
+    );
+    assert.match(importer, /MAX_FILE_BYTES\s*=\s*10485760/);
+    assert.match(importer, /MAX_ROWS\s*=\s*50000/);
+    assert.match(admin, /is_uploaded_file/);
+    assert.match(admin, /PATHINFO_EXTENSION/);
+    assert.match(admin, /array_key_exists\(\$format, ThemisDB_Bank_Import::get_supported_formats\(\)\)/);
+});
