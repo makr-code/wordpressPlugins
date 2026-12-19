@@ -1,8 +1,8 @@
 {
   "name": "ThemisDB Feature Matrix",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "homepage": "https://github.com/makr-code/wordpressPlugins",
-  "description": "Interactive feature comparison matrix for ThemisDB vs PostgreSQL, MongoDB, Neo4j",
+  "description": "Interaktive WebGPU-Fähigkeitslandschaft und barrierefreie Vergleichsmatrix für ThemisDB und Wettbewerber.",
   "author": "ThemisDB Team",
   "author_uri": "https://github.com/makr-code/wordpressPlugins",
   "requires": "5.8",

@@ -48,32 +48,61 @@ $enable_csv = get_option('themisdb_fm_enable_csv_export', 'yes') === 'yes';
     
     <!-- Header Section -->
     <div class="themisdb-section themisdb-feature-header">
-        <h2><?php _e('Funktionsvergleich', 'themisdb-feature-matrix'); ?></h2>
+        <h2><?php esc_html_e('Eine Datenplattform, mehrere Denkmodelle', 'themisdb-feature-matrix'); ?></h2>
         <p class="themisdb-description">
-            <?php _e('Compare ThemisDB features and capabilities with leading databases. Discover what makes ThemisDB unique with AI/ML integration, multi-model support, and more.', 'themisdb-feature-matrix'); ?>
+            <?php esc_html_e('Erkunde, welche Fähigkeiten in einer integrierten Plattform zusammenarbeiten – und wo spezialisierte Datenbanken jeweils ihre Stärke haben.', 'themisdb-feature-matrix'); ?>
         </p>
     </div>
+
+    <section class="themisdb-section fm-webgpu-panel" data-fm-webgpu-panel hidden aria-labelledby="fm-webgpu-title">
+        <div class="fm-webgpu-heading">
+            <div>
+                <p class="fm-webgpu-kicker"><?php esc_html_e('Interaktive Capability-Landschaft', 'themisdb-feature-matrix'); ?></p>
+                <h3 id="fm-webgpu-title"><?php esc_html_e('Fähigkeiten als System verstehen', 'themisdb-feature-matrix'); ?></h3>
+                <p><?php esc_html_e('Wähle eine Datenbank und entdecke, wie ihre Fähigkeiten über das Datenmodell verteilt sind. Punktgröße und Leuchtstärke zeigen den Reifegrad.', 'themisdb-feature-matrix'); ?></p>
+            </div>
+            <div class="fm-webgpu-summary" id="fm-webgpu-summary" aria-live="polite"></div>
+        </div>
+        <div class="fm-webgpu-database-controls" data-fm-webgpu-controls role="group" aria-label="<?php esc_attr_e('Datenbank für die Landschaft auswählen', 'themisdb-feature-matrix'); ?>"></div>
+        <div class="fm-webgpu-stage">
+            <canvas
+                id="fm-webgpu-canvas"
+                class="fm-webgpu-canvas"
+                role="img"
+                aria-describedby="fm-webgpu-description fm-webgpu-insight"
+            ></canvas>
+            <p id="fm-webgpu-description" class="screen-reader-text">
+                <?php esc_html_e('Die visuelle Landschaft zeigt jede Funktion als interaktiven Punkt. Die vollständige und barrierefreie Vergleichstabelle folgt direkt darunter.', 'themisdb-feature-matrix'); ?>
+            </p>
+            <div id="fm-webgpu-insight" class="fm-webgpu-insight" aria-live="polite">
+                <strong><?php esc_html_e('Punkt auswählen', 'themisdb-feature-matrix'); ?></strong>
+                <span><?php esc_html_e('Klicke eine Fähigkeit, um Reifegrad und Beschreibung zu sehen.', 'themisdb-feature-matrix'); ?></span>
+            </div>
+        </div>
+        <p class="fm-webgpu-status" data-fm-webgpu-status role="status" aria-live="polite"></p>
+        <a class="fm-webgpu-table-link" href="#fm-matrix-table"><?php esc_html_e('Zur vollständigen Vergleichstabelle', 'themisdb-feature-matrix'); ?></a>
+    </section>
 
     <?php if ($show_filters): ?>
     <!-- Category Filter Buttons -->
     <div class="themisdb-section themisdb-category-filters" role="toolbar" aria-label="<?php esc_attr_e('Category Filters', 'themisdb-feature-matrix'); ?>">
         <button type="button" class="category-filter-btn <?php echo ($atts['category'] === 'all') ? 'active' : ''; ?>" data-category="all" aria-pressed="<?php echo ($atts['category'] === 'all') ? 'true' : 'false'; ?>">
-            <?php _e('All Features', 'themisdb-feature-matrix'); ?>
+            <?php esc_html_e('Alle Fähigkeiten', 'themisdb-feature-matrix'); ?>
         </button>
         <button type="button" class="category-filter-btn <?php echo ($atts['category'] === 'data_models') ? 'active' : ''; ?>" data-category="data_models" aria-pressed="<?php echo ($atts['category'] === 'data_models') ? 'true' : 'false'; ?>">
-            <?php _e('Data Models', 'themisdb-feature-matrix'); ?>
+            <?php esc_html_e('Datenmodelle', 'themisdb-feature-matrix'); ?>
         </button>
         <button type="button" class="category-filter-btn <?php echo ($atts['category'] === 'ai_ml') ? 'active' : ''; ?>" data-category="ai_ml" aria-pressed="<?php echo ($atts['category'] === 'ai_ml') ? 'true' : 'false'; ?>">
             <?php _e('AI/ML ⭐', 'themisdb-feature-matrix'); ?>
         </button>
         <button type="button" class="category-filter-btn <?php echo ($atts['category'] === 'performance') ? 'active' : ''; ?>" data-category="performance" aria-pressed="<?php echo ($atts['category'] === 'performance') ? 'true' : 'false'; ?>">
-            <?php _e('Performance', 'themisdb-feature-matrix'); ?>
+            <?php esc_html_e('Leistung', 'themisdb-feature-matrix'); ?>
         </button>
         <button type="button" class="category-filter-btn <?php echo ($atts['category'] === 'compatibility') ? 'active' : ''; ?>" data-category="compatibility" aria-pressed="<?php echo ($atts['category'] === 'compatibility') ? 'true' : 'false'; ?>">
-            <?php _e('Compatibility', 'themisdb-feature-matrix'); ?>
+            <?php esc_html_e('Kompatibilität', 'themisdb-feature-matrix'); ?>
         </button>
         <button type="button" class="category-filter-btn <?php echo ($atts['category'] === 'licensing') ? 'active' : ''; ?>" data-category="licensing" aria-pressed="<?php echo ($atts['category'] === 'licensing') ? 'true' : 'false'; ?>">
-            <?php _e('Licensing', 'themisdb-feature-matrix'); ?>
+            <?php esc_html_e('Lizenzierung', 'themisdb-feature-matrix'); ?>
         </button>
     </div>
     <?php endif; ?>
@@ -83,22 +112,22 @@ $enable_csv = get_option('themisdb_fm_enable_csv_export', 'yes') === 'yes';
         <?php if (!$show_filters): ?>
         <div class="themisdb-filter-group">
             <label for="fm-category-filter">
-                <strong><?php _e('Category:', 'themisdb-feature-matrix'); ?></strong>
+                <strong><?php esc_html_e('Fähigkeitsbereich:', 'themisdb-feature-matrix'); ?></strong>
             </label>
             <select id="fm-category-filter" class="themisdb-select" aria-label="<?php esc_attr_e('Select Category', 'themisdb-feature-matrix'); ?>">
-                <option value="all" <?php selected($atts['category'], 'all'); ?>><?php _e('All Features', 'themisdb-feature-matrix'); ?></option>
-                <option value="data_models" <?php selected($atts['category'], 'data_models'); ?>><?php _e('Data Models', 'themisdb-feature-matrix'); ?></option>
+                <option value="all" <?php selected($atts['category'], 'all'); ?>><?php esc_html_e('Alle Fähigkeiten', 'themisdb-feature-matrix'); ?></option>
+                <option value="data_models" <?php selected($atts['category'], 'data_models'); ?>><?php esc_html_e('Datenmodelle', 'themisdb-feature-matrix'); ?></option>
                 <option value="ai_ml" <?php selected($atts['category'], 'ai_ml'); ?>><?php _e('AI/ML ⭐', 'themisdb-feature-matrix'); ?></option>
-                <option value="performance" <?php selected($atts['category'], 'performance'); ?>><?php _e('Performance', 'themisdb-feature-matrix'); ?></option>
-                <option value="compatibility" <?php selected($atts['category'], 'compatibility'); ?>><?php _e('Compatibility', 'themisdb-feature-matrix'); ?></option>
-                <option value="licensing" <?php selected($atts['category'], 'licensing'); ?>><?php _e('Licensing', 'themisdb-feature-matrix'); ?></option>
+                <option value="performance" <?php selected($atts['category'], 'performance'); ?>><?php esc_html_e('Leistung', 'themisdb-feature-matrix'); ?></option>
+                <option value="compatibility" <?php selected($atts['category'], 'compatibility'); ?>><?php esc_html_e('Kompatibilität', 'themisdb-feature-matrix'); ?></option>
+                <option value="licensing" <?php selected($atts['category'], 'licensing'); ?>><?php esc_html_e('Lizenzierung', 'themisdb-feature-matrix'); ?></option>
             </select>
         </div>
         <?php endif; ?>
 
         <button id="fm-refresh-data" class="themisdb-btn-secondary" aria-label="<?php esc_attr_e('Refresh Data', 'themisdb-feature-matrix'); ?>">
             <span class="dashicons dashicons-update" aria-hidden="true"></span>
-            <?php _e('Refresh', 'themisdb-feature-matrix'); ?>
+            <?php esc_html_e('Landschaft aktualisieren', 'themisdb-feature-matrix'); ?>
         </button>
         <p id="fm-results-count" class="themisdb-results-count" role="status" aria-live="polite"></p>
     </div>
@@ -107,7 +136,7 @@ $enable_csv = get_option('themisdb_fm_enable_csv_export', 'yes') === 'yes';
     <div class="themisdb-section themisdb-matrix-section">
         <div id="fm-loading" class="themisdb-loading" hidden role="status" aria-live="polite">
             <div class="themisdb-spinner" aria-hidden="true"></div>
-            <p class="loading-text"><?php _e('Loading feature data...', 'themisdb-feature-matrix'); ?></p>
+            <p class="loading-text"><?php esc_html_e('Fähigkeitsdaten werden vorbereitet …', 'themisdb-feature-matrix'); ?></p>
         </div>
         
         <div id="fm-matrix-table" class="themisdb-matrix-table" role="region" aria-label="<?php esc_attr_e('Feature Comparison Matrix', 'themisdb-feature-matrix'); ?>">
@@ -117,25 +146,25 @@ $enable_csv = get_option('themisdb_fm_enable_csv_export', 'yes') === 'yes';
 
     <!-- Feature Legend -->
     <div class="themisdb-section themisdb-legend">
-        <h3><?php _e('Feature Status Legend', 'themisdb-feature-matrix'); ?></h3>
+        <h3><?php esc_html_e('Reifegrad lesen', 'themisdb-feature-matrix'); ?></h3>
         <div class="themisdb-legend-items">
             <div class="themisdb-legend-item">
-                <span class="themisdb-status-badge status-full" aria-label="<?php esc_attr_e('Full Support', 'themisdb-feature-matrix'); ?>">
+                <span class="themisdb-status-badge status-full" aria-label="<?php esc_attr_e('Nativ verfügbar', 'themisdb-feature-matrix'); ?>">
                     <span class="status-icon status-full">✓</span>
                 </span>
-                <span><?php _e('Full Support - Natively supported with complete functionality', 'themisdb-feature-matrix'); ?></span>
+                <span><?php esc_html_e('Nativ – ohne Zusatzarchitektur direkt einsetzbar', 'themisdb-feature-matrix'); ?></span>
             </div>
             <div class="themisdb-legend-item">
-                <span class="themisdb-status-badge status-limited" aria-label="<?php esc_attr_e('Limited Support', 'themisdb-feature-matrix'); ?>">
+                <span class="themisdb-status-badge status-limited" aria-label="<?php esc_attr_e('Eingeschränkt verfügbar', 'themisdb-feature-matrix'); ?>">
                     <span class="status-icon status-limited">◐</span>
                 </span>
-                <span><?php _e('Limited Support - Partial support or requires extensions', 'themisdb-feature-matrix'); ?></span>
+                <span><?php esc_html_e('Eingeschränkt – Erweiterungen, Sonderkonfiguration oder klare Grenzen', 'themisdb-feature-matrix'); ?></span>
             </div>
             <div class="themisdb-legend-item">
-                <span class="themisdb-status-badge status-no" aria-label="<?php esc_attr_e('Not Available', 'themisdb-feature-matrix'); ?>">
+                <span class="themisdb-status-badge status-no" aria-label="<?php esc_attr_e('Nicht verfügbar', 'themisdb-feature-matrix'); ?>">
                     <span class="status-icon status-no">✗</span>
                 </span>
-                <span><?php _e('Not Available - Feature not supported', 'themisdb-feature-matrix'); ?></span>
+                <span><?php esc_html_e('Nicht verfügbar – keine produktive Kernfunktion im betrachteten System', 'themisdb-feature-matrix'); ?></span>
             </div>
         </div>
     </div>

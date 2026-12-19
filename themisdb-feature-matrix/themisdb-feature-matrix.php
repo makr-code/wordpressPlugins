@@ -4,7 +4,7 @@
  * Plugin URI: https://github.com/makr-code/wordpressPlugins
  * Update URI: https://github.com/makr-code/wordpressPlugins
  * Description: Plugin for ThemisDB.
- * Version: 1.0.6
+ * Version: 1.0.7
  * Author: makr-code
  * Author URI: https://github.com/makr-code/wordpressPlugins
  * License: MIT
@@ -46,7 +46,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Define plugin constants
-define('THEMISDB_FM_VERSION', '1.0.6');
+define('THEMISDB_FM_VERSION', '1.0.7');
 define('THEMISDB_FM_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('THEMISDB_FM_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('THEMISDB_FM_PLUGIN_FILE', __FILE__);
@@ -232,6 +232,13 @@ function themisdb_matrix_enqueue_frontend_assets() {
         'themisdb-fm-script',
         THEMISDB_FM_PLUGIN_URL . 'assets/js/feature-matrix.js',
         array('jquery'),
+        THEMISDB_FM_VERSION,
+        true
+    );
+    wp_enqueue_script(
+        'themisdb-fm-webgpu',
+        THEMISDB_FM_PLUGIN_URL . 'assets/js/feature-matrix-webgpu.js',
+        array('themisdb-fm-script'),
         THEMISDB_FM_VERSION,
         true
     );

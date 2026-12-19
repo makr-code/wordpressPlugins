@@ -147,6 +147,9 @@
                         self.currentData = response.data;
                         self.renderTable();
                         self.checkMobileView(); // Render appropriate view
+                        document.dispatchEvent(new CustomEvent('themisdb:feature-data', {
+                            detail: self.currentData
+                        }));
                     } else {
                         self.showError('Failed to load feature data');
                     }
@@ -224,7 +227,7 @@
 
             let html = '<div class="' + tableClass + '"><table role="table">';
             html += '<thead><tr>';
-            html += '<th scope="col">Feature</th>';
+            html += '<th scope="col">Fähigkeit</th>';
 
             // Add column for each database with sortable headers
             const self = this;
@@ -233,8 +236,10 @@
                 const dbName = dbInfo ? dbInfo.name : db.charAt(0).toUpperCase() + db.slice(1);
                 const dbClass = 'db-' + db + (db === 'themisdb' && highlightThemis ? ' db-themisdb' : '');
                 const sortClass = self.sortColumn === db ? ' sorted-' + self.sortDirection : '';
-                const ariaSort = self.sortColumn === db ? self.sortDirection : 'none';
-                const ariaLabel = dbName + ' - click to sort';
+                const ariaSort = self.sortColumn === db
+                    ? (self.sortDirection === 'asc' ? 'ascending' : 'descending')
+                    : 'none';
+                const ariaLabel = 'Nach Unterstützung in ' + dbName + ' sortieren';
                 
                 html += '<th scope="col" class="sortable-header ' + dbClass + sortClass + '" data-column="' + db + '" role="button" tabindex="0" aria-sort="' + ariaSort + '" aria-label="' + self.escapeHtml(ariaLabel) + '">';
                 html += dbName;
@@ -373,7 +378,7 @@
             const count = this.currentData && Array.isArray(this.currentData.features)
                 ? this.currentData.features.length
                 : 0;
-            $('#fm-results-count').text(count + ' Funktionen angezeigt');
+            $('#fm-results-count').text(count + ' Fähigkeiten in der aktuellen Auswahl');
         },
 
         /**
@@ -408,16 +413,16 @@
          */
         getStatusLabel: function(status, inverted) {
             const labels = {
-                'full': 'Full Support',
-                'limited': 'Limited Support',
-                'no': 'Not Available'
+                'full': 'Nativ verfügbar',
+                'limited': 'Eingeschränkt verfügbar',
+                'no': 'Nicht verfügbar'
             };
             
             let label = labels[status] || labels['no'];
             
             if (inverted) {
-                if (status === 'full') label = 'High (negative)';
-                if (status === 'no') label = 'None (positive)';
+                if (status === 'full') label = 'Hoch (negativ)';
+                if (status === 'no') label = 'Nicht vorhanden (positiv)';
             }
             
             return label;

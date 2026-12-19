@@ -813,6 +813,176 @@ th:focus,
         grid-template-columns: 1fr;
     }
 
+    /* WebGPU capability landscape */
+    .fm-webgpu-panel {
+        overflow: hidden;
+        background:
+            radial-gradient(circle at 18% 12%, color-mix(in srgb, var(--matrix-themis-accent) 22%, transparent), transparent 36%),
+            radial-gradient(circle at 82% 80%, color-mix(in srgb, var(--matrix-themis-secondary) 20%, transparent), transparent 38%),
+            var(--matrix-white);
+    }
+
+    .fm-webgpu-heading {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 2rem;
+        align-items: end;
+    }
+
+    .fm-webgpu-kicker {
+        margin: 0 0 0.35rem;
+        color: var(--matrix-themis-secondary);
+        font-size: 0.76rem;
+        font-weight: 800;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+    }
+
+    .fm-webgpu-heading h3 {
+        margin: 0;
+        font-size: clamp(1.55rem, 3.5vw, 2.35rem);
+    }
+
+    .fm-webgpu-heading p {
+        max-width: 68ch;
+        margin-bottom: 0;
+        color: var(--matrix-text-secondary);
+    }
+
+    .fm-webgpu-summary {
+        min-width: 170px;
+        padding: 0.9rem 1rem;
+        border: 1px solid color-mix(in srgb, var(--matrix-border) 85%, transparent);
+        border-radius: 14px;
+        background: color-mix(in srgb, var(--matrix-white) 78%, transparent);
+        color: var(--matrix-text-secondary);
+        font-size: 0.88rem;
+        text-align: right;
+        box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+    }
+
+    .fm-webgpu-summary strong {
+        color: var(--matrix-text-primary);
+        font-size: 1.08rem;
+    }
+
+    .fm-webgpu-database-controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.65rem;
+        margin-top: 1.5rem;
+    }
+
+    .fm-webgpu-database-btn {
+        min-height: 44px;
+        padding: 0.65rem 1rem;
+        border: 1px solid var(--matrix-border);
+        border-radius: 999px;
+        background: var(--matrix-white);
+        color: var(--matrix-text-primary);
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .fm-webgpu-database-btn[aria-pressed="true"] {
+        border-color: var(--matrix-themis-accent);
+        background: var(--matrix-themis-accent);
+        color: var(--matrix-white);
+    }
+
+    .fm-webgpu-database-btn:focus-visible,
+    .fm-webgpu-table-link:focus-visible {
+        outline: 3px solid color-mix(in srgb, var(--matrix-themis-accent) 45%, transparent);
+        outline-offset: 3px;
+    }
+
+    .fm-webgpu-stage {
+        position: relative;
+        min-height: 430px;
+        margin-top: 1.25rem;
+        overflow: hidden;
+        border: 1px solid color-mix(in srgb, var(--matrix-border) 78%, transparent);
+        border-radius: 22px;
+        background:
+            linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+            linear-gradient(145deg, #071426, #102a43 62%, #0d3d47);
+        background-size: 34px 34px, 34px 34px, auto;
+        box-shadow: inset 0 0 80px rgba(3, 7, 18, 0.35), 0 18px 45px rgba(15, 23, 42, 0.16);
+    }
+
+    .fm-webgpu-stage::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background: radial-gradient(circle at 50% 50%, rgba(39, 211, 179, 0.12), transparent 58%);
+    }
+
+    .fm-webgpu-canvas {
+        display: block;
+        width: 100%;
+        height: 430px;
+        cursor: crosshair;
+        touch-action: manipulation;
+    }
+
+    .fm-webgpu-insight {
+        position: absolute;
+        left: 1rem;
+        right: 1rem;
+        bottom: 1rem;
+        display: grid;
+        gap: 0.25rem;
+        max-width: 540px;
+        padding: 0.9rem 1rem;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        border-radius: 14px;
+        background: rgba(3, 10, 22, 0.78);
+        color: #f8fafc;
+        backdrop-filter: blur(12px);
+    }
+
+    .fm-webgpu-insight strong {
+        color: #67e8d5;
+    }
+
+    .fm-webgpu-insight span {
+        color: #cbd5e1;
+    }
+
+    .fm-webgpu-status {
+        margin: 0.75rem 0 0;
+        color: var(--matrix-text-secondary);
+        font-size: 0.86rem;
+    }
+
+    .fm-webgpu-table-link {
+        display: inline-flex;
+        min-height: 44px;
+        align-items: center;
+        margin-top: 0.35rem;
+        font-weight: 800;
+    }
+
+    @media (max-width: 700px) {
+        .fm-webgpu-heading {
+            grid-template-columns: 1fr;
+            gap: 1rem;
+        }
+
+        .fm-webgpu-summary {
+            min-width: 0;
+            text-align: left;
+        }
+
+        .fm-webgpu-stage,
+        .fm-webgpu-canvas {
+            min-height: 360px;
+            height: 360px;
+        }
+    }
+
     .themisdb-filters {
         align-items: stretch;
         flex-direction: column;
