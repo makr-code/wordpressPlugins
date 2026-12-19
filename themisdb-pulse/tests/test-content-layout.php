@@ -284,6 +284,11 @@ pulse_layout_check(
         && false !== strpos( $pricing_css, 'data-pricing-tier*="enterprise"' ),
     'Pricing cards visibly distinguish self-hosted, managed cloud, and enterprise control'
 );
+pulse_layout_check(
+    false !== strpos( file_get_contents( $theme_directory . '/style.css' ), 'font-variant-numeric: tabular-nums slashed-zero' )
+        && false !== strpos( file_get_contents( $theme_directory . '/style.css' ), 'text-wrap: balance' ),
+    'Technical typography uses balanced display text and tabular numeric values'
+);
 $downloads_template = file_get_contents( $theme_directory . '/templates/page-downloads.html' );
 pulse_layout_check(
     false !== strpos( $downloads_template, '[themisdb_downloads]' )

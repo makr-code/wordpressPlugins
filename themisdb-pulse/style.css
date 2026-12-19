@@ -4,7 +4,7 @@ Theme URI: https://github.com/makr-code/wordpressPlugins
 Author: ThemisDB Team
 Author URI: https://github.com/makr-code
 Description: Moderne v3-Basis für redaktionelle Inhalte, lokale Qualitätssicherung und neue UI-Iterationen.
-Version: 3.7.3
+Version: 3.7.4
 Requires at least: 7.1
 Tested up to: 7.1
 Requires PHP: 7.4
@@ -173,6 +173,7 @@ body {
     font-size: clamp(1rem, 0.96rem + 0.2vw, 1.08rem);
     line-height: 1.6;
     text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
     animation: tv3-fade-up var(--tv3-motion-slow) var(--tv3-ease-entrance) backwards;
 }
 
@@ -269,11 +270,35 @@ main :where(h1, h2, h3, h4) {
     line-height: 1.2;
     letter-spacing: -0.01em;
     margin-block: calc(var(--tv3-flow-space) * 1.4) calc(var(--tv3-flow-space) * 0.65);
+    text-wrap: balance;
 }
 
 main h1 { font-size: clamp(1.8rem, 1.3rem + 2vw, 2.75rem); }
 main h2 { font-size: clamp(1.45rem, 1.15rem + 1.2vw, 2.05rem); }
 main h3 { font-size: clamp(1.2rem, 1.05rem + 0.8vw, 1.55rem); }
+
+.tv3-front-main,
+.tv3-content-main,
+.tv3-single-main {
+    text-wrap: pretty;
+}
+
+.tv3-content-main :where(p, li),
+.tv3-single-main :where(p, li) {
+    max-width: 72ch;
+}
+
+:where(
+    .tv3-pricing-card__price,
+    .tv3-benchmark-trust-item__value,
+    .tv3-infrastructure-hero__command,
+    .tv3-docs-path__step,
+    .tv3-download-version,
+    .tv3-download-size,
+    .tv3-download-checksum
+) {
+    font-variant-numeric: tabular-nums slashed-zero;
+}
 
 .tv3-frontpage-hero-shell {
     position: relative;
