@@ -4,7 +4,7 @@
  * Plugin URI: https://github.com/makr-code/wordpressPlugins
  * Update URI: https://github.com/makr-code/wordpressPlugins
  * Description: Plugin for ThemisDB.
- * Version: 1.0.4
+ * Version: 1.0.5
  * Author: makr-code
  * Author URI: https://github.com/makr-code/wordpressPlugins
  * License: MIT
@@ -55,7 +55,7 @@ if (version_compare(PHP_VERSION, '7.2', '<')) {
 }
 
 // Plugin constants
-define('THEMISDB_GALLERY_VERSION', '1.0.4');
+define('THEMISDB_GALLERY_VERSION', '1.0.5');
 define('THEMISDB_GALLERY_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('THEMISDB_GALLERY_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('THEMISDB_GALLERY_PLUGIN_BASENAME', plugin_basename(__FILE__));
@@ -161,7 +161,58 @@ register_deactivation_hook(__FILE__, 'themisdb_gallery_deactivate');
 /**
  * Enqueue frontend scripts and styles
  */
+function themisdb_gallery_content_uses_shortcodes($post) {
+    if (!is_a($post, 'WP_Post')) {
+        return false;
+    }
+
+    $shortcodes = array(
+        'themisdb_gallery',
+        'themisdb_image_search',
+        'themisdb_image_attribution'
+    );
+
+    foreach ($shortcodes as $shortcode) {
+        if (has_shortcode($post->post_content, $shortcode)) {
+            return true;
+        }
+    }
+
+    if (!function_exists('get_block_template') || !function_exists('get_page_template_slug')) {
+        return false;
+    }
+
+    $template_slug = get_page_template_slug($post);
+    if ($template_slug) {
+        $template_slug = pathinfo($template_slug, PATHINFO_FILENAME);
+    } elseif ('page' === $post->post_type) {
+        $template_slug = 'page';
+    }
+    if (!$template_slug) {
+        return false;
+    }
+
+    $template = get_block_template(
+        get_stylesheet() . '//' . sanitize_key($template_slug),
+        'wp_template'
+    );
+    if (!($template instanceof WP_Block_Template)) {
+        return false;
+    }
+
+    foreach ($shortcodes as $shortcode) {
+        if (false !== strpos((string) $template->content, $shortcode)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 function themisdb_gallery_enqueue_scripts() {
+    if (!themisdb_gallery_content_uses_shortcodes(get_queried_object())) {
+        return;
+    }
+
     // Plugins own base presentation; themes may override it through scoped CSS.
 
 

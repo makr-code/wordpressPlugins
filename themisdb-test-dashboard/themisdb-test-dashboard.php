@@ -4,7 +4,7 @@
  * Plugin URI: https://github.com/makr-code/wordpressPlugins
  * Update URI: https://github.com/makr-code/wordpressPlugins
  * Description: Plugin for ThemisDB.
- * Version: 1.0.1
+ * Version: 1.0.2
  * Author: makr-code
  * Author URI: https://github.com/makr-code/wordpressPlugins
  * License: MIT
@@ -47,7 +47,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Define plugin constants
-define('THEMISDB_TEST_DASHBOARD_VERSION', '1.0.1');
+define('THEMISDB_TEST_DASHBOARD_VERSION', '1.0.2');
 define('THEMISDB_TEST_DASHBOARD_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('THEMISDB_TEST_DASHBOARD_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('THEMISDB_TEST_DASHBOARD_PLUGIN_FILE', __FILE__);
@@ -76,12 +76,15 @@ if (class_exists('ThemisDB_Plugin_Updater')) {
  * Enqueue plugin styles and scripts
  */
 function themisdb_test_dashboard_enqueue_assets() {
+    global $post;
 
+    if (!is_a($post, 'WP_Post') || !has_shortcode($post->post_content, 'themisdb_test_dashboard')) {
+        return;
+    }
 
-    // Enqueue Chart.js from CDN
     wp_enqueue_script(
-        'chartjs',
-        'https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js',
+        'themisdb-test-dashboard-chartjs',
+        THEMISDB_TEST_DASHBOARD_PLUGIN_URL . 'assets/vendor/chart.umd.min.js',
         array(),
         '4.4.0',
         true
@@ -105,7 +108,7 @@ function themisdb_test_dashboard_enqueue_assets() {
     wp_enqueue_script(
         'themisdb-test-dashboard-js',
         THEMISDB_TEST_DASHBOARD_PLUGIN_URL . 'assets/js/test-dashboard.js',
-        array('jquery', 'chartjs'),
+        array('jquery', 'themisdb-test-dashboard-chartjs'),
         THEMISDB_TEST_DASHBOARD_VERSION,
         true
     );
@@ -118,17 +121,6 @@ function themisdb_test_dashboard_enqueue_assets() {
     ));
 }
 add_action('wp_enqueue_scripts', 'themisdb_test_dashboard_enqueue_assets');
-
-/**
- * Add crossorigin attribute to CDN scripts for SRI readiness.
- */
-function themisdb_test_dashboard_add_crossorigin_scripts($tag, $handle, $src) {
-    if ($handle === 'chartjs') {
-        return str_replace('<script ', '<script crossorigin="anonymous" ', $tag);
-    }
-    return $tag;
-}
-add_filter('script_loader_tag', 'themisdb_test_dashboard_add_crossorigin_scripts', 10, 3);
 
 
 /**
