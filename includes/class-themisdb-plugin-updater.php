@@ -423,9 +423,12 @@ class ThemisDB_Plugin_Updater {
                 $prefix = empty($path) ? '' : $path . '/';
                 $metadata_url = "https://raw.githubusercontent.com/{$this->username}/{$this->repository}/{$branch}/{$prefix}{$this->plugin_slug}/update-info.json";
 
-                $response = wp_remote_get($metadata_url, array(
-                    'timeout' => 10,
-                    'headers' => $this->build_request_headers(array(
+                $response = wp_safe_remote_get($metadata_url, array(
+                    'timeout'             => 10,
+                    'redirection'         => 3,
+                    'reject_unsafe_urls'  => true,
+                    'limit_response_size' => 1024 * 1024,
+                    'headers'             => $this->build_request_headers(array(
                         'Accept' => 'application/json',
                     )),
                 ));
@@ -459,9 +462,12 @@ class ThemisDB_Plugin_Updater {
     private function fetch_latest_release() {
         $api_url = "{$this->github_api_url}/repos/{$this->username}/{$this->repository}/releases/latest";
         
-        $response = wp_remote_get($api_url, array(
-            'timeout' => 10,
-            'headers' => $this->build_request_headers(array(
+        $response = wp_safe_remote_get($api_url, array(
+            'timeout'             => 10,
+            'redirection'         => 3,
+            'reject_unsafe_urls'  => true,
+            'limit_response_size' => 2 * 1024 * 1024,
+            'headers'             => $this->build_request_headers(array(
                 'Accept' => 'application/vnd.github.v3+json',
             )),
         ));
@@ -484,9 +490,12 @@ class ThemisDB_Plugin_Updater {
     private function fetch_release_for_plugin() {
         $api_url = "{$this->github_api_url}/repos/{$this->username}/{$this->repository}/releases?per_page=30";
 
-        $response = wp_remote_get($api_url, array(
-            'timeout' => 10,
-            'headers' => $this->build_request_headers(array(
+        $response = wp_safe_remote_get($api_url, array(
+            'timeout'             => 10,
+            'redirection'         => 3,
+            'reject_unsafe_urls'  => true,
+            'limit_response_size' => 2 * 1024 * 1024,
+            'headers'             => $this->build_request_headers(array(
                 'Accept' => 'application/vnd.github.v3+json',
             )),
         ));
@@ -722,10 +731,13 @@ class ThemisDB_Plugin_Updater {
             'https://releases.themisdb.org/update-manifest.json'
         );
 
-        $response = wp_remote_get($manifest_url, array(
-            'timeout'   => 8,
-            'sslverify' => true,
-            'headers'   => array(
+        $response = wp_safe_remote_get($manifest_url, array(
+            'timeout'             => 8,
+            'redirection'         => 3,
+            'reject_unsafe_urls'  => true,
+            'limit_response_size' => 1024 * 1024,
+            'sslverify'           => true,
+            'headers'             => array(
                 'Accept'     => 'application/json',
                 'User-Agent' => 'ThemisDB-Plugin-Updater/' . $this->plugin_slug,
             ),
