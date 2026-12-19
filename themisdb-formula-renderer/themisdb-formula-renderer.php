@@ -4,7 +4,7 @@
  * Plugin URI: https://github.com/makr-code/wordpressPlugins
  * Update URI: https://github.com/makr-code/wordpressPlugins
  * Description: Plugin for ThemisDB.
- * Version: 1.1.1
+ * Version: 1.1.2
  * Author: makr-code
  * Author URI: https://github.com/makr-code/wordpressPlugins
  * License: MIT
@@ -55,7 +55,7 @@ if (version_compare(PHP_VERSION, '7.2', '<')) {
 }
 
 // Plugin constants
-define('THEMISDB_FORMULA_VERSION', '1.1.1');
+define('THEMISDB_FORMULA_VERSION', '1.1.2');
 define('THEMISDB_FORMULA_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('THEMISDB_FORMULA_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('THEMISDB_FORMULA_PLUGIN_FILE', __FILE__);
@@ -148,7 +148,7 @@ function themisdb_formula_enqueue_scripts() {
     // Enqueue KaTeX CSS
     wp_enqueue_style(
         'katex-style',
-        'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css',
+        THEMISDB_FORMULA_PLUGIN_URL . 'assets/vendor/katex/katex.min.css',
         array(),
         '0.16.9'
     );
@@ -170,7 +170,7 @@ function themisdb_formula_enqueue_scripts() {
     // Enqueue KaTeX JS
     wp_enqueue_script(
         'katex-js',
-        'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js',
+        THEMISDB_FORMULA_PLUGIN_URL . 'assets/vendor/katex/katex.min.js',
         array(),
         '0.16.9',
         true
@@ -179,7 +179,7 @@ function themisdb_formula_enqueue_scripts() {
     // Enqueue KaTeX auto-render
     wp_enqueue_script(
         'katex-auto-render',
-        'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js',
+        THEMISDB_FORMULA_PLUGIN_URL . 'assets/vendor/katex/contrib/auto-render.min.js',
         array('katex-js'),
         '0.16.9',
         true
@@ -204,49 +204,6 @@ function themisdb_formula_enqueue_scripts() {
 add_action('wp_enqueue_scripts', 'themisdb_formula_enqueue_scripts');
 
 /**
- * Add crossorigin attribute to CDN scripts for SRI readiness.
- */
-function themisdb_formula_add_crossorigin_scripts($tag, $handle, $src) {
-    $cdn_handles = array('katex-js', 'katex-auto-render');
-    if (in_array($handle, $cdn_handles, true)) {
-        return str_replace('<script ', '<script crossorigin="anonymous" ', $tag);
-    }
-    return $tag;
-}
-add_filter('script_loader_tag', 'themisdb_formula_add_crossorigin_scripts', 10, 3);
-
-function themisdb_formula_add_crossorigin_styles($tag, $handle, $href, $media) {
-    if ($handle === 'katex-style') {
-        return str_replace(' />', ' crossorigin="anonymous" />', $tag);
-    }
-    return $tag;
-}
-add_filter('style_loader_tag', 'themisdb_formula_add_crossorigin_styles', 10, 4);
-
-
-/**
- * Add preload for KaTeX
- */
-function themisdb_formula_add_preload() {
-    global $post;
-    
-    if (!is_a($post, 'WP_Post')) {
-        return;
-    }
-    
-    $has_formula = (
-        has_shortcode($post->post_content, 'themisdb_formula') ||
-        strpos($post->post_content, '$$') !== false
-    );
-    
-    if ($has_formula) {
-        echo '<link rel="preload" href="' . esc_url('https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css') . '" as="style">';
-        echo '<link rel="preload" href="' . esc_url('https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js') . '" as="script">';
-    }
-}
-add_action('wp_head', 'themisdb_formula_add_preload', 1);
-
-/**
  * Enqueue admin scripts and styles
  */
 function themisdb_formula_admin_enqueue_scripts($hook) {
@@ -257,14 +214,14 @@ function themisdb_formula_admin_enqueue_scripts($hook) {
     
     wp_enqueue_style(
         'katex-style',
-        'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css',
+        THEMISDB_FORMULA_PLUGIN_URL . 'assets/vendor/katex/katex.min.css',
         array(),
         '0.16.9'
     );
     
     wp_enqueue_script(
         'katex-js',
-        'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js',
+        THEMISDB_FORMULA_PLUGIN_URL . 'assets/vendor/katex/katex.min.js',
         array(),
         '0.16.9',
         true
@@ -272,7 +229,7 @@ function themisdb_formula_admin_enqueue_scripts($hook) {
     
     wp_enqueue_script(
         'katex-auto-render',
-        'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js',
+        THEMISDB_FORMULA_PLUGIN_URL . 'assets/vendor/katex/contrib/auto-render.min.js',
         array('katex-js'),
         '0.16.9',
         true
