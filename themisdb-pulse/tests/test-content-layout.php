@@ -248,6 +248,14 @@ pulse_layout_check(
         && false !== strpos( $pulse_pricing_copy, 'Selbst betreiben oder Managed skalieren' ),
     'Front page distinguishes the self-hosted core from managed enterprise operations'
 );
+$pricing_renderer = file_get_contents( $theme_directory . '/functions.php' );
+$pricing_css = file_get_contents( $theme_directory . '/style.css' );
+pulse_layout_check(
+    false !== strpos( $pricing_renderer, 'tv3-pricing-card__operating-model' )
+        && false !== strpos( $pricing_css, 'data-pricing-tier*="cloud"' )
+        && false !== strpos( $pricing_css, 'data-pricing-tier*="enterprise"' ),
+    'Pricing cards visibly distinguish self-hosted, managed cloud, and enterprise control'
+);
 $downloads_template = file_get_contents( $theme_directory . '/templates/page-downloads.html' );
 pulse_layout_check(
     false !== strpos( $downloads_template, '[themisdb_downloads]' )

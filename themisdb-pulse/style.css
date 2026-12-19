@@ -4,7 +4,7 @@ Theme URI: https://github.com/makr-code/wordpressPlugins
 Author: ThemisDB Team
 Author URI: https://github.com/makr-code
 Description: Moderne v3-Basis für redaktionelle Inhalte, lokale Qualitätssicherung und neue UI-Iterationen.
-Version: 3.6.9
+Version: 3.6.10
 Requires at least: 7.1
 Tested up to: 7.1
 Requires PHP: 7.4
@@ -1290,6 +1290,7 @@ main pre.mermaid svg {
 }
 
 .tv3-pricing-card {
+    position: relative;
     background: linear-gradient(180deg, #eef7ff 0%, #ffffff 100%);
     border: 1px solid #bfd8f7;
     border-radius: 12px;
@@ -1297,6 +1298,38 @@ main pre.mermaid svg {
     display: flex;
     flex-direction: column;
     box-shadow: 0 12px 28px rgba(0, 72, 139, 0.08);
+}
+
+.tv3-pricing-card::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: 4px;
+    border-radius: inherit;
+    background: #1884c7;
+}
+
+.tv3-pricing-card[data-pricing-tier*="cloud"],
+.tv3-pricing-card[data-pricing-tier*="managed"] {
+    background: linear-gradient(180deg, #eafaf8 0%, #ffffff 100%);
+    border-color: #acdcd5;
+}
+
+.tv3-pricing-card[data-pricing-tier*="cloud"]::before,
+.tv3-pricing-card[data-pricing-tier*="managed"]::before {
+    background: #00897b;
+}
+
+.tv3-pricing-card[data-pricing-tier*="enterprise"],
+.tv3-pricing-card[data-pricing-tier*="pro"] {
+    background: linear-gradient(145deg, #111f35 0%, #172d4a 100%);
+    border-color: #294b70;
+    color: #f8fafc;
+}
+
+.tv3-pricing-card[data-pricing-tier*="enterprise"]::before,
+.tv3-pricing-card[data-pricing-tier*="pro"]::before {
+    background: linear-gradient(90deg, #50e6ff, #8b5cf6);
 }
 
 .tv3-pricing-card--featured {
@@ -1335,6 +1368,32 @@ main pre.mermaid svg {
 
 .tv3-pricing-card__tier--cloud {
     color: #008080;
+}
+
+.tv3-pricing-card__operating-model {
+    min-height: 3.25rem;
+    margin: 0 0 1.25rem;
+    color: var(--tv3-text-secondary);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.025em;
+    line-height: 1.45;
+}
+
+.tv3-pricing-card[data-pricing-tier*="enterprise"] .tv3-pricing-card__operating-model,
+.tv3-pricing-card[data-pricing-tier*="pro"] .tv3-pricing-card__operating-model,
+.tv3-pricing-card[data-pricing-tier*="enterprise"] .tv3-pricing-card__subline,
+.tv3-pricing-card[data-pricing-tier*="pro"] .tv3-pricing-card__subline,
+.tv3-pricing-card[data-pricing-tier*="enterprise"] .tv3-pricing-card__feature,
+.tv3-pricing-card[data-pricing-tier*="pro"] .tv3-pricing-card__feature {
+    color: #cbd8e8;
+}
+
+.tv3-pricing-card[data-pricing-tier*="enterprise"] .tv3-pricing-card__tier,
+.tv3-pricing-card[data-pricing-tier*="pro"] .tv3-pricing-card__tier,
+.tv3-pricing-card[data-pricing-tier*="enterprise"] .tv3-pricing-card__price,
+.tv3-pricing-card[data-pricing-tier*="pro"] .tv3-pricing-card__price {
+    color: #f8fafc;
 }
 
 .tv3-pricing-card__price {

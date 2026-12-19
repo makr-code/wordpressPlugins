@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-define( 'THEMISDB_PULSE_VERSION', '3.6.9' );
+define( 'THEMISDB_PULSE_VERSION', '3.6.10' );
 
 // Required plugin map: slug => main plugin file path.
 define(
@@ -3306,6 +3306,7 @@ function themisdb_v3_render_pricing_cards_shortcode( $atts = array() ) {
 
             $tier_label = trim( (string) get_post_meta( $post_id, 'tv3_pricing_tier', true ) );
             $tier_class = 'tv3-pricing-card__tier--community';
+            $operating_model = __( 'Eigene Infrastruktur, eigene Releases, volle Kontrolle', 'themisdb-v3' );
 
             $post_tags = wp_get_post_terms( $post_id, 'post_tag', array( 'fields' => 'slugs' ) );
             if ( is_wp_error( $post_tags ) ) {
@@ -3323,9 +3324,11 @@ function themisdb_v3_render_pricing_cards_shortcode( $atts = array() ) {
                 if ( in_array( 'enterprise', (array) $post_tags, true ) || in_array( 'pro', (array) $post_tags, true ) ) {
                     $tier_label = __( 'Enterprise', 'themisdb-v3' );
                     $tier_class = 'tv3-pricing-card__tier--enterprise';
+                    $operating_model = __( 'Kontrollierter Rollout, Governance und produktionskritische Betreuung', 'themisdb-v3' );
                 } elseif ( in_array( 'cloud', (array) $post_tags, true ) || in_array( 'managed', (array) $post_tags, true ) ) {
                     $tier_label = __( 'Cloud Managed', 'themisdb-v3' );
                     $tier_class = 'tv3-pricing-card__tier--cloud';
+                    $operating_model = __( 'Managed Betrieb, Skalierung und operative Verantwortung aus einer Hand', 'themisdb-v3' );
                 } else {
                     $tier_label = __( 'Community / Self-hosted', 'themisdb-v3' );
                     $tier_class = 'tv3-pricing-card__tier--community';
@@ -3334,8 +3337,15 @@ function themisdb_v3_render_pricing_cards_shortcode( $atts = array() ) {
                 $normalized_tier = sanitize_title( $tier_label );
                 if ( in_array( $normalized_tier, array( 'enterprise', 'pro' ), true ) ) {
                     $tier_class = 'tv3-pricing-card__tier--enterprise';
-                } elseif ( in_array( $normalized_tier, array( 'cloud', 'managed' ), true ) ) {
+                    $operating_model = __( 'Kontrollierter Rollout, Governance und produktionskritische Betreuung', 'themisdb-v3' );
+                } elseif (
+                    in_array( $normalized_tier, array( 'cloud', 'managed' ), true )
+                    || false !== strpos( $normalized_tier, 'cloud-' )
+                    || false !== strpos( $normalized_tier, '-cloud' )
+                    || false !== strpos( $normalized_tier, 'managed' )
+                ) {
                     $tier_class = 'tv3-pricing-card__tier--cloud';
+                    $operating_model = __( 'Managed Betrieb, Skalierung und operative Verantwortung aus einer Hand', 'themisdb-v3' );
                 } else {
                     $tier_class = 'tv3-pricing-card__tier--community';
                 }
@@ -3366,6 +3376,7 @@ function themisdb_v3_render_pricing_cards_shortcode( $atts = array() ) {
                     <p class="tv3-pricing-card__flag"><?php echo esc_html( $flag_label ); ?></p>
                 <?php endif; ?>
                 <p class="tv3-pricing-card__tier <?php echo esc_attr( $tier_class ); ?>"><?php echo esc_html( $tier_label ); ?></p>
+                <p class="tv3-pricing-card__operating-model"><?php echo esc_html( $operating_model ); ?></p>
                 <p class="tv3-pricing-card__price"><?php echo esc_html( $price_label ); ?></p>
                 <p class="tv3-pricing-card__subline"><?php echo esc_html( $excerpt ); ?></p>
                 <ul class="wp-block-list tv3-pricing-card__features">
