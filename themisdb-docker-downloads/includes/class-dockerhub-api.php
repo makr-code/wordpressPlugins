@@ -53,6 +53,7 @@ class ThemisDB_Docker_Downloads_DockerHub_API {
      * @return array|WP_Error Tags data or error
      */
     public function get_tags($per_page = 10) {
+        $per_page = max(1, min(100, absint($per_page)));
         // Check cache first
         $cache_key = 'themisdb_docker_all_tags_' . $per_page;
         $cached = get_transient($cache_key);
@@ -152,7 +153,10 @@ class ThemisDB_Docker_Downloads_DockerHub_API {
      */
     private function make_request($url) {
         $args = array(
-            'timeout' => 30,
+            'timeout'             => 30,
+            'redirection'         => 3,
+            'reject_unsafe_urls'  => true,
+            'limit_response_size' => 2 * 1024 * 1024,
             'headers' => array(
                 'Accept' => 'application/json'
             )
@@ -163,7 +167,7 @@ class ThemisDB_Docker_Downloads_DockerHub_API {
             $args['headers']['Authorization'] = 'Bearer ' . $this->token;
         }
         
-        $response = wp_remote_get($url, $args);
+        $response = wp_safe_remote_get($url, $args);
         
         if (is_wp_error($response)) {
             return $response;

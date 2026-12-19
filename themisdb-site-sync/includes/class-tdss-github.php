@@ -130,13 +130,16 @@ class TDSS_GitHub {
 			return new WP_Error( 'tdss_asset_missing', 'GitHub-Release enthaelt das erwartete Asset nicht.' );
 		}
 		$url = 'https://api.github.com/repos/' . $this->repository . '/releases/assets/' . (int) $asset['id'];
-		$response = wp_remote_get(
+		$response = wp_safe_remote_get(
 			$url,
 			array(
-				'timeout'   => 300,
-				'stream'    => true,
-				'filename'  => $destination,
-				'headers'   => $this->headers(
+				'timeout'             => 300,
+				'redirection'         => 3,
+				'reject_unsafe_urls'  => true,
+				'limit_response_size' => TDSS_Package::MAX_BYTES + 1,
+				'stream'              => true,
+				'filename'            => $destination,
+				'headers'             => $this->headers(
 					array(
 						'Accept' => 'application/octet-stream',
 					)
@@ -147,9 +150,12 @@ class TDSS_GitHub {
 			return $response;
 		}
 		$status = (int) wp_remote_retrieve_response_code( $response );
-		return 200 === $status
-			? $destination
-			: new WP_Error( 'tdss_download_failed', 'GitHub-Asset konnte nicht geladen werden.', array( 'status' => $status ) );
+		$size = is_file( $destination ) ? (int) filesize( $destination ) : 0;
+		if ( 200 !== $status || $size <= 0 || $size > TDSS_Package::MAX_BYTES ) {
+			@unlink( $destination );
+			return new WP_Error( 'tdss_download_failed', 'GitHub-Asset konnte nicht geladen werden.', array( 'status' => $status ) );
+		}
+		return $destination;
 	}
 
 	private function find_asset( $release, $name ) {
@@ -162,10 +168,21 @@ class TDSS_GitHub {
 	}
 
 	private function upload_asset( $upload_url, $path, $name ) {
+		$upload = wp_parse_url( $upload_url );
+		if (
+			'https' !== strtolower( (string) ( $upload['scheme'] ?? '' ) ) ||
+			'uploads.github.com' !== strtolower( (string) ( $upload['host'] ?? '' ) )
+		) {
+			return new WP_Error( 'tdss_upload_host_blocked', 'Unerlaubtes GitHub-Upload-Ziel.' );
+		}
 		$stream = fopen( $path, 'rb' );
 		$size = filesize( $path );
 		if ( false === $stream || false === $size ) {
 			return new WP_Error( 'tdss_asset_read', 'Release-Asset konnte nicht gelesen werden.' );
+		}
+		if ( $size <= 0 || $size > TDSS_Package::MAX_BYTES ) {
+			fclose( $stream );
+			return new WP_Error( 'tdss_asset_size', 'Release-Asset ueberschreitet die zulaessige Groesse.' );
 		}
 		if ( function_exists( 'curl_init' ) ) {
 			$headers = $this->headers(
@@ -190,6 +207,7 @@ class TDSS_GitHub {
 					CURLOPT_HTTPHEADER     => $curl_headers,
 					CURLOPT_RETURNTRANSFER => true,
 					CURLOPT_TIMEOUT        => 300,
+					CURLOPT_FOLLOWLOCATION => false,
 				)
 			);
 			$body = curl_exec( $curl );
@@ -217,12 +235,15 @@ class TDSS_GitHub {
 		if ( false === $body ) {
 			return new WP_Error( 'tdss_asset_read', 'Release-Asset konnte nicht gelesen werden.' );
 		}
-		$response = wp_remote_request(
+		$response = wp_safe_remote_request(
 			$upload_url . '?name=' . rawurlencode( $name ),
 			array(
-				'method'  => 'POST',
-				'timeout' => 300,
-				'headers' => $this->headers(
+				'method'              => 'POST',
+				'timeout'             => 300,
+				'redirection'         => 0,
+				'reject_unsafe_urls'  => true,
+				'limit_response_size' => 1024 * 1024,
+				'headers'             => $this->headers(
 					array(
 						'Content-Type' => 'application/zip',
 					)
@@ -235,16 +256,19 @@ class TDSS_GitHub {
 
 	private function request( $method, $endpoint, $body = null ) {
 		$args = array(
-			'method'  => $method,
-			'timeout' => 30,
-			'headers' => $this->headers( array( 'Accept' => 'application/vnd.github+json' ) ),
+			'method'              => $method,
+			'timeout'             => 30,
+			'redirection'         => 3,
+			'reject_unsafe_urls'  => true,
+			'limit_response_size' => 2 * 1024 * 1024,
+			'headers'             => $this->headers( array( 'Accept' => 'application/vnd.github+json' ) ),
 		);
 		if ( null !== $body ) {
 			$args['headers']['Content-Type'] = 'application/json';
 			$args['body'] = wp_json_encode( $body );
 		}
 		return $this->decode_response(
-			wp_remote_request( 'https://api.github.com' . $endpoint, $args )
+			wp_safe_remote_request( 'https://api.github.com' . $endpoint, $args )
 		);
 	}
 

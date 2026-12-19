@@ -65,11 +65,14 @@ class ThemisDB_Gallery_Image_API {
             $per_page
         );
         
-        $response = wp_remote_get($url, array(
+        $response = wp_safe_remote_get($url, array(
             'headers' => array(
                 'Authorization' => 'Client-ID ' . $api_key,
             ),
-            'timeout' => 15,
+            'timeout'             => 15,
+            'redirection'         => 3,
+            'reject_unsafe_urls'  => true,
+            'limit_response_size' => 2 * 1024 * 1024,
         ));
         
         if (is_wp_error($response)) {
@@ -136,11 +139,14 @@ class ThemisDB_Gallery_Image_API {
             $per_page
         );
         
-        $response = wp_remote_get($url, array(
+        $response = wp_safe_remote_get($url, array(
             'headers' => array(
                 'Authorization' => $api_key,
             ),
-            'timeout' => 15,
+            'timeout'             => 15,
+            'redirection'         => 3,
+            'reject_unsafe_urls'  => true,
+            'limit_response_size' => 2 * 1024 * 1024,
         ));
         
         if (is_wp_error($response)) {
@@ -202,14 +208,17 @@ class ThemisDB_Gallery_Image_API {
         
         $url = sprintf(
             'https://pixabay.com/api/?key=%s&q=%s&page=%d&per_page=%d&image_type=photo',
-            $api_key,
+            rawurlencode($api_key),
             urlencode($query),
             $page,
             $per_page
         );
         
-        $response = wp_remote_get($url, array(
-            'timeout' => 15,
+        $response = wp_safe_remote_get($url, array(
+            'timeout'             => 15,
+            'redirection'         => 3,
+            'reject_unsafe_urls'  => true,
+            'limit_response_size' => 2 * 1024 * 1024,
         ));
         
         if (is_wp_error($response)) {
@@ -257,8 +266,15 @@ class ThemisDB_Gallery_Image_API {
      * @return array|WP_Error Results or error
      */
     public static function search_images($query, $provider = 'all', $page = 1, $per_page = 20) {
-        if (empty($query)) {
+        $query = sanitize_text_field((string) $query);
+        $provider = sanitize_key((string) $provider);
+        $page = max(1, min(100, absint($page)));
+        $per_page = max(1, min(50, absint($per_page)));
+        if (empty($query) || strlen($query) > 200) {
             return new WP_Error('empty_query', __('Suchbegriff darf nicht leer sein', 'themisdb-gallery'));
+        }
+        if (!in_array($provider, array('all', 'unsplash', 'pexels', 'pixabay'), true)) {
+            return new WP_Error('invalid_provider', __('Ungültiger Bildanbieter', 'themisdb-gallery'));
         }
         
         $results = array();
