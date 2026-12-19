@@ -34,6 +34,9 @@ test('WebGPU capability landscape is progressive and table-backed', () => {
     assert.match(script, /navigator\.gpu\.requestAdapter/);
     assert.match(script, /createRenderPipeline/);
     assert.match(script, /themisdb:feature-data/);
+    assert.match(template, /role="application"/);
+    assert.match(script, /event\.key === 'ArrowRight'/);
+    assert.match(script, /selectNode\(nodes\.length - 1\)/);
     assert.match(matrix, /'ascending' : 'descending'/);
     assert.match(matrix, /Nativ verfügbar/);
     assert.match(main, /'themisdb-fm-webgpu'/);

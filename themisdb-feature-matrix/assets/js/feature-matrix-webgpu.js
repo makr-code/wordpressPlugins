@@ -22,6 +22,7 @@
     let nodes = [];
     let data = null;
     let selectedDatabase = 'themisdb';
+    let selectedNode = -1;
     let animationFrame = 0;
     let resizeObserver;
 
@@ -129,6 +130,9 @@
                 size: 0.055 + strength * 0.045,
             };
         });
+        if (selectedNode >= nodes.length) {
+            selectedNode = -1;
+        }
         uploadNodes();
         updateSummary();
         requestRender();
@@ -191,6 +195,7 @@
             button.setAttribute('aria-pressed', String(database === selectedDatabase));
             button.addEventListener('click', function () {
                 selectedDatabase = database;
+                selectedNode = -1;
                 controls.querySelectorAll('button').forEach(function (candidate) {
                     candidate.setAttribute('aria-pressed', String(candidate === button));
                 });
@@ -246,6 +251,26 @@
         }
     }
 
+    function selectNode(index) {
+        if (!nodes[index]) {
+            return;
+        }
+        if (selectedNode >= 0 && nodes[selectedNode]) {
+            nodes[selectedNode].size = 0.055 + nodes[selectedNode].strength * 0.045;
+        }
+        selectedNode = index;
+        nodes[selectedNode].size = 0.085 + nodes[selectedNode].strength * 0.045;
+        uploadNodes();
+        requestRender();
+        const node = nodes[selectedNode];
+        const featureStatus = node.feature[selectedDatabase] || 'no';
+        insight.innerHTML =
+            '<strong>' + escapeHtml(node.feature.name) + '</strong>' +
+            '<span>' + escapeHtml(databaseName(selectedDatabase)) + ': ' +
+            escapeHtml(statusLabel(featureStatus)) + '. ' +
+            escapeHtml(node.feature.description || '') + '</span>';
+    }
+
     function selectAt(clientX, clientY) {
         const rect = canvas.getBoundingClientRect();
         const x = ((clientX - rect.left) / rect.width) * 2 - 1;
@@ -262,12 +287,7 @@
         if (!nearest || distance > 0.18) {
             return;
         }
-        const featureStatus = nearest.feature[selectedDatabase] || 'no';
-        insight.innerHTML =
-            '<strong>' + escapeHtml(nearest.feature.name) + '</strong>' +
-            '<span>' + escapeHtml(databaseName(selectedDatabase)) + ': ' +
-            escapeHtml(statusLabel(featureStatus)) + '. ' +
-            escapeHtml(nearest.feature.description || '') + '</span>';
+        selectNode(nodes.indexOf(nearest));
     }
 
     function escapeHtml(value) {
@@ -321,6 +341,27 @@
             resizeObserver.observe(canvas);
             canvas.addEventListener('pointerdown', function (event) {
                 selectAt(event.clientX, event.clientY);
+            });
+            canvas.addEventListener('keydown', function (event) {
+                if (!nodes.length) {
+                    return;
+                }
+                if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+                    event.preventDefault();
+                    selectNode((selectedNode + 1 + nodes.length) % nodes.length);
+                } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+                    event.preventDefault();
+                    selectNode(selectedNode < 0 ? nodes.length - 1 : (selectedNode - 1 + nodes.length) % nodes.length);
+                } else if (event.key === 'Home') {
+                    event.preventDefault();
+                    selectNode(0);
+                } else if (event.key === 'End') {
+                    event.preventDefault();
+                    selectNode(nodes.length - 1);
+                } else if ((event.key === 'Enter' || event.key === ' ') && selectedNode < 0) {
+                    event.preventDefault();
+                    selectNode(0);
+                }
             });
             panel.hidden = false;
             status.textContent = 'WebGPU-Landschaft aktiv. Die vollständige Tabelle bleibt darunter verfügbar.';

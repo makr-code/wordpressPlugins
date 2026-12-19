@@ -927,6 +927,11 @@ th:focus,
         touch-action: manipulation;
     }
 
+    .fm-webgpu-canvas:focus-visible {
+        outline: 4px solid #5eead4;
+        outline-offset: -6px;
+    }
+
     .fm-webgpu-insight {
         position: absolute;
         left: 1rem;

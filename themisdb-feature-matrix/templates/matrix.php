@@ -68,7 +68,9 @@ $enable_csv = get_option('themisdb_fm_enable_csv_export', 'yes') === 'yes';
             <canvas
                 id="fm-webgpu-canvas"
                 class="fm-webgpu-canvas"
-                role="img"
+                role="application"
+                tabindex="0"
+                aria-label="<?php esc_attr_e('Interaktive Fähigkeitslandschaft. Mit den Pfeiltasten Fähigkeiten auswählen und mit Enter öffnen.', 'themisdb-feature-matrix'); ?>"
                 aria-describedby="fm-webgpu-description fm-webgpu-insight"
             ></canvas>
             <p id="fm-webgpu-description" class="screen-reader-text">
