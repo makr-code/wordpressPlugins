@@ -248,6 +248,12 @@ pulse_layout_check(
     'Benchmark section presents three methodology trust signals before the chart'
 );
 pulse_layout_check(
+        false !== strpos( $front_page, 'tv3-download-paths' )
+            && 3 === preg_match_all( '/<div class="tv3-download-path(?: [^"]*)?">/', $front_page )
+            && false !== strpos( $front_page, '[themisdb_v3_download_cards limit="4"' ),
+        'Download section provides three artifact paths before four prioritized artifacts'
+);
+pulse_layout_check(
     false !== strpos( $front_page, 'tv3-docs-paths' )
         && 3 === substr_count( $front_page, 'class="tv3-docs-path"' )
         && false !== strpos( $front_page, '[themisdb_v3_docs_cards limit="6"' ),

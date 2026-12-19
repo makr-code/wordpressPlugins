@@ -139,8 +139,25 @@
 <div class="wp-block-group tv3-download-section tv3-section-secondary has-global-padding is-layout-constrained">
     <p class="has-text-align-center tv3-download-kicker-wrap"><span class="tv3-download-kicker">Downloads</span></p>
     <h2 class="wp-block-heading has-text-align-center tv3-download-title">Pakete &amp; Artefakte</h2>
-    <p class="has-text-align-center tv3-download-subtitle">Finde passende Builds, Docker-Images und Begleitpakete für Entwicklung und Betrieb.</p>
-        <!-- wp:shortcode -->[themisdb_v3_download_cards limit="6" post_types="page" category="downloads,download,docker,compendium" priority_tag="download,recommended,docker,binary,compendium,frontpage-download" excerpt_words="18"]<!-- /wp:shortcode -->
+    <p class="has-text-align-center tv3-download-subtitle">Wähle den Artefaktpfad nach Betriebsmodell und prüfe danach Version, Größe und Checksum.</p>
+    <div class="tv3-download-paths" aria-label="Download-Auswahl">
+        <div class="tv3-download-path">
+            <span class="tv3-download-path__label">Binary</span>
+            <strong>Direkt auf eigener Infrastruktur</strong>
+            <p>Für kontrollierte Hosts, automatisierte Rollouts und eigene Systempaketverwaltung.</p>
+        </div>
+        <div class="tv3-download-path">
+            <span class="tv3-download-path__label">Container</span>
+            <strong>Reproduzierbar im Stack starten</strong>
+            <p>Für Docker-basierte Entwicklung, CI und containerisierte Betriebsumgebungen.</p>
+        </div>
+        <div class="tv3-download-path tv3-download-path--verify">
+            <span class="tv3-download-path__label">Verify</span>
+            <strong>Vor Einsatz verifizieren</strong>
+            <p>Release-Version, Dateigröße und SHA-256 vor Installation oder Deployment prüfen.</p>
+        </div>
+    </div>
+    <!-- wp:shortcode -->[themisdb_v3_download_cards limit="4" post_types="page" category="downloads,download,docker,compendium" priority_tag="download,recommended,docker,binary,compendium,frontpage-download" excerpt_words="18"]<!-- /wp:shortcode -->
 </div>
 
 <!-- wp:shortcode -->[themisdb_v3_blog_section limit="6" post_types="post" category="blog" priority_tag="lesenswert,recommended,editor-pick,hero,frontpage-feature" excerpt_words="24"]<!-- /wp:shortcode -->
