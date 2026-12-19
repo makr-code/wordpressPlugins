@@ -222,13 +222,18 @@ pulse_layout_check(
 );
 $features_page = file_get_contents( $theme_directory . '/templates/page-features.html' );
 pulse_layout_check(
-    strpos( $features_page, '[themisdb_feature_matrix]' ) < strpos( $features_page, '[themisdb_v3_feature_cards' ),
+    strpos( $features_page, '[themisdb_feature_matrix ' ) < strpos( $features_page, '[themisdb_v3_feature_cards' ),
     'Features page leads with the interactive comparison before detail cards'
 );
 pulse_layout_check(
     false !== strpos( $features_page, 'tv3-feature-details' )
         && false !== strpos( $features_page, 'Fähigkeiten im Detail' ),
     'Feature detail cards have a clear secondary role and heading'
+);
+pulse_layout_check(
+    false !== strpos( $features_page, 'category="all"' )
+        && false !== strpos( $features_page, 'filterable="yes"' ),
+    'Features page starts with the complete capability landscape and visible category controls'
 );
 $downloads_template = file_get_contents( $theme_directory . '/templates/page-downloads.html' );
 pulse_layout_check(
