@@ -254,6 +254,12 @@ pulse_layout_check(
         'Download section provides three artifact paths before four prioritized artifacts'
 );
 pulse_layout_check(
+        false !== strpos( $front_page, 'Aktive Regionen mit datensparsamer Telemetrie' )
+            && 3 === substr_count( $front_page, 'tv3-network-status-item">' )
+            && false !== strpos( $front_page, '[themisdb_global_network_map' ),
+        'Network map is framed by privacy-safe regional telemetry context'
+);
+pulse_layout_check(
     false !== strpos( $front_page, 'tv3-docs-paths' )
         && 3 === substr_count( $front_page, 'class="tv3-docs-path"' )
         && false !== strpos( $front_page, '[themisdb_v3_docs_cards limit="6"' ),

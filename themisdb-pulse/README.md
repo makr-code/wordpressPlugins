@@ -2,7 +2,7 @@
 
 **WordPress Block Theme (Full Site Editing)** für ThemisDB — inspiriert von [postgresql.org](https://www.postgresql.org/) und [Microsoft Azure](https://azure.microsoft.com/de-de/).
 
-Version: **3.7.5** | Requires WordPress: **7.1+** | PHP: **7.4+**
+Version: **3.7.6** | Requires WordPress: **7.1+** | PHP: **7.4+**
 
 ---
 

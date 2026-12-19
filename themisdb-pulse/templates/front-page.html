@@ -164,8 +164,14 @@
 
 <!-- wp:group {"tagName":"div","className":"wp-block-group tv3-network-map-section has-global-padding is-layout-constrained"} -->
 <div class="wp-block-group tv3-network-map-section tv3-section-secondary has-global-padding is-layout-constrained">
-    <p class="has-text-align-center tv3-download-kicker-wrap"><span class="tv3-download-kicker">Worldwide</span></p>
-    <h2 class="wp-block-heading has-text-align-center tv3-download-title">Global heatmap of ThemisDB instances</h2>
+    <p class="has-text-align-center tv3-download-kicker-wrap"><span class="tv3-download-kicker">Netzwerkstatus</span></p>
+    <h2 class="wp-block-heading has-text-align-center tv3-download-title">Aktive Regionen mit datensparsamer Telemetrie</h2>
+    <p class="has-text-align-center tv3-download-subtitle">Nur aggregierte Signale nach Region. Keine öffentlichen IP-Adressen, keine Hostnamen und keine personenbezogenen Nutzungsprofile.</p>
+    <div class="tv3-network-status-strip" aria-label="Telemetrie-Einordnung">
+        <div class="tv3-network-status-item"><strong>Regional aggregiert</strong><span>Instanzen werden gemeinsam je Zeitzonen-Hub dargestellt.</span></div>
+        <div class="tv3-network-status-item"><strong>Privacy by design</strong><span>Keine Host- oder Kundenidentifikation in der öffentlichen Ausgabe.</span></div>
+        <div class="tv3-network-status-item"><strong>Live-kontextualisiert</strong><span>Aktualität und Status kommen aus dem Telemetrie-Plugin.</span></div>
+    </div>
     <!-- wp:shortcode -->[themisdb_global_network_map height="520"]<!-- /wp:shortcode -->
 </div>
 <!-- /wp:group -->
