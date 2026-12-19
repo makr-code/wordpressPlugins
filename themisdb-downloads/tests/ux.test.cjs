@@ -17,3 +17,13 @@ test('download notices expose status and primary controls meet touch target size
     assert.match(css, /\.copy-hash-button[\s\S]*?min-height:\s*44px/);
     assert.match(css, /\.release-checksums summary[\s\S]*?min-height:\s*44px/);
 });
+
+test('Mermaid diagram assets are bundled locally', () => {
+    const plugin = fs.readFileSync(path.resolve(__dirname, '..', 'themisdb-downloads.php'), 'utf8');
+    assert.match(plugin, /assets\/vendor\/mermaid\.min\.js/);
+    assert.doesNotMatch(plugin, /cdn\.jsdelivr|cdnjs\.cloudflare/);
+    assert.equal(
+        fs.existsSync(path.resolve(__dirname, '..', 'assets', 'vendor', 'mermaid.min.js')),
+        true
+    );
+});

@@ -4,7 +4,7 @@
  * Plugin URI: https://github.com/makr-code/wordpressPlugins
  * Update URI: https://github.com/makr-code/wordpressPlugins
  * Description: Plugin for ThemisDB.
- * Version: 1.0.3
+ * Version: 1.0.4
  * Author: makr-code
  * Author URI: https://github.com/makr-code/wordpressPlugins
  * License: MIT
@@ -65,7 +65,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Plugin constants
-define('THEMISDB_RT_VERSION', '1.0.3');
+define('THEMISDB_RT_VERSION', '1.0.4');
 define('THEMISDB_RT_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('THEMISDB_RT_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('THEMISDB_RT_PLUGIN_FILE', __FILE__);
@@ -112,12 +112,11 @@ function themisdb_rt_enqueue_scripts() {
         return;
     }
 
-    // Mermaid.js from CDN
     wp_enqueue_script(
         'mermaid-js',
-        'https://cdn.jsdelivr.net/npm/mermaid@10.0.0/dist/mermaid.min.js',
+        THEMISDB_RT_PLUGIN_URL . 'assets/vendor/mermaid.min.js',
         array(),
-        '10.0.0',
+        '10.9.8',
         true
     );
     
@@ -154,17 +153,6 @@ function themisdb_rt_enqueue_scripts() {
     ));
 }
 add_action('wp_enqueue_scripts', 'themisdb_rt_enqueue_scripts');
-
-/**
- * Add crossorigin attribute to CDN scripts for SRI readiness.
- */
-function themisdb_rt_add_crossorigin_scripts($tag, $handle, $src) {
-    if ($handle === 'mermaid-js') {
-        return str_replace('<script ', '<script crossorigin="anonymous" ', $tag);
-    }
-    return $tag;
-}
-add_filter('script_loader_tag', 'themisdb_rt_add_crossorigin_scripts', 10, 3);
 
 
 /**
