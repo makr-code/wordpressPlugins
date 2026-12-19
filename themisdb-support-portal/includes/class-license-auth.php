@@ -117,9 +117,23 @@ class ThemisDB_Support_License_Auth {
     public function handle_license_auth() {
         check_ajax_referer('themisdb_support_nonce', 'nonce');
 
+        if (self::auth_attempts_exceeded()) {
+            wp_send_json_error(array(
+                'message' => __('Zu viele fehlgeschlagene Lizenzanmeldungen. Bitte später erneut versuchen.', 'themisdb-support-portal'),
+            ), 429);
+        }
+
         $file_content = isset($_POST['license_file_content']) ? wp_unslash($_POST['license_file_content']) : '';
 
+        if (!is_string($file_content) || strlen($file_content) > 65536) {
+            self::record_auth_failure();
+            wp_send_json_error(array(
+                'message' => __('Lizenzdatei ist zu groß oder ungültig.', 'themisdb-support-portal'),
+            ), 413);
+        }
+
         if (empty($file_content)) {
+            self::record_auth_failure();
             wp_send_json_error(array(
                 'message' => __('Lizenzdatei ist leer', 'themisdb-support-portal'),
             ));
@@ -128,6 +142,7 @@ class ThemisDB_Support_License_Auth {
         $result = self::authenticate_with_license_file($file_content);
 
         if (empty($result['success'])) {
+            self::record_auth_failure();
             wp_send_json_error(array(
                 'message' => isset($result['error'])
                     ? $result['error']
@@ -135,12 +150,31 @@ class ThemisDB_Support_License_Auth {
             ));
         }
 
+        self::clear_auth_failures();
         $redirect = get_option('themisdb_support_redirect_url', home_url('/support/'));
 
         wp_send_json_success(array(
             'message'  => __('Erfolgreich mit Lizenz angemeldet!', 'themisdb-support-portal'),
             'redirect' => $redirect,
         ));
+    }
+
+    private static function auth_attempts_exceeded() {
+        return (int) get_transient(self::auth_failure_key()) >= 10;
+    }
+
+    private static function record_auth_failure() {
+        $key = self::auth_failure_key();
+        set_transient($key, (int) get_transient($key) + 1, 30 * MINUTE_IN_SECONDS);
+    }
+
+    private static function clear_auth_failures() {
+        delete_transient(self::auth_failure_key());
+    }
+
+    private static function auth_failure_key() {
+        $ip = isset($_SERVER['REMOTE_ADDR']) ? sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'])) : 'unknown';
+        return 'themisdb_support_auth_fail_' . substr(hash_hmac('sha256', $ip, wp_salt('nonce')), 0, 32);
     }
 
     /**

@@ -641,9 +641,16 @@ class ThemisDB_Support_Shortcodes {
         $message = isset($_POST['message']) ? sanitize_textarea_field(wp_unslash($_POST['message'])) : '';
         $priority = isset($_POST['priority']) ? sanitize_text_field($_POST['priority']) : 'normal';
 
-        if (empty($subject) || empty(trim($message))) {
+        $priority = sanitize_key($priority);
+        if (
+            empty($subject) ||
+            strlen($subject) > 255 ||
+            empty(trim($message)) ||
+            strlen($message) > 10000 ||
+            !in_array($priority, array('low', 'normal', 'high', 'urgent'), true)
+        ) {
             wp_send_json_error(array(
-                'message' => __('Bitte füllen Sie Betreff und Nachricht aus.', 'themisdb-support-portal'),
+                'message' => __('Bitte gültige Ticketdaten mit maximal 255 Zeichen Betreff und 10.000 Zeichen Nachricht eingeben.', 'themisdb-support-portal'),
             ));
         }
 
@@ -1647,6 +1654,10 @@ class ThemisDB_Support_Shortcodes {
         $type   = isset($_POST['request_type']) ? sanitize_key((string) wp_unslash($_POST['request_type'])) : '';
         $reason = isset($_POST['reason'])       ? sanitize_textarea_field((string) wp_unslash($_POST['reason'])) : '';
         $customer_context = $this->get_current_customer_context();
+
+        if (strlen($reason) > 10000) {
+            wp_send_json_error(array('message' => __('Der Begründungstext darf maximal 10.000 Zeichen lang sein.', 'themisdb-support-portal')), 400);
+        }
 
         // Resolve license ID from order plugin
         $license_id = $this->get_current_customer_license_id($customer_context);
