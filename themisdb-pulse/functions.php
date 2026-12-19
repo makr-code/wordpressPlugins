@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-define( 'THEMISDB_PULSE_VERSION', '3.7.6' );
+define( 'THEMISDB_PULSE_VERSION', '3.7.7' );
 
 // Required plugin map: slug => main plugin file path.
 define(
@@ -3666,7 +3666,7 @@ function themisdb_v3_render_docs_cards_shortcode( $atts = array() ) {
     ob_start();
     ?>
     <div class="tv3-docs-grid-cards">
-        <?php foreach ( $posts as $post ) :
+        <?php foreach ( $posts as $post_index => $post ) :
             $title       = wp_kses_post( $post->post_title );
             $description = themisdb_v3_get_card_description( $post->ID, $post->post_title, $words );
             $permalink   = esc_url( get_permalink( $post->ID ) );
@@ -3809,7 +3809,9 @@ function themisdb_v3_render_blog_cards_shortcode( $atts = array() ) {
                 $post_tags = array();
             }
             $is_priority = ! empty( array_intersect( (array) $post_tags, array_keys( $priority_tag_lookup ) ) );
-            $card_class  = 'wp-block-group tv3-docs-grid-card' . ( $is_priority ? ' is-priority' : '' );
+            $card_class  = 'wp-block-group tv3-docs-grid-card'
+                . ( $is_priority ? ' is-priority' : '' )
+                . ( 0 === (int) $post_index ? ' tv3-blog-card--lead' : '' );
             $thumb_url   = get_the_post_thumbnail_url( $post_id, 'medium_large' );
             if ( empty( $thumb_url ) ) {
                 $thumb_url = themisdb_v3_get_post_placeholder_image_url( $post_id, $title, 'blog' );

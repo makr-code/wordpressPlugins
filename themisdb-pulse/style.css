@@ -4,7 +4,7 @@ Theme URI: https://github.com/makr-code/wordpressPlugins
 Author: ThemisDB Team
 Author URI: https://github.com/makr-code
 Description: Moderne v3-Basis für redaktionelle Inhalte, lokale Qualitätssicherung und neue UI-Iterationen.
-Version: 3.7.6
+Version: 3.7.7
 Requires at least: 7.1
 Tested up to: 7.1
 Requires PHP: 7.4
@@ -9962,6 +9962,26 @@ body.admin-bar .tv3-reading-progress__label {
     grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+.tv3-blog-grid-cards .tv3-blog-card--lead {
+    grid-column: span 2;
+    grid-row: span 2;
+}
+
+.tv3-blog-grid-cards .tv3-blog-card--lead .tv3-blog-grid-card-media img {
+    height: clamp(280px, 34vw, 390px);
+}
+
+.tv3-blog-grid-cards .tv3-blog-card--lead .tv3-docs-grid-card-title {
+    font-size: clamp(1.35rem, 2.4vw, 2rem);
+    line-height: 1.12;
+}
+
+.tv3-blog-grid-cards .tv3-blog-card--lead .tv3-docs-grid-card-text {
+    max-width: 64ch;
+    font-size: 1rem;
+    line-height: 1.65;
+}
+
 .tv3-docs-grid-card {
     display: flex;
     flex-direction: column;
@@ -10443,6 +10463,11 @@ body.admin-bar .tv3-reading-progress__label {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
+    .tv3-blog-grid-cards .tv3-blog-card--lead {
+        grid-column: span 2;
+        grid-row: auto;
+    }
+
     .tv3-front-main.tv3-layout-editorial .tv3-query-front .tv3-post-grid,
     .tv3-front-main.tv3-layout-editorial-tight .tv3-query-front .tv3-post-grid,
     .tv3-front-main.tv3-layout-masonry-lite .tv3-query-front .tv3-post-grid,
@@ -10573,6 +10598,10 @@ body.admin-bar .tv3-reading-progress__label {
     .tv3-docs-grid-cards,
     .tv3-blog-grid-cards {
         grid-template-columns: 1fr;
+    }
+
+    .tv3-blog-grid-cards .tv3-blog-card--lead {
+        grid-column: auto;
     }
 
     .tv3-card-toolbar-row {

@@ -260,6 +260,11 @@ pulse_layout_check(
         'Network map is framed by privacy-safe regional telemetry context'
 );
 pulse_layout_check(
+        false !== strpos( file_get_contents( $theme_directory . '/functions.php' ), 'tv3-blog-card--lead' )
+            && false !== strpos( file_get_contents( $theme_directory . '/style.css' ), '.tv3-blog-grid-cards .tv3-blog-card--lead' ),
+        'Home blog uses a lead article with responsive secondary stories'
+);
+pulse_layout_check(
     false !== strpos( $front_page, 'tv3-docs-paths' )
         && 3 === substr_count( $front_page, 'class="tv3-docs-path"' )
         && false !== strpos( $front_page, '[themisdb_v3_docs_cards limit="6"' ),
