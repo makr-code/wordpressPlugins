@@ -182,9 +182,22 @@ class ThemisDB_Theme_Updater {
 
         $themes_dir  = trailingslashit( get_theme_root() );
         $destination = $themes_dir . $this->theme_slug;
+        $installed   = untrailingslashit( (string) $result['destination'] );
+        $target      = untrailingslashit( $destination );
 
-        $wp_filesystem->move( $result['destination'], $destination );
-        $result['destination'] = $destination;
+        if ( wp_normalize_path( $installed ) === wp_normalize_path( $target ) ) {
+            $result['destination'] = $target;
+            return $result;
+        }
+
+        if ( ! $wp_filesystem->move( $installed, $target ) ) {
+            return new WP_Error(
+                'themisdb_theme_move_failed',
+                sprintf( 'Could not move the %s theme to its canonical directory.', $this->theme_slug )
+            );
+        }
+
+        $result['destination'] = $target;
 
         return $result;
     }
