@@ -3,7 +3,7 @@
  * Plugin Name: Chimera Benchmark Data
  * Plugin URI: https://github.com/makr-code/wordpressPlugins
  * Description: Verwaltung und Bereitstellung von Chimera Benchmark-Daten inklusive Admin-Erfassung, CSV-Import, REST-API und Frontend-Shortcode.
- * Version: 1.0.0
+ * Version: 1.0.1
  * Author: ThemisDB Team
  * Author URI: https://github.com/makr-code/wordpressPlugins
  * License: MIT
@@ -31,6 +31,8 @@ define('CHIMERA_BENCHMARK_DATA_DIR', plugin_dir_path(__FILE__));
 require_once CHIMERA_BENCHMARK_DATA_DIR . 'includes/class-chimera-benchmark-list-table.php';
 
 class Chimera_Benchmark_Data_Plugin {
+    const MAX_IMPORT_BYTES = 5242880;
+    const MAX_IMPORT_ROWS = 10000;
 
     const OPTION_DB_VERSION = 'chimera_benchmark_data_db_version';
     const DB_VERSION = '1.0.0';
@@ -655,17 +657,17 @@ class Chimera_Benchmark_Data_Plugin {
         foreach ($rows as $row) {
             fputcsv($out, array(
                 $row['id'],
-                $row['benchmark_name'],
-                $row['workload'],
-                $row['dataset_size'],
-                $row['engine'],
-                $row['environment'],
-                $row['metric_name'],
-                $row['metric_unit'],
+                $this->csv_safe_value($row['benchmark_name']),
+                $this->csv_safe_value($row['workload']),
+                $this->csv_safe_value($row['dataset_size']),
+                $this->csv_safe_value($row['engine']),
+                $this->csv_safe_value($row['environment']),
+                $this->csv_safe_value($row['metric_name']),
+                $this->csv_safe_value($row['metric_unit']),
                 $row['metric_value'],
                 $row['run_at'],
-                $row['notes'],
-                $row['metadata'],
+                $this->csv_safe_value($row['notes']),
+                $this->csv_safe_value($row['metadata']),
                 $row['created_at'],
                 $row['updated_at'],
             ));
@@ -764,7 +766,14 @@ class Chimera_Benchmark_Data_Plugin {
 
         check_admin_referer('chimera_benchmark_import_csv');
 
-        if (empty($_FILES['chimera_csv']['tmp_name'])) {
+        if (
+            empty($_FILES['chimera_csv']['tmp_name']) ||
+            !isset($_FILES['chimera_csv']['error'], $_FILES['chimera_csv']['size'], $_FILES['chimera_csv']['name']) ||
+            (int) $_FILES['chimera_csv']['error'] !== UPLOAD_ERR_OK ||
+            !is_uploaded_file($_FILES['chimera_csv']['tmp_name']) ||
+            (int) $_FILES['chimera_csv']['size'] > self::MAX_IMPORT_BYTES ||
+            strtolower(pathinfo(sanitize_file_name($_FILES['chimera_csv']['name']), PATHINFO_EXTENSION)) !== 'csv'
+        ) {
             $this->redirect_admin('error');
         }
 
@@ -786,13 +795,15 @@ class Chimera_Benchmark_Data_Plugin {
 
         $inserted = 0;
         $failed = 0;
-
-        global $wpdb;
-        $table = $this->table_name();
+        $records = array();
 
         while (($row = fgetcsv($handle)) !== false) {
             if (!is_array($row) || empty(array_filter($row, 'strlen'))) {
                 continue;
+            }
+            if (count($records) >= self::MAX_IMPORT_ROWS) {
+                fclose($handle);
+                $this->redirect_admin('error');
             }
 
             $assoc = array();
@@ -805,7 +816,14 @@ class Chimera_Benchmark_Data_Plugin {
                 $failed++;
                 continue;
             }
+            $records[] = $record;
+        }
 
+        fclose($handle);
+
+        global $wpdb;
+        $table = $this->table_name();
+        foreach ($records as $record) {
             $ok = $wpdb->insert($table, $record, array('%s', '%s', '%s', '%s', '%s', '%s', '%s', '%f', '%s', '%s', '%s'));
             if ($ok) {
                 $inserted++;
@@ -813,8 +831,6 @@ class Chimera_Benchmark_Data_Plugin {
                 $failed++;
             }
         }
-
-        fclose($handle);
 
         wp_safe_redirect(add_query_arg(array(
             'page'           => 'chimera-benchmark-data',
@@ -824,6 +840,11 @@ class Chimera_Benchmark_Data_Plugin {
             'failed'         => $failed,
         ), admin_url('admin.php')));
         exit;
+    }
+
+    private function csv_safe_value($value) {
+        $value = (string) $value;
+        return preg_match('/^[=+\-@\t\r]/', $value) ? "'" . $value : $value;
     }
 
     private function normalize_record($input) {

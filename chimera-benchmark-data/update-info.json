@@ -1,0 +1,12 @@
+{
+  "name": "Chimera Benchmark Data",
+  "version": "1.0.1",
+  "homepage": "https://github.com/makr-code/wordpressPlugins",
+  "description": "Verwaltung und Bereitstellung von Chimera-Benchmarkdaten mit CSV-Import und Visualisierung.",
+  "author": "ThemisDB Team",
+  "author_uri": "https://github.com/makr-code/wordpressPlugins",
+  "requires": "5.8",
+  "tested": "6.7",
+  "requires_php": "7.4",
+  "lifecycle": "active"
+}
