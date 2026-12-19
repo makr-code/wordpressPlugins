@@ -66,12 +66,19 @@ test('live search escapes REST content and rejects unsafe protocols', () => {
 test('runtime assets are local and do not depend on frontend CDNs', () => {
     const functions = fs.readFileSync(path.join(root, 'functions.php'), 'utf8');
     const highlight = fs.readFileSync(path.join(root, 'assets', 'js', 'code-highlight.js'), 'utf8');
+    const highlightBrowserBundle = fs.readFileSync(
+        path.join(root, 'assets', 'vendor', 'highlightjs', 'highlight.min.js'),
+        'utf8'
+    );
 
     assert.doesNotMatch(functions, /cdnjs\.cloudflare|cdn\.jsdelivr/);
     assert.doesNotMatch(highlight, /cdn\.jsdelivr/);
-    assert.match(functions, /highlight-common\.min\.js/);
+    assert.match(functions, /highlight\.min\.js/);
+    assert.doesNotMatch(functions, /highlight-common\.min\.js/);
+    assert.match(highlightBrowserBundle, /^\/\*![\s\S]*\bvar hljs=function/);
+    assert.doesNotMatch(highlightBrowserBundle, /\brequire\s*\(/);
     assert.equal(
-        fs.existsSync(path.join(root, 'assets', 'vendor', 'highlightjs', 'highlight-common.min.js')),
+        fs.existsSync(path.join(root, 'assets', 'vendor', 'highlightjs', 'highlight.min.js')),
         true
     );
 });

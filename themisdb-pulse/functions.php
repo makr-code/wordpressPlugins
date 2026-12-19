@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-define( 'THEMISDB_PULSE_VERSION', '3.6.2' );
+define( 'THEMISDB_PULSE_VERSION', '3.6.3' );
 
 // Required plugin map: slug => main plugin file path.
 define(
@@ -4798,7 +4798,7 @@ function themisdb_v3_enqueue_assets() {
     $kernthese_js_ver      = file_exists( $kernthese_js_file ) ? (string) filemtime( $kernthese_js_file ) : THEMISDB_PULSE_VERSION;
     $code_highlight_js_file = get_template_directory() . '/assets/js/code-highlight.js';
     $code_highlight_js_ver  = file_exists( $code_highlight_js_file ) ? (string) filemtime( $code_highlight_js_file ) : THEMISDB_PULSE_VERSION;
-    $highlight_js_file      = get_template_directory() . '/assets/vendor/highlightjs/highlight-common.min.js';
+    $highlight_js_file      = get_template_directory() . '/assets/vendor/highlightjs/highlight.min.js';
     $highlight_js_ver       = file_exists( $highlight_js_file ) ? (string) filemtime( $highlight_js_file ) : THEMISDB_PULSE_VERSION;
     $image_lightbox_js_file = get_template_directory() . '/assets/js/image-lightbox.js';
     $image_lightbox_js_ver  = file_exists( $image_lightbox_js_file ) ? (string) filemtime( $image_lightbox_js_file ) : THEMISDB_PULSE_VERSION;
@@ -4900,7 +4900,7 @@ function themisdb_v3_enqueue_assets() {
         );
         wp_enqueue_script(
             'themisdb-v3-highlightjs',
-            get_template_directory_uri() . '/assets/vendor/highlightjs/highlight-common.min.js',
+            get_template_directory_uri() . '/assets/vendor/highlightjs/highlight.min.js',
             array(),
             $highlight_js_ver,
             true
