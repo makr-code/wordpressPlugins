@@ -26,7 +26,6 @@ plugin_info = {
     'themisdb-gallery': ('1.0.1', '1.0.0'),
     'themisdb-github-bridge': ('1.0.1', '1.0.0'),
     'themisdb-graph-navigation': ('1.0.1', '1.0.0'),
-    'themisdb-horizon': ('1.0.1', '1.0.0'),
     'themisdb-order-request': ('1.0.1', '1.0.0'),
     'themisdb-persistent-podcast-player': ('1.0.1', '1.0.0'),
     'themisdb-quality-meter': ('1.0.1', '1.0.0'),

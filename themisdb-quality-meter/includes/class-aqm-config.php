@@ -15,7 +15,7 @@ class AQM_Config {
 
     /**
      * Präfix für alle Post-Meta-Keys.
-     * Default: 'tv3_' (Rückwärtskompatibilität zu themisdb-theme-v3).
+     * Default: 'tv3_' (kompatibel mit den gemeinsamen Pulse-Bewertungsmetadaten).
      * Überschreiben: add_filter('aqm_meta_prefix', fn() => 'mysite_');
      */
     public static function prefix(): string {

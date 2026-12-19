@@ -118,7 +118,7 @@ und Suche. Die Zielinstallation kann mit `WORDPRESS_URL` angepasst werden.
 3. Wähle **ThemisDB Pulse** und klicke **Aktivieren**.
 4. Navigiere zu **Darstellung → Editor** (Site Editor), um Header, Footer und Startseite anzupassen.
 
-> ⚠️ `themisdb-theme-v2` und `themisdb-theme` bleiben unverändert und können jederzeit reaktiviert werden.
+> `themisdb-pulse` ist das einzige unterstützte Quell-Theme. Ältere Theme-Derivate wurden aus dem Repository entfernt.
 
 ---
 

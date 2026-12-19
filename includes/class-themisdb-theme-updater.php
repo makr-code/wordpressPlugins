@@ -45,7 +45,7 @@ class ThemisDB_Theme_Updater {
     /**
      * Initialise the updater and register WordPress hooks.
      *
-     * @param string $theme_slug  Theme directory name (e.g. "themisdb-theme-v3").
+     * @param string $theme_slug  Theme directory name (e.g. "themisdb-pulse").
      * @param string $version     Currently installed version string.
      * @param string $username    GitHub account (default: makr-code).
      * @param string $repository  GitHub repository (default: wordpressPlugins).
@@ -400,8 +400,8 @@ class ThemisDB_Theme_Updater {
      * Check whether a release tag belongs to this theme.
      *
      * Supported formats:
-     *   themisdb-theme-v3/v3.1.0
-     *   themisdb-theme-v3-v3.1.0
+     *   themisdb-pulse/v3.1.0
+     *   themisdb-pulse-v3.1.0
      *
      * @param string $tag_name
      * @return bool

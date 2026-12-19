@@ -128,19 +128,13 @@ jobs:
           echo "zip_file=${ZIP_FILE}" >> "$GITHUB_OUTPUT"
 
       - name: Theme inline-style gate
-        if: ${{ steps.validate.outputs.theme_slug == 'themisdb-pulse' || steps.validate.outputs.theme_slug == 'themisdb-theme-v3' }}
+        if: ${{ steps.validate.outputs.theme_slug == 'themisdb-pulse' }}
         shell: pwsh
         run: |
           ./scripts/check-theme-inline-styles.ps1 -ThemePath ${{ steps.validate.outputs.theme_dir }} -MaxAllowed 0
 
       - name: Pulse theme wp:html gate
         if: ${{ steps.validate.outputs.theme_slug == 'themisdb-pulse' }}
-        shell: pwsh
-        run: |
-          ./scripts/check-theme-wp-html-blocks.ps1 -ThemePath ${{ steps.validate.outputs.theme_dir }} -MaxAllowed 0
-
-      - name: v3 theme wp:html gate
-        if: ${{ steps.validate.outputs.theme_slug == 'themisdb-theme-v3' }}
         shell: pwsh
         run: |
           ./scripts/check-theme-wp-html-blocks.ps1 -ThemePath ${{ steps.validate.outputs.theme_dir }} -MaxAllowed 0

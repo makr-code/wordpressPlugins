@@ -35,7 +35,7 @@ Ziel: Plugins liefern Funktionen/Daten, Themes liefern Darstellung.
 
 ## Bereits umgesetzt im Theme
 
-- Theme-owned Integrations-Tags und Hook-Schnittstellen dokumentiert in `themisdb-theme/PLUGIN_INTEGRATION.md`.
+- Theme-owned Integrations-Schnittstellen sind in `themisdb-pulse/SoC_WORDPRESS_GUIDELINES.md` dokumentiert.
 - Theme erzwingt Darstellungshoheit fuer bekannte Integrations-Shortcodes.
 - Front-Slider-Plugin laedt bei aktivem ThemisDB-Theme keine eigene Frontend-Darstellungs-CSS mehr und bietet jetzt eine Hook-Pipeline mit aktivem Theme-Adapter.
 - Download-Familie (`themisdb-downloads`, `themisdb-docker-downloads`, `themisdb-compendium-downloads`) laedt Frontend-CSS nur noch als Fallback und bietet HTML-Override-Hooks fuer Theme-Renderer (inkl. `themisdb_latest`, `themisdb_verify`, `themisdb_readme`, `themisdb_changelog`, `themisdb_docker_latest`).

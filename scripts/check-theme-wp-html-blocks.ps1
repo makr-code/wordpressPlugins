@@ -1,5 +1,5 @@
 param(
-    [string]$ThemePath = "themisdb-theme-v3",
+    [string]$ThemePath = "themisdb-pulse",
     [int]$MaxAllowed = 0,
     [string[]]$AllowedHtmlFiles = @()
 )
