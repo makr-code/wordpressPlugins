@@ -169,7 +169,7 @@ class ThemisDB_Wiki_Search {
 
         $query = isset($_POST['query']) ? sanitize_text_field(wp_unslash($_POST['query'])) : '';
         
-        if (empty($query) || strlen($query) < 2) {
+        if (empty($query) || strlen($query) < 2 || strlen($query) > 200) {
             wp_send_json_success(array('results' => array()));
             return;
         }

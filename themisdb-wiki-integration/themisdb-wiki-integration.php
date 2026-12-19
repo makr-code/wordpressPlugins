@@ -4,7 +4,7 @@
  * Plugin URI: https://github.com/makr-code/wordpressPlugins
  * Update URI: https://github.com/makr-code/wordpressPlugins
  * Description: Plugin for ThemisDB.
- * Version: 1.1.3
+ * Version: 1.1.4
  * Author: makr-code
  * Author URI: https://github.com/makr-code/wordpressPlugins
  * License: MIT
@@ -47,7 +47,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Plugin constants
-define('THEMISDB_WIKI_VERSION', '1.1.3');
+define('THEMISDB_WIKI_VERSION', '1.1.4');
 define('THEMISDB_WIKI_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('THEMISDB_WIKI_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('THEMISDB_WIKI_PLUGIN_FILE', __FILE__);
@@ -306,9 +306,12 @@ class ThemisDB_Wiki_Integration {
             'redirects' => 1,
             'titles' => rawurldecode($page),
         ), 'https://' . $language . '.wikipedia.org/w/api.php');
-        $response = wp_remote_get($url, array(
-            'timeout' => 8,
-            'headers' => array('User-Agent' => 'ThemisDB-Wiki-Preview/1.1'),
+        $response = wp_safe_remote_get($url, array(
+            'timeout'             => 8,
+            'redirection'         => 3,
+            'reject_unsafe_urls'  => true,
+            'limit_response_size' => 1024 * 1024,
+            'headers'             => array('User-Agent' => 'ThemisDB-Wiki-Preview/1.1'),
         ));
         if (is_wp_error($response) || 200 !== (int) wp_remote_retrieve_response_code($response)) {
             return new WP_Error('themisdb_wikipedia_unavailable', 'Wikipedia preview unavailable.', array('status' => 503));
