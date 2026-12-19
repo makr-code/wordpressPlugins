@@ -4,7 +4,7 @@ Theme URI: https://github.com/makr-code/wordpressPlugins
 Author: ThemisDB Team
 Author URI: https://github.com/makr-code
 Description: Moderne v3-Basis für redaktionelle Inhalte, lokale Qualitätssicherung und neue UI-Iterationen.
-Version: 3.6.7
+Version: 3.6.8
 Requires at least: 7.1
 Tested up to: 7.1
 Requires PHP: 7.4
@@ -5059,6 +5059,16 @@ body:has(.tv3-header-split-left .is-menu-open) .site-header {
     color: #647e96;
     font-size: 0.95rem;
     line-height: 1.65;
+}
+
+.tv3-feature-explorer-actions {
+    justify-content: center;
+    margin-top: clamp(1.75rem, 4vw, 3rem);
+}
+
+.tv3-feature-explorer-primary .wp-block-button__link,
+.tv3-feature-explorer-secondary .wp-block-button__link {
+    min-height: 44px;
 }
 
 .tv3-doku-card-meta {

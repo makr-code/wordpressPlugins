@@ -235,6 +235,13 @@ pulse_layout_check(
         && false !== strpos( $features_page, 'filterable="yes"' ),
     'Features page starts with the complete capability landscape and visible category controls'
 );
+$front_page = file_get_contents( $theme_directory . '/templates/front-page.html' );
+pulse_layout_check(
+    false !== strpos( $front_page, 'Capability-Landschaft erkunden' )
+        && false !== strpos( $front_page, 'href="/features/"' )
+        && false !== strpos( $front_page, 'href="/docs/"' ),
+    'Front page links feature discovery to the WebGPU landscape and documentation'
+);
 $downloads_template = file_get_contents( $theme_directory . '/templates/page-downloads.html' );
 pulse_layout_check(
     false !== strpos( $downloads_template, '[themisdb_downloads]' )
