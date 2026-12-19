@@ -242,6 +242,16 @@ pulse_layout_check(
         && false !== strpos( $front_page, 'href="/docs/"' ),
     'Front page links feature discovery to the WebGPU landscape and documentation'
 );
+pulse_layout_check(
+    strpos( $front_page, 'tv3-infrastructure-hero' ) < strpos( $front_page, 'themisdb_front_slider' )
+        && false !== strpos( $front_page, 'autoplay="no"' ),
+    'Front page establishes the product hero before a non-autoplay highlight feed'
+);
+pulse_layout_check(
+    1 === substr_count( $front_page, '<h1' )
+        && false !== strpos( $front_page, 'docker pull themisdb/themisdb:v3-latest' ),
+    'Front page hero owns the single H1 and exposes a concrete start command'
+);
 $pulse_pricing_copy = file_get_contents( $theme_directory . '/patterns/pricing-section.php' );
 pulse_layout_check(
     false !== strpos( $front_page, 'Cloud oder Enterprise' )

@@ -4,7 +4,7 @@ Theme URI: https://github.com/makr-code/wordpressPlugins
 Author: ThemisDB Team
 Author URI: https://github.com/makr-code
 Description: Moderne v3-Basis für redaktionelle Inhalte, lokale Qualitätssicherung und neue UI-Iterationen.
-Version: 3.6.10
+Version: 3.7.0
 Requires at least: 7.1
 Tested up to: 7.1
 Requires PHP: 7.4
@@ -284,6 +284,171 @@ main h3 { font-size: clamp(1.2rem, 1.05rem + 0.8vw, 1.55rem); }
     background: transparent;
     box-shadow: none;
     overflow: visible;
+}
+
+.tv3-infrastructure-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.08fr) minmax(340px, 0.92fr);
+    gap: clamp(2rem, 6vw, 6rem);
+    align-items: center;
+    min-height: min(720px, 78vh);
+    padding: clamp(4rem, 8vw, 7rem) clamp(1rem, 4vw, 3rem);
+    color: #f8fafc;
+    background:
+        radial-gradient(circle at 82% 18%, rgba(80, 230, 255, 0.15), transparent 28%),
+        radial-gradient(circle at 72% 82%, rgba(139, 92, 246, 0.12), transparent 34%),
+        linear-gradient(135deg, #071426 0%, #0b223d 60%, #103e4e 100%);
+}
+
+.tv3-infrastructure-hero__copy {
+    min-width: 0;
+}
+
+.tv3-infrastructure-hero__eyebrow,
+.tv3-frontpage-highlights__label {
+    margin: 0 0 1rem;
+    color: #67e8f9;
+    font-size: 0.76rem;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.tv3-infrastructure-hero__title {
+    max-width: 14ch;
+    margin: 0;
+    color: #ffffff;
+    font-size: clamp(2.6rem, 5.8vw, 5.4rem);
+    line-height: 0.98;
+    letter-spacing: -0.045em;
+}
+
+.tv3-infrastructure-hero__lead {
+    max-width: 64ch;
+    margin: 1.5rem 0 0;
+    color: #cbd8e8;
+    font-size: clamp(1rem, 1.6vw, 1.25rem);
+    line-height: 1.7;
+}
+
+.tv3-infrastructure-hero__actions {
+    margin-top: 2rem;
+}
+
+.tv3-infrastructure-hero__primary .wp-block-button__link,
+.tv3-infrastructure-hero__secondary .wp-block-button__link {
+    min-height: 48px;
+}
+
+.tv3-infrastructure-hero__primary .wp-block-button__link {
+    background: #22d3c5;
+    color: #042f2e;
+    border-color: #22d3c5;
+}
+
+.tv3-infrastructure-hero__secondary .wp-block-button__link {
+    color: #e2e8f0;
+    border-color: rgba(226, 232, 240, 0.38);
+}
+
+.tv3-infrastructure-hero__command {
+    display: flex;
+    gap: 0.75rem;
+    max-width: 36rem;
+    margin-top: 1.5rem;
+    padding: 0.9rem 1rem;
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    border-radius: 12px;
+    background: rgba(2, 8, 23, 0.62);
+    color: #a7f3d0;
+    font-family: var(--wp--preset--font-family--mono, monospace);
+    overflow-wrap: anywhere;
+}
+
+.tv3-infrastructure-hero__system {
+    position: relative;
+    display: grid;
+    gap: 1rem;
+}
+
+.tv3-infrastructure-node {
+    position: relative;
+    display: grid;
+    gap: 0.35rem;
+    padding: clamp(1.25rem, 3vw, 2rem);
+    border: 1px solid rgba(148, 190, 220, 0.28);
+    border-radius: 20px;
+    background: rgba(9, 28, 49, 0.76);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.18);
+    backdrop-filter: blur(12px);
+}
+
+.tv3-infrastructure-node::before {
+    content: '';
+    position: absolute;
+    inset: 1.15rem auto auto -0.35rem;
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 50%;
+    background: #5eead4;
+    box-shadow: 0 0 24px rgba(94, 234, 212, 0.8);
+}
+
+.tv3-infrastructure-node__label {
+    color: #67e8f9;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.tv3-infrastructure-node strong {
+    color: #f8fafc;
+    font-size: clamp(0.9rem, 1.5vw, 1.08rem);
+    line-height: 1.5;
+}
+
+.tv3-infrastructure-node--retrieval {
+    margin-left: clamp(0rem, 5vw, 3rem);
+}
+
+.tv3-infrastructure-node--operations {
+    margin-left: clamp(0rem, 10vw, 6rem);
+}
+
+.tv3-infrastructure-link {
+    width: 1px;
+    height: 1rem;
+    margin-left: 50%;
+    background: linear-gradient(#67e8f9, transparent);
+}
+
+.tv3-frontpage-highlights {
+    padding: 1.25rem 0 0;
+}
+
+.tv3-frontpage-highlights__label {
+    max-width: 1200px;
+    margin-inline: auto;
+    color: var(--tv3-accent-primary, #0078d4);
+    text-align: left;
+}
+
+@media (max-width: 780px) {
+    .tv3-infrastructure-hero {
+        grid-template-columns: 1fr;
+        min-height: 0;
+        padding-block: 4rem;
+    }
+
+    .tv3-infrastructure-hero__title {
+        font-size: clamp(2.45rem, 13vw, 4rem);
+    }
+
+    .tv3-infrastructure-node--retrieval,
+    .tv3-infrastructure-node--operations {
+        margin-left: 0;
+    }
 }
 
 .tv3-frontpage-hero-shell > .wp-block-group,

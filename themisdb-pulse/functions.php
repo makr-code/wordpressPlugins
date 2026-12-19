@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-define( 'THEMISDB_PULSE_VERSION', '3.6.10' );
+define( 'THEMISDB_PULSE_VERSION', '3.7.0' );
 
 // Required plugin map: slug => main plugin file path.
 define(

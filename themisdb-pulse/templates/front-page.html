@@ -2,22 +2,63 @@
 
 <!-- wp:template-part {"slug":"announcement-bar","area":"uncategorized","tagName":"div","className":"tv3-announcement-slot"} /-->
 
-<!-- wp:group {"tagName":"section","className":"tv3-frontpage-hero-shell tv3-hero-slider-shell","layout":{"type":"constrained","contentSize":"1400px"}} -->
-<div class="wp-block-group tv3-frontpage-hero-shell tv3-hero-slider-shell">
-<!-- wp:shortcode -->[themisdb_front_slider posts="5" interval="5000" autoplay="yes" excerpt="yes" date="yes" cat_label="yes"]<!-- /wp:shortcode -->
-</div>
+<!-- wp:group {"tagName":"main","anchor":"wp--skip-link--target","className":"site-main tv3-front-main tv3-layout-editorial tv3-archive-main-shell","layout":{"type":"constrained","contentSize":"1200px"}} -->
+<main id="wp--skip-link--target" class="wp-block-group site-main tv3-front-main tv3-layout-editorial tv3-archive-main-shell">
+
+<!-- wp:group {"tagName":"section","className":"tv3-infrastructure-hero","layout":{"type":"constrained","contentSize":"1200px"}} -->
+<section class="wp-block-group tv3-infrastructure-hero">
+    <div class="tv3-infrastructure-hero__copy">
+        <p class="tv3-infrastructure-hero__eyebrow">Open platform · controlled operations</p>
+        <h1 class="wp-block-heading tv3-infrastructure-hero__title">Datenmodelle verbinden. Betrieb kontrollieren. KI fundiert einsetzen.</h1>
+        <p class="tv3-infrastructure-hero__lead">ThemisDB ist die selbstbestimmt betreibbare Datenplattform für relationale, dokumentenbasierte, Graph-, Zeitreihen- und KI-nahe Workloads.</p>
+        <!-- wp:buttons {"layout":{"type":"flex","flexWrap":"wrap"},"className":"tv3-infrastructure-hero__actions"} -->
+        <div class="wp-block-buttons tv3-infrastructure-hero__actions">
+            <!-- wp:button {"className":"tv3-infrastructure-hero__primary","fontSize":"md"} -->
+            <div class="wp-block-button tv3-infrastructure-hero__primary"><a href="/downloads/" class="wp-block-button__link wp-element-button has-md-font-size">ThemisDB starten</a></div>
+            <!-- /wp:button -->
+            <!-- wp:button {"className":"is-style-outline tv3-infrastructure-hero__secondary","fontSize":"md"} -->
+            <div class="wp-block-button is-style-outline tv3-infrastructure-hero__secondary"><a href="/features/" class="wp-block-button__link wp-element-button has-md-font-size">Capability-Landschaft öffnen</a></div>
+            <!-- /wp:button -->
+        </div>
+        <!-- /wp:buttons -->
+        <div class="tv3-infrastructure-hero__command" aria-label="Docker Startkommando">
+            <span>$</span>
+            <code>docker pull themisdb/themisdb:v3-latest</code>
+        </div>
+    </div>
+    <div class="tv3-infrastructure-hero__system" aria-label="ThemisDB Architekturübersicht">
+        <article class="tv3-infrastructure-node tv3-infrastructure-node--data">
+            <span class="tv3-infrastructure-node__label">Data core</span>
+            <strong>SQL · JSON · Graph · Vector · Time</strong>
+        </article>
+        <span class="tv3-infrastructure-link" aria-hidden="true"></span>
+        <article class="tv3-infrastructure-node tv3-infrastructure-node--retrieval">
+            <span class="tv3-infrastructure-node__label">Retrieval</span>
+            <strong>Hybrid queries · Semantic search · RAG</strong>
+        </article>
+        <span class="tv3-infrastructure-link" aria-hidden="true"></span>
+        <article class="tv3-infrastructure-node tv3-infrastructure-node--operations">
+            <span class="tv3-infrastructure-node__label">Operations</span>
+            <strong>Observability · Recovery · Governance</strong>
+        </article>
+    </div>
+</section>
+<!-- /wp:group -->
+
+<!-- wp:group {"tagName":"section","className":"tv3-frontpage-hero-shell tv3-hero-slider-shell tv3-frontpage-highlights","layout":{"type":"constrained","contentSize":"1400px"}} -->
+<section class="wp-block-group tv3-frontpage-hero-shell tv3-hero-slider-shell tv3-frontpage-highlights">
+    <p class="tv3-frontpage-highlights__label">Aktuelle Highlights</p>
+    <!-- wp:shortcode -->[themisdb_front_slider posts="5" interval="7000" autoplay="no" excerpt="yes" date="yes" cat_label="yes"]<!-- /wp:shortcode -->
+</section>
 <!-- /wp:group -->
 
 <!-- wp:template-part {"slug":"breadcrumbs","area":"uncategorized","tagName":"div","className":"tv3-breadcrumbs-shell tv3-breadcrumbs-frontpage"} /-->
-
-<!-- wp:group {"tagName":"main","anchor":"wp--skip-link--target","className":"site-main tv3-front-main tv3-layout-editorial tv3-archive-main-shell","layout":{"type":"constrained","contentSize":"1200px"}} -->
-<main id="wp--skip-link--target" class="wp-block-group site-main tv3-front-main tv3-layout-editorial tv3-archive-main-shell">
 
 <!-- wp:shortcode -->[themisdb_v3_press_list limit="3" title="Pressemitteilungen"]<!-- /wp:shortcode -->
 
 <div class="wp-block-group tv3-feature-section tv3-section-primary has-global-padding is-layout-constrained">
     <p class="has-text-align-center tv3-feature-section__badge-wrap"><span class="tv3-feature-section__badge">Funktionen</span></p>
-    <h1 class="wp-block-heading tv3-feature-section__title" id="eine-datenplattform-fuer-produktive-anwendungen">Eine Datenplattform für produktive Anwendungen</h1>
+    <h2 class="wp-block-heading tv3-feature-section__title" id="eine-datenplattform-fuer-produktive-anwendungen">Eine Datenplattform für produktive Anwendungen</h2>
     <p class="tv3-feature-section__lead">Betreibe relationale Daten, Dokumente, Graphen und KI-nahe Workloads mit eigener Infrastruktur und voller Kontrolle über Daten und Architektur.</p>
     <!-- wp:shortcode -->[themisdb_v3_feature_cards limit="6" post_types="post,page" category="feature,features,featured,hero" priority_tag="feature,featured,frontpage-feature,frontpage-featured,hero,recommended,lesenswert" excerpt_words="24"]<!-- /wp:shortcode -->
     <!-- wp:buttons {"layout":{"type":"flex","justifyContent":"center","flexWrap":"wrap"},"className":"tv3-feature-explorer-actions"} -->
