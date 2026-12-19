@@ -83,12 +83,12 @@ test('runtime assets are local and do not depend on frontend CDNs', () => {
     );
 });
 
-test('theme updater never moves an active theme onto itself', () => {
+test('theme updater leaves canonical release paths to WordPress', () => {
     const updater = fs.readFileSync(path.join(root, '..', 'includes', 'class-themisdb-theme-updater.php'), 'utf8');
 
-    assert.match(updater, /wp_normalize_path\( \$installed \) === wp_normalize_path\( \$target \)/);
-    assert.match(updater, /if \( wp_normalize_path\( \$installed \) === wp_normalize_path\( \$target \) \)/);
-    assert.match(updater, /return new WP_Error\(/);
+    assert.doesNotMatch(updater, /upgrader_post_install/);
+    assert.doesNotMatch(updater, /function after_install/);
+    assert.doesNotMatch(updater, /wp_filesystem->move/);
 });
 
 test('first-party JavaScript does not leave debug logging behind', () => {

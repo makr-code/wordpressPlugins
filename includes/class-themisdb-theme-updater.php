@@ -62,7 +62,6 @@ class ThemisDB_Theme_Updater {
 
         add_filter( 'pre_set_site_transient_update_themes', array( $this, 'check_for_update' ) );
         add_filter( 'themes_api',                           array( $this, 'theme_info' ), 10, 3 );
-        add_filter( 'upgrader_post_install',                array( $this, 'after_install' ), 10, 3 );
         add_action( 'admin_init',                           array( $this, 'maybe_clear_cache' ) );
     }
 
@@ -162,44 +161,6 @@ class ThemisDB_Theme_Updater {
                 'changelog'   => $remote->changelog,
             ),
         );
-    }
-
-    /**
-     * Rename the extracted theme folder to the correct slug after installation.
-     *
-     * @param bool  $response
-     * @param array $hook_extra
-     * @param array $result
-     * @return array
-     */
-    public function after_install( $response, $hook_extra, $result ) {
-        // Only act for our theme.
-        if ( ! isset( $hook_extra['theme'] ) || $hook_extra['theme'] !== $this->theme_slug ) {
-            return $result;
-        }
-
-        global $wp_filesystem;
-
-        $themes_dir  = trailingslashit( get_theme_root() );
-        $destination = $themes_dir . $this->theme_slug;
-        $installed   = untrailingslashit( (string) $result['destination'] );
-        $target      = untrailingslashit( $destination );
-
-        if ( wp_normalize_path( $installed ) === wp_normalize_path( $target ) ) {
-            $result['destination'] = $target;
-            return $result;
-        }
-
-        if ( ! $wp_filesystem->move( $installed, $target ) ) {
-            return new WP_Error(
-                'themisdb_theme_move_failed',
-                sprintf( 'Could not move the %s theme to its canonical directory.', $this->theme_slug )
-            );
-        }
-
-        $result['destination'] = $target;
-
-        return $result;
     }
 
     /**
