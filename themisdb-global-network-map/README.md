@@ -93,8 +93,8 @@ Remote database hosts are rejected. The password must be stored as an
 authenticated AES-256-GCM value derived from WordPress salts; plaintext or
 malformed secrets are rejected and credentials are never sent to the browser.
 The external reader selects only the timezone bucket and latest aggregate
-timestamp, takes the newest report per `instance_id`, counts distinct instances
-per `timezone_bucket`, and never exposes `instance_id`, hardware details, raw
+timestamp, takes one deterministic newest report per `instance_id`, counts each
+instance identity once per `timezone_bucket`, and never exposes `instance_id`, hardware details, raw
 location values, network provider data or performance metrics.
 
 ## Existing homecall data
@@ -112,12 +112,14 @@ does not add an ingestion endpoint or call a third-party GeoIP service.
 Only the newest row for each `instance_id` is considered; legacy rows without an
 ID use IP identity. A newer inactive row suppresses older active reports. Distinct
 instance IDs sharing a NAT address remain distinct before timezone aggregation.
+Each selected identity contributes one instance, regardless of the historical
+`instances` value carried by an individual report.
 The supplied timezone/region is mapped to a canonical timezone city hub such as
 Frankfurt (`Europe/Berlin`), London (`Europe/London`) or Los Angeles
 (`America/Los_Angeles`). Raw GeoIP coordinates and raw city/state labels are never
 published as individual hotspots. Rows without a recognized timezone are
-excluded. Locations in the same timezone are aggregated, with instance counts
-summed and maximum load displayed. No arbitrary heartbeat expiry is assumed: the
+excluded. Locations in the same timezone are aggregated, with distinct instance identities
+counted and maximum load displayed. No arbitrary heartbeat expiry is assumed: the
 upstream service manages `is_active`. `max_nodes` limits newest eligible instance
 records before timezone aggregation (1–1000); it is not an unlimited global
 instance total.
@@ -171,5 +173,5 @@ Three.js MIT license alongside its bundle.
 Node tests cover geographic projection, date-line/hole handling, real GeoJSON,
 telemetry validation, city data/label collisions, cookie validation, flight continuity/phases and cover
 framing. WordPress integration tests require InnoDB, use transaction-isolated
-fixtures, and roll them back in `finally`. They check latest reports, NAT counts,
+fixtures, and roll them back in `finally`. They check latest reports, one count per identity, NAT counts,
 inactive rows, coordinate validation, cache precedence and shortcode isolation.

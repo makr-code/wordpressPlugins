@@ -64,7 +64,7 @@ try {
     }));
     $by_network = array_column($fixtures, null, 'network');
     $check(count($fixtures) === 2, 'Unknown-timezone and deactivated instances are excluded');
-    $check($by_network['America/Los_Angeles']['instances'] === 7, 'Latest homecall per instance is counted and same-timezone NAT instances aggregate');
+    $check($by_network['America/Los_Angeles']['instances'] === 2, 'Latest report counts each instance identity once, including distinct instances behind NAT');
     $check($by_network['America/Los_Angeles']['city'] === 'Los Angeles', 'Pacific telemetry is represented by its timezone city');
     $check($by_network['Europe/Berlin']['city'] === 'Frankfurt' && $by_network['Europe/Berlin']['lat'] === 50.1109, 'GeoIP locations are replaced by a canonical timezone hub');
     $check(empty($by_network['America/Los_Angeles']['is_demo']), 'Production instances are not labeled demo');

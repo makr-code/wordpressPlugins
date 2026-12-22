@@ -416,7 +416,9 @@ class ThemisDB_Global_Network_Map {
                 );
             }
 
-            $aggregated[$key]['instances'] += max(1, (int) ($row['instances'] ?? 1));
+            // Each selected row represents one current instance identity. The
+            // reported instances column is not additive across telemetry rows.
+            $aggregated[$key]['instances']++;
             $aggregated[$key]['load'] = max((float) $aggregated[$key]['load'], (float) ($row['load'] ?? 0));
 
             if (empty($aggregated[$key]['status']) || empty($row['status'])) {
@@ -475,19 +477,23 @@ class ThemisDB_Global_Network_Map {
                 COUNT(DISTINCT latest.instance_id) AS instances,
                 MAX(latest.received_at) AS latest_received_at
             FROM hardware_telemetry latest
-            INNER JOIN (
-                SELECT instance_id, MAX(received_at) AS received_at
-                FROM hardware_telemetry
-                WHERE instance_id IS NOT NULL
-                  AND instance_id <> ''
-                GROUP BY instance_id
-            ) current_reports
-              ON current_reports.instance_id = latest.instance_id
-             AND current_reports.received_at = latest.received_at
             WHERE latest.timezone_bucket IS NOT NULL
               AND latest.timezone_bucket <> ''
               AND latest.instance_id IS NOT NULL
               AND latest.instance_id <> ''
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM hardware_telemetry newer
+                  WHERE newer.instance_id = latest.instance_id
+                    AND (
+                        newer.received_at > latest.received_at
+                        OR (
+                            newer.received_at = latest.received_at
+                            AND newer.timezone_bucket IS NOT NULL
+                            AND newer.timezone_bucket > latest.timezone_bucket
+                        )
+                    )
+              )
             GROUP BY latest.timezone_bucket
             ORDER BY latest_received_at DESC
             LIMIT ?
