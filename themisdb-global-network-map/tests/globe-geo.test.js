@@ -74,8 +74,12 @@ test('bundled real-world GeoJSON contains complete polygons including Antarctica
 });
 
 test('telemetry contract keeps demo and production explicit and rejects malformed nodes', () => {
-    const node = { lat: 0, lon: 0, instances: 2, load: 75, city: 'Test', country: 'ZZ' };
+    const node = { lat: 0, lon: 0, instances: 2, load: 75, status: 'active', city: 'Test', country: 'ZZ' };
     assert.equal(validateNodes({ source: 'production', nodes: [node] }).nodes.length, 1);
+    assert.equal(validateNodes({
+        source: 'production',
+        nodes: [{ ...node, load: null, status: 'unknown' }],
+    }).nodes.length, 1);
     assert.equal(validateNodes({ source: 'demo', nodes: [] }).source, 'demo');
     assert.throws(() => validateNodes({ nodes: [] }), /Invalid telemetry/);
     assert.throws(() => validateNodes({ source: 'production', nodes: [{ ...node, lat: null }] }), /invalid instance/);
