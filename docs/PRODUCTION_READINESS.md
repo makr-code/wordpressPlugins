@@ -2,6 +2,21 @@
 
 Der Release ist erst freigabefähig, wenn Code-Gates, Staging-Validierung und Betriebsfreigabe gemeinsam grün sind.
 
+## Freigaberegel
+
+Ein Release- oder Deployment-PR bleibt bis zum Abschluss aller externen Gates als **Draft** bestehen. Diese Gates liegen in der Betriebsverantwortung und dürfen nicht durch CI allein als erledigt markiert werden. Die Nachweise müssen außerhalb des Repositorys gespeichert und dem Freigabeverantwortlichen zugeordnet werden können; das Repository enthält weder Credentials noch Produktions-Attestierungen.
+
+Der Produktionsbetreiber ist verantwortlich für:
+
+- Produktions-HTTPS, Domain und WordPress-Konstanten.
+- SMTP-Konfiguration außerhalb des Repositorys und kontrollierten Zustelltest.
+- GitHub-Repository und Token außerhalb des Repositorys sowie einen Issue/PR/Kommentar/Patch-Roundtrip.
+- Isolierten Backup-Restore im Staging-Ziel.
+- E2E-Lauf des Release-Kandidaten im Staging-Ziel.
+- Dokumentierte menschliche Freigabe.
+
+Erst nach dokumentiertem Nachweis darf das jeweilige Attest in der Zielumgebung gesetzt und der PR aus Draft genommen werden.
+
 ## 1. Code und Artefakte
 
 1. Arbeitsbaum bereinigen und Änderungen in einen Release-PR überführen.
@@ -24,17 +39,15 @@ Der Release ist erst freigabefähig, wenn Code-Gates, Staging-Validierung und Be
 
 ## 3. Freigabe-Atteste
 
-Der Deployment-Prozess setzt nur nach dokumentierter Prüfung:
+Der Deployment-Prozess setzt die folgenden Variablen **ausschließlich in der Zielumgebung** und nur nach dokumentierter Prüfung:
 
-```text
-THEMISDB_PRODUCTION_MAIL_VERIFIED=1
-THEMISDB_PRODUCTION_RESTORE_VERIFIED=1
-THEMISDB_PRODUCTION_E2E_VERIFIED=1
-THEMISDB_PRODUCTION_GITHUB_ROUNDTRIP_VERIFIED=1
-THEMISDB_PRODUCTION_RELEASE_APPROVED=1
-```
+- `THEMISDB_PRODUCTION_MAIL_VERIFIED`
+- `THEMISDB_PRODUCTION_RESTORE_VERIFIED`
+- `THEMISDB_PRODUCTION_E2E_VERIFIED`
+- `THEMISDB_PRODUCTION_GITHUB_ROUNDTRIP_VERIFIED`
+- `THEMISDB_PRODUCTION_RELEASE_APPROVED`
 
-Geheimnisse gehören ausschließlich in die Zielumgebung, nie in Repository, Optionen-Export oder Release-Dokumentation.
+Werte und Geheimnisse gehören ausschließlich in die Zielumgebung, nie in Repository, Optionen-Export, CI-Log oder Release-Dokumentation.
 
 ## 4. Preflight
 
@@ -47,3 +60,9 @@ Der Befehl liefert Exitcode `0` nur bei vollständig grüner Staging-/Produktion
 ## 5. Zahlungsmodus
 
 Bis Stripe/PayPal/Worldline vollständig mit Webhooks, Signaturprüfung, Idempotenz und Provider-Sandboxtests implementiert sind, bleibt produktiv ausschließlich **Rechnungs-/Banküberweisung** auswählbar. Unfertige Adapter dürfen niemals als zahlungsbereit markiert werden.
+
+## 6. Systemgrenzen
+
+Support und Order bleiben getrennte Plugins und Datendomänen. GitHub Bridge ist ausschließlich die gemeinsame Infrastruktur für authentifizierte GitHub-Vorgänge; sie übernimmt weder Ticketbesitz noch Persistenz von Support oder Order.
+
+Ein gestapelter Build-Fulfillment-Release ist erst nach dem Basis-Release freizugeben. Dafür müssen das reale Build-Repository, Workflow und Ref, der Callback-Secret in beiden Zielsystemen, externer Artefaktspeicher und ein vollständiger Lizenz-zu-Download-Roundtrip separat nachgewiesen sein.

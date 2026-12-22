@@ -3,6 +3,7 @@
     <testsuites>
         <testsuite name="Standalone WordPress plugin regressions">
             <file>tests/phpunit/StandaloneSuitesTest.php</file>
+            <file>tests/phpunit/ProductionReadinessTest.php</file>
         </testsuite>
     </testsuites>
 </phpunit>

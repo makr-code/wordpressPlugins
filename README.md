@@ -105,7 +105,7 @@ Details und konkrete Umsetzung:
 | **Code-Änderungen** | 2 CSS-Dateien optimiert |
 | **Design-Konsistenz** | 100% |
 | **Test-Coverage** | Vollständig |
-| **Status** | ✅ Produktionsreif |
+| **Status** | ✅ Code-Gates grün; externe Produktionsfreigabe erforderlich |
 
 ---
 
@@ -113,8 +113,8 @@ Details und konkrete Umsetzung:
 
 ### Sofort
 1. ✅ Plugins sind optimiert und dokumentiert
-2. ✅ Bereit für Production-Deployment
-3. → Deployment planen
+2. → Externe Produktionsgates gemäß [Production Readiness](docs/PRODUCTION_READINESS.md) nachweisen
+3. → PR bleibt bis zur dokumentierten Betriebsfreigabe im Draft
 4. → Team schulen (Dokumentation lesen)
 5. → Monitoring einrichten
 
