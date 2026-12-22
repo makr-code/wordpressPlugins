@@ -526,8 +526,8 @@ class ThemisDB_Global_Network_Map {
                 'lat' => $anchor['lat'],
                 'lon' => $anchor['lon'],
                 'instances' => max(1, (int) ($row['instances'] ?? 1)),
-                'load' => 0,
-                'status' => 'active',
+                'load' => null,
+                'status' => 'unknown',
                 'updated_at' => $observed_at > 0 ? gmdate('Y-m-d H:i:s', $observed_at) : '',
                 'is_demo' => false,
             );
@@ -735,6 +735,11 @@ class ThemisDB_Global_Network_Map {
             return array();
         }
 
+        $load = null;
+        if (isset($node['load']) && is_numeric($node['load'])) {
+            $load = min(100, max(0, (float) $node['load']));
+        }
+
         return array(
             'network' => isset($node['network']) ? sanitize_text_field($node['network']) : '',
             'city' => sanitize_text_field($node['city'] ?? ''),
@@ -743,7 +748,7 @@ class ThemisDB_Global_Network_Map {
             'lat' => $lat,
             'lon' => $lon,
             'instances' => max(1, (int) ($node['instances'] ?? 1)),
-            'load' => min(100, max(0, (float) ($node['load'] ?? 0))),
+            'load' => $load,
             'status' => sanitize_key($node['status'] ?? 'active'),
             'updated_at' => sanitize_text_field($node['updated_at'] ?? ''),
             'is_demo' => !empty($node['is_demo']),
@@ -754,10 +759,13 @@ class ThemisDB_Global_Network_Map {
         return array_values(array_filter($nodes, function ($node) {
             $lat = $this->sanitize_coordinate($node['lat'] ?? null, 'lat');
             $lon = $this->sanitize_coordinate($node['lon'] ?? null, 'lon');
-            $load = isset($node['load']) ? (float) $node['load'] : 0;
             $instances = isset($node['instances']) ? (int) $node['instances'] : 0;
 
-            return $lat !== null && $lon !== null && $instances >= 0 && $load >= 0 && $load <= 100;
+            $load = $node['load'] ?? null;
+            $valid_load = $load === null
+                || (is_numeric($load) && (float) $load >= 0 && (float) $load <= 100);
+
+            return $lat !== null && $lon !== null && $instances >= 0 && $valid_load;
         }));
     }
 

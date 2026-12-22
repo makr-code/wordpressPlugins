@@ -96,7 +96,8 @@ The external reader selects only the timezone bucket and latest aggregate
 timestamp, takes one deterministic newest report per `instance_id`, counts each
 instance identity once per `timezone_bucket`, and never exposes `instance_id`,
 hardware details, raw location values, network provider data or performance
-metrics.
+metrics. Load and status therefore remain explicitly unavailable in that data
+mode rather than being presented as measured values.
 
 ## Existing homecall data
 

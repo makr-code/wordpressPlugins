@@ -135,7 +135,8 @@ class NetworkGlobe {
             ? 'DEMO / example timezone'
             : 'REPORTED TIMEZONE';
         card.querySelector('[data-focus-title]').textContent = node.city || node.region || node.country;
-        card.querySelector('[data-focus-metrics]').textContent = `${node.instances} instances / ${node.load}% load / ${node.status}`;
+        const load = node.load === null ? 'load unavailable' : `${node.load}% load`;
+        card.querySelector('[data-focus-metrics]').textContent = `${node.instances} instances / ${load} / ${node.status}`;
         card.querySelector('[data-focus-location]').textContent = node.region
             ? `${node.region} / ${node.city || node.country}`
             : `${node.city || node.country} / timezone hub`;
@@ -411,7 +412,8 @@ class NetworkGlobe {
     }
 
     nodeLabel(node) {
-        return `${node.city || node.region || 'Unknown city'}, ${node.country || 'Unknown country'} - ${node.instances} instances - ${node.load}% load - ${node.status}`;
+        const load = node.load === null ? 'load unavailable' : `${node.load}% load`;
+        return `${node.city || node.region || 'Unknown city'}, ${node.country || 'Unknown country'} - ${node.instances} instances - ${load} - ${node.status}`;
     }
 
     disposeMarkers() {

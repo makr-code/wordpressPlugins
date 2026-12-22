@@ -76,6 +76,13 @@ try {
     $method->setAccessible(true);
     $check($method->invoke($plugin, 'invalid', 'lat') === null, 'Nonnumeric coordinates are not converted to zero');
     $check($method->invoke($plugin, 0, 'lat') === 0.0, 'Zero is a valid coordinate');
+    $normalize = new ReflectionMethod($plugin, 'normalize_node');
+    $normalize->setAccessible(true);
+    $unknown_metrics = $normalize->invoke($plugin, array(
+        'lat' => 50.1109, 'lon' => 8.6821, 'instances' => 1,
+        'load' => null, 'status' => 'unknown',
+    ));
+    $check($unknown_metrics['load'] === null && $unknown_metrics['status'] === 'unknown', 'Unavailable external metrics remain unknown instead of becoming invented values');
     $timezone = new ReflectionMethod($plugin, 'resolve_timezone_anchor');
     $timezone->setAccessible(true);
     $check($timezone->invoke($plugin, 'Europe/Paris')['city'] === 'Frankfurt', 'IANA Europe regions aggregate to the canonical Central Europe hub');

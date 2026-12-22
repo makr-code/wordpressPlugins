@@ -26,7 +26,8 @@ export function validateNodes(payload) {
     for (const node of payload.nodes) {
         if (!node || !validCoordinates(node.lat, node.lon)
             || !Number.isInteger(node.instances) || node.instances < 1
-            || !Number.isFinite(node.load) || node.load < 0 || node.load > 100
+            || (node.load !== null && (!Number.isFinite(node.load) || node.load < 0 || node.load > 100))
+            || typeof node.status !== 'string'
             || typeof node.city !== 'string' || typeof node.country !== 'string') {
             throw new Error('Telemetry contains an invalid instance location.');
         }
