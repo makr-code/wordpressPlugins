@@ -27,9 +27,9 @@ final class ProductionReadinessTest extends TestCase
         foreach ($attestations as $attestation) {
             self::assertStringContainsString($attestation, $documentation);
             self::assertStringContainsString($attestation, $preflight);
-            self::assertDoesNotMatchRegularExpression(
-                '/' . preg_quote($attestation, '/') . '\s*=\s*1/',
-                $documentation
+            self::assertSame(
+                0,
+                preg_match('/' . preg_quote($attestation, '/') . '\s*=\s*1/', $documentation)
             );
         }
     }
